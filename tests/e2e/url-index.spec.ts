@@ -140,7 +140,7 @@ test('answers for private, shared, uncategorized, and unsaved links without requ
   const counts = [mockApi.indexRequests.length, mockApi.requests.length];
   const opened = await context.newPage();
   const requests: string[] = [];
-  opened.on('request', ({ url }) => requests.push(url()));
+  opened.on('request', (request) => requests.push(request.url()));
   await opened.goto(`${linkUrl(1)}?utm_source=fixture`);
   expect(await lookup(page, opened.url())).toMatchObject({ status: 'saved' });
   for (const address of [linkUrl(2), linkUrl(3), linkUrl(1)]) {
@@ -192,19 +192,21 @@ test('answers unknown while signed out or building, then notifies a tab and the 
     contextId: world,
     expression: `
     globalThis.lookupChange = new Promise((resolve) => {
-      chrome.runtime.onMessage.addListener(async (message) => {
-        if (message.type === 'url-index/changed') resolve({ message, result: await ${lookupInTab} });
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message.type === 'url-index/changed') {
+          ${lookupInTab}.then((result) => resolve({ message, result }));
+        }
       });
     }); void 0`,
   });
   await popup.evaluate((url) => {
     const received = new Promise((resolve) => {
-      chrome.runtime.onMessage.addListener(async (message) => {
-        if (message?.type === 'url-index/changed')
-          resolve({
-            message,
-            result: await chrome.runtime.sendMessage({ type: 'url-index/lookup', url }),
-          });
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message?.type === 'url-index/changed') {
+          void chrome.runtime
+            .sendMessage({ type: 'url-index/lookup', url })
+            .then((result) => resolve({ message, result }));
+        }
       });
     });
     Object.assign(globalThis, { lookupChange: received });
@@ -510,9 +512,10 @@ for (const end of ['sign-out', 'expired', 'account change']) {
     await expect.poll(() => firstPages(mockApi).length).toBe(2);
     await page.evaluate((url) => {
       const cleared = new Promise((resolve) => {
-        chrome.runtime.onMessage.addListener(async (message) => {
-          if (message?.type === 'url-index/changed')
-            resolve(await chrome.runtime.sendMessage({ type: 'url-index/lookup', url }));
+        chrome.runtime.onMessage.addListener((message) => {
+          if (message?.type === 'url-index/changed') {
+            void chrome.runtime.sendMessage({ type: 'url-index/lookup', url }).then(resolve);
+          }
         });
       });
       Object.assign(globalThis, { cleared });
