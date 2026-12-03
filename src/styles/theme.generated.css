@@ -51,6 +51,13 @@
   --color-border-soft: hsl(var(--border-soft));
   --color-border-soft-inverse: hsl(var(--border-soft-inverse));
   --color-overlay: hsl(var(--overlay));
+  --text-color-success: hsl(var(--success-text));
+  --text-color-success-foreground: hsl(var(--success-foreground));
+  --text-color-warning: hsl(var(--warning-text));
+  --text-color-warning-foreground: hsl(var(--warning-foreground));
+  --text-color-warning-icon: hsl(var(--warning));
+  --text-color-destructive: hsl(var(--destructive-text));
+  --text-color-destructive-foreground: hsl(var(--destructive-foreground));
   --text-2xs: 10px;
   --text-xs: 11px;
   --text-sm: 12px;
@@ -99,31 +106,3 @@
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-
-@utility text-success {
-  color: hsl(var(--success-text));
-}
-
-@utility text-success-foreground {
-  color: hsl(var(--success-foreground));
-}
-
-@utility text-warning {
-  color: hsl(var(--warning-text));
-}
-
-@utility text-warning-foreground {
-  color: hsl(var(--warning-foreground));
-}
-
-@utility text-warning-icon {
-  color: hsl(var(--warning));
-}
-
-@utility text-destructive {
-  color: hsl(var(--destructive-text));
-}
-
-@utility text-destructive-foreground {
-  color: hsl(var(--destructive-foreground));
-}

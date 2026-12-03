@@ -2,6 +2,8 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'postcss';
+import { compile } from 'tailwindcss';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { checkTokens, generateTokens, writeTokens } from './generate-tokens';
 
@@ -30,10 +32,20 @@ beforeEach(async () => {
       join(channel, 'tailwind.config.js'),
       `
       module.exports = { theme: { extend: {
-        colors: { primary: 'hsl(var(--primary))' },
+        colors: {
+          primary: 'hsl(var(--primary))',
+          success: { DEFAULT: 'hsl(var(--success))' },
+          warning: { DEFAULT: 'hsl(var(--warning))' },
+          destructive: { DEFAULT: 'hsl(var(--destructive))' },
+        },
         fontSize: { base: '0.8125rem' },
         borderRadius: {}, fontFamily: {}, boxShadow: {}, spacing: {}, minWidth: {},
-        transitionDuration: {}, textColor: {},
+        transitionDuration: {},
+        textColor: {
+          success: { DEFAULT: 'hsl(var(--success-text))' },
+          warning: { DEFAULT: 'hsl(var(--warning-text))' },
+          destructive: { DEFAULT: 'hsl(var(--destructive-text))' },
+        },
       } } };
     `,
     ),
@@ -68,6 +80,28 @@ test('reports the variable and both values when channel colors drift', async () 
   await expect(checkTokens(root, await generateTokens(channel))).rejects.toThrow(
     '--primary: 12 34% 56% -> 98 76% 54%',
   );
+});
+
+test('compiles semantic text and background utilities to their respective tokens', async () => {
+  const names = ['success', 'warning', 'destructive'];
+  const files = await generateTokens(channel);
+  const theme = files.get('src/styles/theme.generated.css');
+  const compiler = await compile(`${theme}\n@tailwind utilities;`);
+  const css = parse(compiler.build(names.flatMap((name) => [`text-${name}`, `bg-${name}`])));
+  const colors = (selector: string, property: string) => {
+    const values: string[] = [];
+    css.walkRules(selector, (rule) => {
+      rule.walkDecls(property, (declaration) => {
+        values.push(declaration.value);
+      });
+    });
+    return values;
+  };
+
+  for (const name of names) {
+    expect(colors(`.text-${name}`, 'color')).toEqual([`hsl(var(--${name}-text))`]);
+    expect(colors(`.bg-${name}`, 'background-color')).toEqual([`hsl(var(--${name}))`]);
+  }
 });
 
 test('reports missing light or dark accent blocks', async () => {
