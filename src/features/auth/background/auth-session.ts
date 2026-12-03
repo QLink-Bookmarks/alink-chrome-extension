@@ -248,9 +248,10 @@ export async function getSignOutToken(): Promise<{ value: string; session: numbe
   return { value: token.value, session };
 }
 
-export function finishSignOut(expectedSession: number): Promise<boolean> {
-  lastAttemptAt = Date.now();
-  return changeState({ status: 'signed-out' }, undefined, expectedSession);
+export async function finishSignOut(expectedSession: number): Promise<boolean> {
+  if (expectedSession === session) lastAttemptAt = Date.now();
+  const changed = await changeState({ status: 'signed-out' }, undefined, expectedSession);
+  return changed || state.status === 'signed-out';
 }
 
 export async function refreshAuthNow(): Promise<void> {

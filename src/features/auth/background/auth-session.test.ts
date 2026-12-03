@@ -227,6 +227,25 @@ describe('background auth', () => {
     expect(await getAuthView()).toEqual({ status: 'signed-out', session: 1 });
   });
 
+  it('reports successful logout if a concurrent refresh already ended the session', async () => {
+    const { refreshAuthNow, signOut, getAuthView, registerUserDataCleaner } = await modules();
+    const reply = deferred<Response>();
+    const cleaner = vi.fn(async () => undefined);
+    registerUserDataCleaner('probe', cleaner);
+    fetcher
+      .mockResolvedValueOnce(access())
+      .mockReturnValueOnce(reply.promise)
+      .mockResolvedValueOnce(envelope(401, undefined, 'AUTH_401_0006'));
+    await refreshAuthNow();
+    const signingOut = signOut();
+    await vi.advanceTimersByTimeAsync(0);
+    await refreshAuthNow();
+    reply.resolve(envelope(200));
+    expect(await signingOut).toEqual({ ok: true });
+    expect(await getAuthView()).toEqual({ status: 'signed-out', session: 1 });
+    expect(cleaner).toHaveBeenCalledTimes(1);
+  });
+
   it('restores state silently, then obtains the missing access token for logout', async () => {
     storage.read.mockResolvedValue({
       status: 'signed-in',
