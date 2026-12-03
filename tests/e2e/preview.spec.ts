@@ -85,20 +85,6 @@ test('opens the preview in the system theme and applies all six channel palettes
     await expect(input).toHaveCSS('border-top-color', await color(page, inputColor));
     await expect(folder).toHaveCSS('border-top-color', await color(page, inputColor));
     await expect(input).toHaveCSS('color', await color(page, foreground));
-    for (const [label, name] of [
-      ['성공', 'success'],
-      ['경고', 'warning'],
-      ['위험', 'destructive'],
-    ]) {
-      const value = await html.evaluate(
-        (element, name) => getComputedStyle(element).getPropertyValue(`--${name}-text`),
-        name,
-      );
-      await expect(page.getByText(label!, { exact: true })).toHaveCSS(
-        'color',
-        await color(page, value),
-      );
-    }
     if (theme === 'dark' && accentName === 'gray') {
       await expect(outline).not.toHaveCSS('background-color', lightOutline);
       await expect(input).not.toHaveCSS('background-color', lightInput);
@@ -106,6 +92,33 @@ test('opens the preview in the system theme and applies all six channel palettes
     expect([await mode.boundingBox(), await accent.boundingBox()]).toEqual(controls);
   }
   expect(errors).toEqual([]);
+});
+
+test('uses the semantic text tokens for success, warning and destructive text', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(previewUrl(extensionId));
+  const html = page.locator('html');
+  const mode = page.getByLabel('모드');
+  const accent = page.getByLabel('강조색');
+  for (const [theme, accentName] of themeColors) {
+    await mode.selectOption(theme);
+    await accent.selectOption(accentName);
+    for (const [label, name] of [
+      ['성공', 'success'],
+      ['경고', 'warning'],
+      ['위험', 'destructive'],
+    ] as const) {
+      const value = await html.evaluate(
+        (element, name) => getComputedStyle(element).getPropertyValue(`--${name}-text`),
+        name,
+      );
+      await expect
+        .soft(page.getByText(label, { exact: true }))
+        .toHaveCSS('color', await color(page, value), { timeout: 300 });
+    }
+  }
 });
 
 test('shows the button and input matrices and supports focus, hover and Korean IME', async ({
@@ -150,8 +163,9 @@ test('shows the button and input matrices and supports focus, hover and Korean I
   await page.keyboard.press('Tab');
   await expect(first).toBeFocused();
   await expect.poll(() => first.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
-  const ring = await first.evaluate((button) => getComputedStyle(button).boxShadow);
-  expect(ring).toContain('0px 0px 0px 3px');
+  await expect
+    .poll(() => first.evaluate((button) => getComputedStyle(button).boxShadow))
+    .toContain('0px 0px 0px 3px');
   await disabled.click({ force: true });
   await expect(page.getByLabel('클릭 횟수')).toHaveText('0');
   await first.click();

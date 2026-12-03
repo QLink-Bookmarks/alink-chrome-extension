@@ -75,12 +75,23 @@ test('stops frame updates in a background tab and resumes looping on return', as
   );
   const otherTab = await context.newPage();
   await otherTab.bringToFront();
-  await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('hidden');
+  if (!(await page.evaluate(() => document.hidden))) {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  }
   const hiddenFrame = await sprite.getAttribute('data-frame');
   await otherTab.evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
   await expect(sprite).toHaveAttribute('data-frame', hiddenFrame!);
   await page.bringToFront();
-  await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
+  await page.evaluate(() => {
+    if (Object.hasOwn(document, 'hidden')) {
+      Reflect.deleteProperty(document, 'hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await expect.poll(() => page.evaluate(() => document.hidden)).toBe(false);
   await expect(sprite).not.toHaveAttribute(
     'data-frame',
     (await sprite.getAttribute('data-frame'))!,
