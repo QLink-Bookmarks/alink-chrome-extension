@@ -72,18 +72,12 @@ export function mountMate(
   let pointer: PressedPointer | undefined;
   let gesture: AbortController | undefined;
   let hovered = false;
-  let wakeTimer: ReturnType<typeof setTimeout> | undefined;
-  const motion = createMateMotion(
-    assets.manifest,
-    reducedMotion.matches,
-    (state, nextFrame) => {
-      stage.dataset.state = state;
-      rays.hidden = state !== 'hover';
-      frame = nextFrame;
-      drawFrame();
-    },
-    watchInput,
-  );
+  const motion = createMateMotion(assets.manifest, reducedMotion.matches, (state, nextFrame) => {
+    stage.dataset.state = state;
+    rays.hidden = state !== 'hover';
+    frame = nextFrame;
+    drawFrame();
+  });
 
   function drawFrame() {
     const current = assets.manifest.frames.find(({ index }) => index === frame);
@@ -156,28 +150,6 @@ export function mountMate(
 
   function handleActivity(event: Event) {
     if (event.isTrusted) motion.recordInput();
-  }
-
-  function handleMotionInput(event: Event) {
-    if (!event.isTrusted || wakeTimer !== undefined) return;
-    wakeTimer = setTimeout(() => {
-      wakeTimer = undefined;
-      motion.reactToInput();
-    }, 0);
-  }
-
-  function watchInput(watch: boolean) {
-    for (const type of activityEvents) {
-      if (watch) {
-        document.addEventListener(type, handleMotionInput, { ...passiveCapture, signal });
-      } else {
-        document.removeEventListener(type, handleMotionInput, true);
-      }
-    }
-    if (!watch) {
-      clearTimeout(wakeTimer);
-      wakeTimer = undefined;
-    }
   }
 
   function handlePointerEnter(event: PointerEvent) {

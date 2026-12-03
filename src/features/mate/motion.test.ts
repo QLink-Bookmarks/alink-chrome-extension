@@ -15,7 +15,7 @@ test('uses the supplied frame sequence, durations, blink interval and sleep thre
   });
   manifest.animations.sleep!.idleThresholdMs = 300;
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render, vi.fn());
+  const motion = createMateMotion(manifest, false, render);
   motion.setPaused(false);
   vi.advanceTimersByTime(99);
   expect(render).toHaveBeenLastCalledWith('standing', 0);
@@ -33,7 +33,7 @@ test('uses the supplied frame sequence, durations, blink interval and sleep thre
 test('sprite changes and blink frames do not reset the idle deadline', () => {
   const manifest = readMateManifest(sprite, 'a-pink', 32);
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render, vi.fn());
+  const motion = createMateMotion(manifest, false, render);
   motion.setPaused(false);
   vi.advanceTimersByTime(119_000);
   motion.setManifest(readMateManifest(sprite, 'a-pink', 32));
@@ -45,11 +45,12 @@ test('sprite changes and blink frames do not reset the idle deadline', () => {
 test('going straight from a sleeping press to a drag skips waking', () => {
   const manifest = readMateManifest(sprite, 'a-pink', 32);
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render, vi.fn());
+  const motion = createMateMotion(manifest, false, render);
   motion.setPaused(false);
   vi.advanceTimersByTime(121_000);
   motion.setInteraction(true, 'pressed');
-  motion.reactToInput();
+  motion.recordInput();
+  vi.advanceTimersByTime(1);
   expect(render).toHaveBeenLastCalledWith('sleep', 32);
   motion.setInteraction(false, 'dragging');
   expect(render).toHaveBeenLastCalledWith('dragging', 27);

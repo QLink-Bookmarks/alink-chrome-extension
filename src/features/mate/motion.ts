@@ -8,7 +8,6 @@ export function createMateMotion(
   manifest: MateManifest,
   reducedMotion: boolean,
   render: (state: MotionState, frame: number) => void,
-  watchInput: (watch: boolean) => void,
 ) {
   let state: MotionState = 'standing';
   let gesture: Gesture = 'none';
@@ -18,6 +17,7 @@ export function createMateMotion(
   let lastInput = performance.now();
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let inputTimer: ReturnType<typeof setTimeout> | undefined;
 
   function isIdle() {
     return !paused && gesture === 'none' && (state === 'standing' || state === 'blink');
@@ -37,9 +37,10 @@ export function createMateMotion(
   function show(next: MotionState, settle = false) {
     clearTimeout(frameTimer);
     clearTimeout(idleTimer);
+    clearTimeout(inputTimer);
+    inputTimer = undefined;
     state = next;
     holding = false;
-    watchInput(!paused && (state === 'blink' || state === 'sleep'));
     const started = performance.now();
     const still = paused || settle;
 
@@ -70,12 +71,15 @@ export function createMateMotion(
 
   return {
     recordInput() {
-      if (!paused) lastInput = performance.now();
-    },
-    reactToInput() {
-      if (paused || gesture !== 'none') return;
-      if (state === 'sleep') show(reducedMotion ? (hovered ? 'hover' : 'standing') : 'wake');
-      if (state === 'blink') show('standing');
+      if (paused) return;
+      lastInput = performance.now();
+      if ((state !== 'sleep' && state !== 'blink') || inputTimer !== undefined) return;
+      inputTimer = setTimeout(() => {
+        inputTimer = undefined;
+        if (gesture !== 'none') return;
+        if (state === 'sleep') show(reducedMotion ? (hovered ? 'hover' : 'standing') : 'wake');
+        if (state === 'blink') show('standing');
+      }, 0);
     },
     setInteraction(nextHover: boolean, nextGesture: Gesture, dropped = false) {
       const wasPressed = gesture === 'pressed';
@@ -112,7 +116,7 @@ export function createMateMotion(
     dispose() {
       clearTimeout(frameTimer);
       clearTimeout(idleTimer);
-      watchInput(false);
+      clearTimeout(inputTimer);
     },
   };
 }
