@@ -9,6 +9,7 @@
 ## 스타일과 이벤트
 
 - Shadow 안에 번들에 포함된 `<style>`을 붙인다. 루트의 `data-alink-root`에서 토큰을 다시 선언하고 `data-theme`과 `data-accent`를 적용한다. Tailwind `@property` 초기값은 생성된 일반 CSS 선언으로 제공한다.
+- Shadow 안쪽 루트는 `all: initial`로 호스트에서 상속되는 스타일을 초기화하고 `display: block`, 글자 방향, 글꼴, 크기, 줄 간격, 글자색과 줄바꿈 규칙을 지정한다. 페이지에서 호스트에 적용한 자간, 글자 굵기, 대소문자 변환과 기울임이 Shadow 안으로 이어지지 않는다.
 - 크기 단위는 px를 사용하며 스토어 번들이 rem을 쓰면 검사가 실패한다. 글꼴은 설치된 Pretendard, Apple SD Gothic Neo, Noto Sans KR 등의 시스템 글꼴을 사용한다. 웹폰트는 싣지 않는다.
 - 포털은 Shadow 내부에서만 연다. 바깥 클릭은 `event.composedPath()`에 대상 요소가 있는지로 판단한다.
 - Shadow 내부의 `keydown`, `keyup`, `keypress`는 경계 밖으로 버블링되지 않는다. 페이지가 `document`나 `window`의 캡처 단계에서 등록한 리스너에는 이벤트가 도착한다. 익스텐션은 `window`의 키 리스너를 등록하지 않는다.

@@ -12,6 +12,9 @@
   }
 
   [data-alink-root] {
+    all: initial;
+    display: block;
+    direction: ltr;
     @apply font-sans;
     color: hsl(var(--foreground));
     font-size: 13px;
