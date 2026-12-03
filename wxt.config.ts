@@ -15,6 +15,18 @@ export default defineConfig({
     default_locale: 'en',
     version: '0.1.0',
     permissions: ['storage'],
+    web_accessible_resources: [
+      {
+        resources: [32, 64].flatMap((size) => [
+          `mates/characters/*/${size}/atlas.png`,
+          ...['blue', 'gray', 'pink'].map(
+            (accent) => `mates/icons/for-${size}/hover-rays-${accent}.png`,
+          ),
+        ]),
+        matches: ['<all_urls>'],
+        use_dynamic_url: true,
+      },
+    ],
   },
   vite: () => ({ plugins: [react(), tailwindcss()] }),
   hooks: {

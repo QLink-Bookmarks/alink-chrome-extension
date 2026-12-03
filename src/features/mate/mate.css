@@ -1,0 +1,35 @@
+[data-mate-stage] {
+  position: fixed;
+  pointer-events: none;
+}
+
+[data-mate-body],
+[data-mate-rays] {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+[data-mate-rays] {
+  pointer-events: none;
+}
+
+[data-mate-body] {
+  --mate-focus-inner: 0 0% 100%;
+  --mate-focus-outer: 0 0% 9%;
+
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+[data-mate-stage][data-state='dragging'] [data-mate-body] {
+  cursor: grabbing;
+}
+
+[data-mate-body]:focus-visible {
+  outline: 2px solid hsl(var(--mate-focus-outer));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px hsl(var(--mate-focus-inner));
+}
