@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 1,
+  "coordinateSpace": "stage-percent",
+  "bodySizes": [32, 64],
+  "stageSizes": [48, 96],
+  "defaultBadgeDisplaySizes": {
+    "32": 12,
+    "64": 24
+  },
+  "selectionDisplaySizes": {
+    "32": 36,
+    "64": 72
+  },
+  "textRasterized": false,
+  "geometry": {
+    "32": {
+      "bodyFrameSize": 32,
+      "stageSize": 48,
+      "rects": {
+        "body": [2, 14, 32, 32],
+        "selection": [0, 12, 36, 36],
+        "primary": [36, 0, 12, 12],
+        "secondary": [36, 30, 12, 12],
+        "effect": [36, 14, 12, 12]
+      },
+      "rectsPct": {
+        "body": [4.166666666666666, 29.166666666666668, 66.66666666666666, 66.66666666666666],
+        "selection": [0.0, 25.0, 75.0, 75.0],
+        "primary": [75.0, 0.0, 25.0, 25.0],
+        "secondary": [75.0, 62.5, 25.0, 25.0],
+        "effect": [75.0, 29.166666666666668, 25.0, 25.0]
+      }
+    },
+    "64": {
+      "bodyFrameSize": 64,
+      "stageSize": 96,
+      "rects": {
+        "body": [4, 28, 64, 64],
+        "selection": [0, 24, 72, 72],
+        "primary": [72, 0, 24, 24],
+        "secondary": [72, 60, 24, 24],
+        "effect": [72, 28, 24, 24]
+      },
+      "rectsPct": {
+        "body": [4.166666666666666, 29.166666666666668, 66.66666666666666, 66.66666666666666],
+        "selection": [0.0, 25.0, 75.0, 75.0],
+        "primary": [75.0, 0.0, 25.0, 25.0],
+        "secondary": [75.0, 62.5, 25.0, 25.0],
+        "effect": [75.0, 29.166666666666668, 25.0, 25.0]
+      }
+    }
+  },
+  "iconDisplayBounds": {
+    "check": {
+      "32": {
+        "file": "for-32/check.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 11],
+        "padding": [1, 1, 1, 1]
+      },
+      "64": {
+        "file": "for-64/check.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 1, 23, 22],
+        "padding": [1, 1, 1, 2]
+      }
+    },
+    "folder": {
+      "32": {
+        "file": "for-32/folder.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 10],
+        "padding": [1, 1, 1, 2]
+      },
+      "64": {
+        "file": "for-64/folder.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 2, 23, 21],
+        "padding": [1, 2, 1, 3]
+      }
+    },
+    "folder-check": {
+      "32": {
+        "file": "for-32/folder-check.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 10],
+        "padding": [1, 1, 1, 2]
+      },
+      "64": {
+        "file": "for-64/folder-check.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 2, 23, 21],
+        "padding": [1, 2, 1, 3]
+      }
+    },
+    "action-checklist": {
+      "32": {
+        "file": "for-32/action-checklist.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 11],
+        "padding": [1, 1, 1, 1]
+      },
+      "64": {
+        "file": "for-64/action-checklist.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 1, 23, 22],
+        "padding": [1, 1, 1, 2]
+      }
+    },
+    "bookmark-plus": {
+      "32": {
+        "file": "for-32/bookmark-plus.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 11],
+        "padding": [1, 1, 1, 1]
+      },
+      "64": {
+        "file": "for-64/bookmark-plus.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 2, 23, 22],
+        "padding": [1, 2, 1, 2]
+      }
+    },
+    "saving-chain": {
+      "32": {
+        "file": "for-32/saving-chain.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 11],
+        "padding": [1, 1, 1, 1]
+      },
+      "64": {
+        "file": "for-64/saving-chain.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 2, 23, 22],
+        "padding": [1, 2, 1, 2]
+      }
+    },
+    "dots-pink": {
+      "32": {
+        "file": "for-32/dots-pink.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 5, 11, 7],
+        "padding": [1, 5, 1, 5]
+      },
+      "64": {
+        "file": "for-64/dots-pink.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 9, 23, 15],
+        "padding": [1, 9, 1, 9]
+      }
+    },
+    "dots-blue": {
+      "32": {
+        "file": "for-32/dots-blue.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 5, 11, 7],
+        "padding": [1, 5, 1, 5]
+      },
+      "64": {
+        "file": "for-64/dots-blue.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 9, 23, 15],
+        "padding": [1, 9, 1, 9]
+      }
+    },
+    "dots-gray": {
+      "32": {
+        "file": "for-32/dots-gray.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 5, 11, 7],
+        "padding": [1, 5, 1, 5]
+      },
+      "64": {
+        "file": "for-64/dots-gray.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 9, 23, 15],
+        "padding": [1, 9, 1, 9]
+      }
+    },
+    "error": {
+      "32": {
+        "file": "for-32/error.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 1, 11, 11],
+        "padding": [1, 1, 1, 1]
+      },
+      "64": {
+        "file": "for-64/error.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 1, 23, 23],
+        "padding": [1, 1, 1, 1]
+      }
+    },
+    "selection-pink": {
+      "32": {
+        "file": "for-32/selection-pink.png",
+        "width": 36,
+        "height": 36,
+        "visibleBounds": [2, 2, 34, 33],
+        "padding": [2, 2, 2, 3]
+      },
+      "64": {
+        "file": "for-64/selection-pink.png",
+        "width": 72,
+        "height": 72,
+        "visibleBounds": [4, 4, 68, 65],
+        "padding": [4, 4, 4, 7]
+      }
+    },
+    "selection-blue": {
+      "32": {
+        "file": "for-32/selection-blue.png",
+        "width": 36,
+        "height": 36,
+        "visibleBounds": [2, 2, 34, 33],
+        "padding": [2, 2, 2, 3]
+      },
+      "64": {
+        "file": "for-64/selection-blue.png",
+        "width": 72,
+        "height": 72,
+        "visibleBounds": [4, 4, 68, 65],
+        "padding": [4, 4, 4, 7]
+      }
+    },
+    "selection-gray": {
+      "32": {
+        "file": "for-32/selection-gray.png",
+        "width": 36,
+        "height": 36,
+        "visibleBounds": [2, 2, 34, 33],
+        "padding": [2, 2, 2, 3]
+      },
+      "64": {
+        "file": "for-64/selection-gray.png",
+        "width": 72,
+        "height": 72,
+        "visibleBounds": [4, 4, 68, 65],
+        "padding": [4, 4, 4, 7]
+      }
+    },
+    "hover-rays-pink": {
+      "32": {
+        "file": "for-32/hover-rays-pink.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 3, 11, 9],
+        "padding": [1, 3, 1, 3]
+      },
+      "64": {
+        "file": "for-64/hover-rays-pink.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 6, 23, 17],
+        "padding": [1, 6, 1, 7]
+      }
+    },
+    "hover-rays-blue": {
+      "32": {
+        "file": "for-32/hover-rays-blue.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 3, 11, 9],
+        "padding": [1, 3, 1, 3]
+      },
+      "64": {
+        "file": "for-64/hover-rays-blue.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 6, 23, 17],
+        "padding": [1, 6, 1, 7]
+      }
+    },
+    "hover-rays-gray": {
+      "32": {
+        "file": "for-32/hover-rays-gray.png",
+        "width": 12,
+        "height": 12,
+        "visibleBounds": [1, 3, 11, 9],
+        "padding": [1, 3, 1, 3]
+      },
+      "64": {
+        "file": "for-64/hover-rays-gray.png",
+        "width": 24,
+        "height": 24,
+        "visibleBounds": [1, 6, 23, 17],
+        "padding": [1, 6, 1, 7]
+      }
+    }
+  },
+  "stateLayers": {
+    "standing": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ],
+    "blink": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ],
+    "active": [
+      {
+        "icon": "selection-{theme}",
+        "slot": "selection"
+      },
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ],
+    "archive_success": [
+      {
+        "icon": "check",
+        "slot": "primary"
+      }
+    ],
+    "archived_no_folder": [
+      {
+        "icon": "check",
+        "slot": "primary"
+      }
+    ],
+    "archived_folder": [
+      {
+        "icon": "folder-check",
+        "slot": "primary"
+      }
+    ],
+    "action_available": [
+      {
+        "icon": "folder-check",
+        "slot": "primary"
+      },
+      {
+        "icon": "action-checklist",
+        "slot": "secondary"
+      }
+    ],
+    "saving": [
+      {
+        "icon": "saving-chain",
+        "slot": "primary"
+      },
+      {
+        "icon": "dots-{theme}",
+        "slot": "effect"
+      }
+    ],
+    "hover": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      },
+      {
+        "icon": "hover-rays-{theme}",
+        "slot": "effect"
+      }
+    ],
+    "error": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      },
+      {
+        "icon": "error",
+        "slot": "effect"
+      }
+    ],
+    "dragging": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ],
+    "sleep": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ],
+    "wake": [
+      {
+        "icon": "bookmark-plus",
+        "slot": "primary"
+      }
+    ]
+  },
+  "simultaneous": ["folder-check", "action-checklist"],
+  "composedContext": "Each state is a representative data context. The extension should resolve archived/folder/actions independently of body animation.",
+  "themeFallback": "blue",
+  "runtimeRules": {
+    "primary": "saving ? saving-chain : archived && hasFolder ? folder-check : archived ? check : bookmark-plus",
+    "secondary": "hasActions ? action-checklist : none",
+    "effect": "saving ? dots-theme : error ? error : hover ? hover-rays-theme : none",
+    "selection": "active ? selection-theme : none",
+    "folderName": "HTML text; never rasterized into sprite PNG"
+  },
+  "exampleContexts": {
+    "standing": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "blink": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "active": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "archive_success": {
+      "archived": true,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "archived_no_folder": {
+      "archived": true,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "archived_folder": {
+      "archived": true,
+      "hasFolder": true,
+      "hasActions": false,
+      "saving": false
+    },
+    "action_available": {
+      "archived": true,
+      "hasFolder": true,
+      "hasActions": true,
+      "saving": false
+    },
+    "saving": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": true
+    },
+    "hover": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "error": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "dragging": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "sleep": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    },
+    "wake": {
+      "archived": false,
+      "hasFolder": false,
+      "hasActions": false,
+      "saving": false
+    }
+  }
+}

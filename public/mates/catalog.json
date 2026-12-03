@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "sizes": [32, 64],
+  "stateCount": 13,
+  "framesPerCharacterPerSize": 36,
+  "characters": [
+    {
+      "id": "a-pink",
+      "displayName": "에이 분홍",
+      "family": "a",
+      "accent": "pink",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/a-pink",
+      "composed": {
+        "48": "characters/a-pink/composed/48/manifest.json",
+        "96": "characters/a-pink/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "a-blue",
+      "displayName": "에이 파랑",
+      "family": "a",
+      "accent": "blue",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/a-blue",
+      "composed": {
+        "48": "characters/a-blue/composed/48/manifest.json",
+        "96": "characters/a-blue/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "a-gray",
+      "displayName": "에이 회색",
+      "family": "a",
+      "accent": "gray",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/a-gray",
+      "composed": {
+        "48": "characters/a-gray/composed/48/manifest.json",
+        "96": "characters/a-gray/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "book-pink",
+      "displayName": "책 분홍",
+      "family": "book",
+      "accent": "pink",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/book-pink",
+      "composed": {
+        "48": "characters/book-pink/composed/48/manifest.json",
+        "96": "characters/book-pink/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "book-blue",
+      "displayName": "책 파랑",
+      "family": "book",
+      "accent": "blue",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/book-blue",
+      "composed": {
+        "48": "characters/book-blue/composed/48/manifest.json",
+        "96": "characters/book-blue/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "book-gray",
+      "displayName": "책 회색",
+      "family": "book",
+      "accent": "gray",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/book-gray",
+      "composed": {
+        "48": "characters/book-gray/composed/48/manifest.json",
+        "96": "characters/book-gray/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "computer-pink",
+      "displayName": "컴퓨터 분홍",
+      "family": "computer",
+      "accent": "pink",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/computer-pink",
+      "composed": {
+        "48": "characters/computer-pink/composed/48/manifest.json",
+        "96": "characters/computer-pink/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "computer-blue",
+      "displayName": "컴퓨터 파랑",
+      "family": "computer",
+      "accent": "blue",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/computer-blue",
+      "composed": {
+        "48": "characters/computer-blue/composed/48/manifest.json",
+        "96": "characters/computer-blue/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "computer-gray",
+      "displayName": "컴퓨터 회색",
+      "family": "computer",
+      "accent": "gray",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/computer-gray",
+      "composed": {
+        "48": "characters/computer-gray/composed/48/manifest.json",
+        "96": "characters/computer-gray/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "hedgehog-pink",
+      "displayName": "고슴도치 분홍",
+      "family": "hedgehog",
+      "accent": "pink",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/hedgehog-pink",
+      "composed": {
+        "48": "characters/hedgehog-pink/composed/48/manifest.json",
+        "96": "characters/hedgehog-pink/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "hedgehog-blue",
+      "displayName": "고슴도치 파랑",
+      "family": "hedgehog",
+      "accent": "blue",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/hedgehog-blue",
+      "composed": {
+        "48": "characters/hedgehog-blue/composed/48/manifest.json",
+        "96": "characters/hedgehog-blue/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "hedgehog-gray",
+      "displayName": "고슴도치 회색",
+      "family": "hedgehog",
+      "accent": "gray",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/hedgehog-gray",
+      "composed": {
+        "48": "characters/hedgehog-gray/composed/48/manifest.json",
+        "96": "characters/hedgehog-gray/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "jangjun",
+      "displayName": "장준",
+      "family": "jangjun",
+      "accent": "original",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/jangjun",
+      "composed": {
+        "48": "characters/jangjun/composed/48/manifest.json",
+        "96": "characters/jangjun/composed/96/manifest.json"
+      }
+    },
+    {
+      "id": "jangmin",
+      "displayName": "장민",
+      "family": "jangmin",
+      "accent": "original",
+      "sizes": [32, 64],
+      "frameCount": 36,
+      "stateCount": 13,
+      "path": "characters/jangmin",
+      "composed": {
+        "48": "characters/jangmin/composed/48/manifest.json",
+        "96": "characters/jangmin/composed/96/manifest.json"
+      }
+    }
+  ]
+}

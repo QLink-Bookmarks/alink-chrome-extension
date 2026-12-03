@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { parse } from 'postcss';
 import ts from 'typescript';
+import { listMateBundleFiles } from './sync-mates';
 
 const allowedPermissions = ['storage'];
 const allowedMatches = ['<all_urls>'];
@@ -40,7 +41,7 @@ function cssInScript(source: string) {
   return styles;
 }
 
-export async function checkBundle(root: string, fallbackCss: string) {
+export async function checkBundle(root: string, fallbackCss: string, mateFiles?: string[]) {
   const manifest: StoreManifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
   const errors: string[] = [];
   if (manifest.manifest_version !== 3) errors.push('The manifest must use version 3.');
@@ -72,6 +73,7 @@ export async function checkBundle(root: string, fallbackCss: string) {
   }
 
   const cssFiles = [];
+  const expectedMateFiles = new Set(mateFiles?.map((path) => `mates/${path}`));
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     const parts = join(entry.parentPath, entry.name)
       .slice(root.length + 1)
@@ -85,7 +87,13 @@ export async function checkBundle(root: string, fallbackCss: string) {
       errors.push(`Unexpected bundle path ${parts.join('/')}.`);
     }
     if (entry.isFile() && entry.name.endsWith('.css')) cssFiles.push(parts.join('/'));
+    if (mateFiles && parts[0] === 'mates' && !entry.isDirectory()) {
+      const path = parts.join('/');
+      if (!entry.isFile() || !expectedMateFiles.delete(path))
+        errors.push(`Unexpected mate file ${path}.`);
+    }
   }
+  for (const path of expectedMateFiles) errors.push(`Missing mate file ${path}.`);
 
   const properties = new Set<string>();
   parse(fallbackCss).walkDecls(/^--/, ({ prop }) => {
@@ -113,6 +121,7 @@ if (import.meta.main) {
     await checkBundle(
       resolve('.output/chrome-mv3-production'),
       await readFile('src/styles/shadow-properties.generated.css', 'utf8'),
+      await listMateBundleFiles('public/mates'),
     );
     console.log('Store manifest and bundle checks passed.');
   } catch (error) {
