@@ -32,9 +32,10 @@ function setRect(style: CSSStyleDeclaration, rect: readonly number[], scale: num
 }
 
 function viewport() {
+  const layout = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
   return {
-    width: window.visualViewport?.width ?? innerWidth,
-    height: window.visualViewport?.height ?? innerHeight,
+    width: layout.clientWidth,
+    height: layout.clientHeight,
   };
 }
 
