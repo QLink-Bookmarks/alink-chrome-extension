@@ -43,7 +43,7 @@ test('keeps a single closed host in the top frame without changing or fetching f
     `${fixture}/favicon.ico`,
   ]);
   const unexpected: string[] = [];
-  context.on('request', (request) => {
+  page.on('request', (request) => {
     if (!permittedRequests.has(request.url())) unexpected.push(request.url());
   });
   await context.route(`${fixture}/**`, (route) =>

@@ -51,6 +51,8 @@ Background에서는 `getAuthState()`, `whenAuthSettled()`, `onAuthChange((next, 
 
 토큰은 background 메모리에 둔다. `authSession` 저장소 키는 background의 `auth-storage.ts`에서 다룬다. 화면에 보내는 상태와 알림에는 상태, 세대와 확인 실패 여부만 넣는다. 토큰, 쿠키, 계정 ID와 서버 오류 본문은 메시지 및 로그에서 제외한다. 개발 확인 화면은 계정별로 붙인 임시 이름만 표시한다.
 
+ESLint는 일반 진입점과 공유 코드에서 `background` 모듈 및 `src/lib/api`를 가져오는 것을 막는다. 익스텐션 e2e는 스토어 빌드의 background 밖에서 갱신·로그아웃 주소와 CSRF 헤더 이름을, background 안에서 로컬 주소와 개발용 메시지 이름을 검사한다.
+
 ## 9. 알려진 한계
 
 - 웹 로그아웃은 다음 확인에 반영된다. 인증을 확인하는 사용이 이어질 때 반영까지 액세스 토큰 수명인 최대 15분이 걸릴 수 있다.
