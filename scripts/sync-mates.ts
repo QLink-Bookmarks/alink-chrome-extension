@@ -5,6 +5,18 @@ import { readCatalog } from '../src/lib/mates/manifest';
 import { readIconFiles } from '../src/lib/mates/overlays';
 
 const referenceFiles = ['README.md', 'ALINK_Mate_Sprite_Spec.md', 'animation_contract.json'];
+const renamedMates = [
+  { id: 'jun', displayName: '준' },
+  { id: 'min', displayName: '민' },
+];
+
+function renamePackageMates(text: string) {
+  return renamedMates.reduce(
+    (result, { id, displayName }) =>
+      result.replaceAll(`jang${id}`, id).replaceAll(`장${displayName}`, displayName),
+    text,
+  );
+}
 
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, 'utf8'));
@@ -44,7 +56,7 @@ async function syncMates(source: string) {
     [referenceRoot, referenceFiles],
   ] as const) {
     for (const file of files) {
-      const destination = join(root, file);
+      const destination = join(root, renamePackageMates(file));
       await mkdir(dirname(destination), { recursive: true });
       if (file.endsWith('.png')) {
         await copyFile(join(source, file), destination);
@@ -53,7 +65,7 @@ async function syncMates(source: string) {
         const sourceText = await readFile(join(source, file), 'utf8');
         await writeFile(
           destination,
-          await format(sourceText, { ...options, filepath: destination }),
+          await format(renamePackageMates(sourceText), { ...options, filepath: destination }),
         );
       }
     }

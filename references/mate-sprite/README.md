@@ -56,7 +56,7 @@
 | 선택 모서리              | `selection-pink`, `selection-blue`, `selection-gray`    |
 | 호버 광선                | `hover-rays-pink`, `hover-rays-blue`, `hover-rays-gray` |
 
-테마는 캐릭터의 분홍·파랑·회색 accent를 따르며 장준·장민의 기본값은 파랑이다. 선택 모서리 4개, 호버 광선 3개, 처리 중 점 3개는 각각 한 PNG에 묶여 있다.
+테마는 캐릭터의 분홍·파랑·회색 accent를 따르며 준·민의 기본값은 파랑이다. 선택 모서리 4개, 호버 광선 3개, 처리 중 점 3개는 각각 한 PNG에 묶여 있다.
 
 ## 실제 상태 조합
 

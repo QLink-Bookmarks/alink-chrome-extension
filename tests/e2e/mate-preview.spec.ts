@@ -10,6 +10,14 @@ test('previews every character, state, scale, icon and badge composition', async
   await page.goto(previewUrl(extensionId));
   const character = page.getByLabel('캐릭터');
   await expect(character.locator('option')).toHaveCount(14);
+  await expect(character.getByRole('option', { name: '준', exact: true })).toHaveAttribute(
+    'value',
+    'jun',
+  );
+  await expect(character.getByRole('option', { name: '민', exact: true })).toHaveAttribute(
+    'value',
+    'min',
+  );
   const ids = await character
     .locator('option')
     .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));

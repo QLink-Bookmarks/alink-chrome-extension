@@ -173,31 +173,31 @@
       }
     },
     {
-      "id": "jangjun",
-      "displayName": "장준",
-      "family": "jangjun",
+      "id": "jun",
+      "displayName": "준",
+      "family": "jun",
       "accent": "original",
       "sizes": [32, 64],
       "frameCount": 36,
       "stateCount": 13,
-      "path": "characters/jangjun",
+      "path": "characters/jun",
       "composed": {
-        "48": "characters/jangjun/composed/48/manifest.json",
-        "96": "characters/jangjun/composed/96/manifest.json"
+        "48": "characters/jun/composed/48/manifest.json",
+        "96": "characters/jun/composed/96/manifest.json"
       }
     },
     {
-      "id": "jangmin",
-      "displayName": "장민",
-      "family": "jangmin",
+      "id": "min",
+      "displayName": "민",
+      "family": "min",
       "accent": "original",
       "sizes": [32, 64],
       "frameCount": 36,
       "stateCount": 13,
-      "path": "characters/jangmin",
+      "path": "characters/min",
       "composed": {
-        "48": "characters/jangmin/composed/48/manifest.json",
-        "96": "characters/jangmin/composed/96/manifest.json"
+        "48": "characters/min/composed/48/manifest.json",
+        "96": "characters/min/composed/96/manifest.json"
       }
     }
   ]

@@ -56,3 +56,4 @@ bun run sync-mates --package <패키지 폴더>
 ```
 
 동기화한 `public/mates/`와 `references/mate-sprite/`를 함께 커밋한다. 파일 목록과 재생 규칙은 [메이트 상태](references/mate-states.md)를 따른다.
+동기화할 때 준(`jun`)과 민(`min`)의 표시 이름과 ID를 적용한다.
