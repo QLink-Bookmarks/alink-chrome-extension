@@ -54,13 +54,18 @@ test('opens the preview in the system theme and applies all six channel palettes
     '메이트',
   ]);
   await expect(page.getByRole('group', { name: '메이트 상태' }).locator('figure')).toHaveCount(13);
+  const primary = page.getByRole('button', { name: 'default default 기본' });
+  await expect(primary).toHaveCSS('background-color', await color(page, '218 16% 79%'));
   await page.screenshot({
     path: 'output/captures/impl/dev-preview-1280x800-dark.png',
     fullPage: true,
   });
 
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(primary).toHaveCSS('background-color', await color(page, '220 9% 46%'));
+  await expect(page.getByRole('group', { name: '메이트 상태' }).locator('figure')).toHaveCount(13);
   await page.screenshot({
     path: 'output/captures/impl/dev-preview-1280x800-light.png',
     fullPage: true,
@@ -68,7 +73,6 @@ test('opens the preview in the system theme and applies all six channel palettes
   const mode = page.getByLabel('모드');
   const accent = page.getByLabel('강조색');
   const controls = [await mode.boundingBox(), await accent.boundingBox()];
-  const primary = page.getByRole('button', { name: 'default default 기본' });
   const outline = page.getByRole('button', { name: 'outline default 기본' });
   const input = page.getByRole('textbox', { name: 'md 빈 값' });
   const folder = page.getByRole('button', { name: '닫힘' });
