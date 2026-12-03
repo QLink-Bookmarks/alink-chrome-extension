@@ -4,12 +4,16 @@ import { registerAuthMessages } from '@/features/auth/background/auth-messages';
 import { requestInitialAuthCheck, startAuth } from '@/features/auth/background/auth-session';
 import { registerDevAuthMessages } from '@/features/auth/background/dev-auth-messages';
 import { startMessageRouter } from '@/features/auth/background/router';
+import { registerDevUrlIndexMessages } from '@/features/url-index/background/dev-url-index-messages';
+import { registerUrlIndex } from '@/features/url-index/background/url-index';
 
 export default defineBackground(() => {
   registerAuthMessages();
+  registerUrlIndex();
   startMessageRouter();
   browser.runtime.onStartup.addListener(() => void requestInitialAuthCheck());
   browser.runtime.onInstalled.addListener(() => void requestInitialAuthCheck());
   if (import.meta.env.MODE !== 'production') registerDevAuthMessages();
+  if (import.meta.env.MODE === 'e2e') registerDevUrlIndexMessages();
   void startAuth();
 });

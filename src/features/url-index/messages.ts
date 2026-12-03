@@ -1,0 +1,15 @@
+export const urlIndexLookup = 'url-index/lookup';
+export const urlIndexChanged = 'url-index/changed';
+
+export interface SavedFolder {
+  folderId: number | null;
+  name: string | null;
+  emoji: string | null;
+  isShared: boolean;
+  linkId: number;
+}
+
+export type UrlIndexResult =
+  | { status: 'unknown' }
+  | { status: 'not-saved' }
+  | { status: 'saved'; primary: SavedFolder; others: SavedFolder[]; openActions: number };
