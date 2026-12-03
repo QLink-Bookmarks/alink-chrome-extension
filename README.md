@@ -20,14 +20,15 @@ bun run typecheck
 bun run lint
 bun run format:check
 bun run test:unit
-bun run build
-bun run check:bundle
-bun run tokens:check
 bunx playwright install chromium
 bun run build:e2e
 bun run build:dev
+bun run build
+bun run check:bundle
 bun run test:e2e
 ```
+
+GitHub CI는 위 검사를 한 job에서 순서대로 실행한다. 브랜치 이름은 별도 워크플로에서 검사한다.
 
 Playwright는 Chromium에 개발, e2e 및 스토어 빌드를 각각 실어 확인한다. Linux에서 Chromium 시스템 의존성도 설치할 때는 `bunx playwright install --with-deps chromium`을 실행한다.
 
@@ -40,4 +41,4 @@ bun run tokens:generate
 bun run tokens:check
 ```
 
-생성된 토큰을 함께 커밋한다. CI는 channel `main`과 비교한다. Tailwind 버전을 올리면 `bun run shadow:generate`로 Shadow 스타일의 CSS 속성 초기값도 갱신한다.
+로컬에서 `bun run tokens:check`로 생성 결과를 확인하고 생성된 토큰을 함께 커밋한다. Tailwind 버전을 올리면 `bun run shadow:generate`로 Shadow 스타일의 CSS 속성 초기값도 갱신한다.
