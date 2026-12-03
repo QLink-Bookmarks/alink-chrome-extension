@@ -24,15 +24,17 @@ function captureErrors(page: Page) {
   return errors;
 }
 
-async function color(page: Page, hsl: string) {
-  return page.evaluate((hsl) => {
+async function color(page: Page, hsl: string, opacity = 100) {
+  const base = `hsl(${hsl})`;
+  const value = opacity === 100 ? base : `color-mix(in oklab, ${base} ${opacity}%, transparent)`;
+  return page.evaluate((value) => {
     const probe = document.createElement('span');
-    probe.style.color = `hsl(${hsl})`;
+    probe.style.color = value;
     document.body.append(probe);
-    const value = getComputedStyle(probe).color;
+    const computed = getComputedStyle(probe).color;
     probe.remove();
-    return value;
-  }, hsl);
+    return computed;
+  }, value);
 }
 
 test('opens the preview in the system theme and applies all six channel palettes', async ({
@@ -76,10 +78,6 @@ test('opens the preview in the system theme and applies all six channel palettes
   const outline = page.getByRole('button', { name: 'outline default 기본' });
   const input = page.getByRole('textbox', { name: 'md 빈 값' });
   const folder = page.getByRole('button', { name: '닫힘' });
-  const lightOutline = await outline.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
-  const lightInput = await input.evaluate((element) => getComputedStyle(element).backgroundColor);
   for (const [theme, accentName, primaryColor, inputColor, foreground] of themeColors) {
     await mode.selectOption(theme);
     await accent.selectOption(accentName);
@@ -89,9 +87,10 @@ test('opens the preview in the system theme and applies all six channel palettes
     await expect(input).toHaveCSS('border-top-color', await color(page, inputColor));
     await expect(folder).toHaveCSS('border-top-color', await color(page, inputColor));
     await expect(input).toHaveCSS('color', await color(page, foreground));
-    if (theme === 'dark' && accentName === 'gray') {
-      await expect(outline).not.toHaveCSS('background-color', lightOutline);
-      await expect(input).not.toHaveCSS('background-color', lightInput);
+    if (theme === 'dark') {
+      const darkBackground = await color(page, inputColor, 30);
+      await expect(outline).toHaveCSS('background-color', darkBackground);
+      await expect(input).toHaveCSS('background-color', darkBackground);
     }
     expect([await mode.boundingBox(), await accent.boundingBox()]).toEqual(controls);
   }

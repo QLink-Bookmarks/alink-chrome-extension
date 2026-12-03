@@ -143,7 +143,7 @@ function FolderSample({
 }) {
   const [value, setValue] = useState(initial);
   return (
-    <div className={defaultOpen ? 'grid gap-2 pb-28' : 'grid gap-2'}>
+    <div className={defaultOpen ? 'grid content-start gap-2 pb-28' : 'grid content-start gap-2'}>
       <span className="text-muted-foreground">{label}</span>
       <FolderSelect
         aria-label={label}
