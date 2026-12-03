@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
+import type {
+  LinkDetail,
+  ListedFolder,
+  ListedLink,
+} from '../../../src/features/url-index/background/index-api';
 
 export const fixedExtensionId = 'obnlnmdeecgcafhkdcgkidhgjhmaleik';
 const extensionOrigin = `chrome-extension://${fixedExtensionId}`;
@@ -31,10 +36,20 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
   );
 }
 
+type MockLink = ListedLink & { detail?: LinkDetail; publicOnly?: boolean };
+interface IndexDataset {
+  links: MockLink[];
+  folders: ListedFolder[];
+}
+
 export async function startMockApi() {
   const requests: RecordedRequest[] = [];
+  const indexRequests: (RecordedRequest & { query: Record<string, string>; account: string })[] =
+    [];
+  const indexDatasets = new Map<string, IndexDataset>();
+  const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
   const grace = new Map<string, number>();
-  const accessTokens = new Set<string>();
+  const accessTokens = new Map<string, string>();
   const behavior = {
     refreshDelay: 0,
     refresh: 'ok',
@@ -74,6 +89,14 @@ export async function startMockApi() {
         .end('<!doctype html><title>Mock web</title><h1>Mock web</h1>');
       return;
     }
+    if (path.startsWith('/fixture/page/')) {
+      res
+        .writeHead(200, { 'Content-Type': 'text/html' })
+        .end(
+          '<!doctype html><title>Link fixture</title><input aria-label="Text" style="position:fixed;top:5px"><main style="height:3000px">Link fixture</main>',
+        );
+      return;
+    }
     if (path === '/fixture/login' || path === '/fixture/logout') {
       grace.clear();
       if (path === '/fixture/login') {
@@ -94,7 +117,7 @@ export async function startMockApi() {
     const authorization = req.headers.authorization?.replace(/^Bearer /, '');
     const requester = req.headers['alink-requester'];
     const csrf = Boolean(req.headers.csrf_token);
-    requests.push({
+    const recordedRequest = {
       path,
       method: req.method,
       requester: typeof requester === 'string' ? requester : undefined,
@@ -102,7 +125,9 @@ export async function startMockApi() {
       cookie: Boolean(presentedCookie),
       csrf,
       fromExtension: origin === extensionOrigin,
-    });
+    };
+    const indexEndpoint = /^\/api\/(links|folders)(?:\/\d+)?$/.test(path);
+    if (!indexEndpoint) requests.push(recordedRequest);
 
     if (!requester) return respond(res, 404, {});
     const fail = (status: number, code: string) =>
@@ -142,7 +167,7 @@ export async function startMockApi() {
         JSON.stringify({ sub: account, iat, exp: iat + behavior.lifetime, nonce: randomUUID() }),
       ).toString('base64url');
       const accessToken = `.${payload}.`;
-      accessTokens.add(accessToken);
+      accessTokens.set(accessToken, account);
       return succeed({ accessToken }, 201);
     }
 
@@ -170,6 +195,58 @@ export async function startMockApi() {
       }
       return succeed({});
     }
+
+    if (indexEndpoint) {
+      const viewer = authorization && accessTokens.get(authorization);
+      if (!viewer) return fail(401, 'AUTH_401_0001');
+      indexRequests.push({
+        ...recordedRequest,
+        query: Object.fromEntries(url.searchParams),
+        account: viewer,
+      });
+      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
+      function scroll<T>(items: T[]) {
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const size = Number(url.searchParams.get('size') ?? 20);
+        const end = start + size;
+        return {
+          contents: items.slice(start, end),
+          hasNext: end < items.length,
+          nextCursor: String(end),
+        };
+      }
+      function response() {
+        if (path === '/api/links')
+          return scroll(
+            dataset.links.map(
+              ({ id, url, folderId, folderName, folderEmoji, createdAt, todoCounts }) => ({
+                id,
+                url,
+                folderId,
+                folderName,
+                folderEmoji,
+                createdAt,
+                todoCounts,
+              }),
+            ),
+          );
+        if (path === '/api/folders') return scroll(dataset.folders);
+        const id = Number(path.split('/').at(-1));
+        if (path.startsWith('/api/folders/'))
+          return dataset.folders.find((folder) => folder.id === id);
+        const link = dataset.links.find((link) => link.id === id);
+        if (!link) return;
+        if (link.publicOnly) return { id, url: link.url };
+        return link.detail ?? { ...link, isOwner: true, todos: [] };
+      }
+      const data = response();
+      const status = await indexBehavior.beforeResponse?.(url);
+      if (res.destroyed) return;
+      if (status) return fail(status, 'SERVER_ERROR');
+      if (!data)
+        return fail(404, path.startsWith('/api/links/') ? 'LINK_404_0001' : 'FOLDER_404_0001');
+      return succeed(data);
+    }
     res.writeHead(404).end();
   });
 
@@ -179,6 +256,9 @@ export async function startMockApi() {
   });
   return {
     requests,
+    indexRequests,
+    indexDatasets,
+    indexBehavior,
     behavior,
     get revision() {
       return revision;
