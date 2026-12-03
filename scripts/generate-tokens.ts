@@ -97,6 +97,7 @@ function generateThemeCss(config: string) {
   // content/presets/plugins: WXT entrypoints and the Tailwind 4 compiler handle these.
   const namespaces = {
     colors: 'color',
+    textColor: 'text-color',
     fontSize: 'text',
     borderRadius: 'radius',
     fontFamily: 'font',
@@ -105,18 +106,14 @@ function generateThemeCss(config: string) {
     minWidth: 'min-width',
     transitionDuration: 'transition-duration',
   };
-  type ChannelGroup = keyof typeof namespaces | 'textColor';
+  type ChannelGroup = keyof typeof namespaces;
   const { theme } = module.exports as { theme: { extend: Record<ChannelGroup, ThemeGroup> } };
-  const groups = Object.keys(namespaces) as (keyof typeof namespaces)[];
+  const groups = Object.keys(namespaces) as ChannelGroup[];
   const declarations = groups.flatMap((group) =>
     themeEntries(theme.extend[group]).map(
       ([name, value]) => `  --${namespaces[group]}-${name.replaceAll('.', '_')}: ${value};`,
     ),
   );
-  const textUtilities = themeEntries(theme.extend.textColor).map(
-    ([name, value]) => `@utility text-${name} {\n  color: ${value};\n}`,
-  );
-
   return [
     `/* ${generated} */`,
     '@theme inline {',
@@ -129,8 +126,6 @@ function generateThemeCss(config: string) {
     '}',
     '',
     '@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));',
-    '',
-    textUtilities.join('\n\n'),
     '',
   ].join('\n');
 }
