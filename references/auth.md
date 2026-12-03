@@ -64,3 +64,5 @@ Background에서는 `getAuthState()`, `whenAuthSettled()`, `onAuthChange((next, 
 `bun run test:unit`으로 전이와 API 계약을 확인한다. `bun run build:e2e`, `bun run build:dev`, `bun run build` 이후 `bun run test:e2e`로 Chrome과 모의 서버를 사용한다. 여러 작업 트리에서 동시에 시험할 때는 `E2E_MOCK_PORT`를 빌드와 테스트에 같은 값으로 지정한다.
 
 개발 서버에서는 로그인된 같은 프로필에 개발 익스텐션을 실어 갱신 성공, 쿠키 회전, 웹과의 동시 갱신과 웹 로그인 유지를 확인한다. 허용되지 않은 출처의 응답, 요청자 헤더의 API 도달 여부와 Chrome 확장 세부정보의 권한 문구도 확인한다. 웹 로그아웃 시험은 프로필 세션을 종료하므로 마지막에 실행한다. 출시 전에 스토어 ID를 사용해 운영 API에 `Alink-Requester: extension` 요청이 도달하는지 확인한다.
+
+2026-12-04 개발 서버에서 허용된 개발 익스텐션 출처는 사전 요청에 200, 허용 목록에 없는 익스텐션 출처는 403을 받았다. `Alink-Requester: extension`을 붙인 익스텐션 갱신은 인증 API에 도달했다. 제공된 프로필은 익스텐션과 웹의 갱신에 모두 401을 받았다. 로그인된 프로필이 필요한 쿠키 회전, 동시 갱신 및 로그아웃 검증은 대기 중이다. Chrome 확장 세부정보의 권한 문구는 API 호스트를 넣기 전후에 같았다.
