@@ -35,7 +35,14 @@ export async function startMockApi() {
   const requests: RecordedRequest[] = [];
   const grace = new Map<string, number>();
   const accessTokens = new Set<string>();
-  const behavior = { refreshDelay: 0, refresh: 'ok', signOut: 'ok', lifetime: 900, rejectProbe: 0 };
+  const behavior = {
+    refreshDelay: 0,
+    refresh: 'ok',
+    signOut: 'ok',
+    signOutDelay: 0,
+    lifetime: 900,
+    rejectProbe: 0,
+  };
   let account = 'A';
   let currentCookie: string | undefined;
   let revision = 0;
@@ -142,6 +149,9 @@ export async function startMockApi() {
     if (path === '/api/auth/signout' && req.method === 'DELETE') {
       if (!csrf) return fail(403, 'AUTH_403_0001');
       if (behavior.signOut === 'disconnect') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': 100 });
+        res.write('{');
+        await new Promise((resolve) => setTimeout(resolve, behavior.signOutDelay));
         req.socket.destroy();
         return;
       }

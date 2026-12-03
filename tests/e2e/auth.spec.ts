@@ -237,6 +237,7 @@ test('logs out once, preserves the web session on a network error, and expires i
   const logout = () =>
     page.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-sign-out' }));
   mockApi.behavior.signOut = 'disconnect';
+  mockApi.behavior.signOutDelay = 250;
   await Promise.all([logout(), logout()]);
   expect(mockApi.requests.filter(({ method }) => method === 'DELETE')).toHaveLength(1);
   await expect(page.getByRole('status')).toHaveText('로그인됨');
