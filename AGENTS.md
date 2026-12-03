@@ -30,7 +30,7 @@
 
 - 스프라이트는 카탈로그, 아틀라스, manifest, 배지 아이콘만 번들에 싣는다. 스토어 빌드에서 `dev-` 진입점을 제외하고 `bun run check:bundle`로 확인한다.
 - 공유 컴포넌트와 생성 토큰을 먼저 사용한다. 회색·핑크·블루 강조색과 라이트·다크를 확인한다.
-- `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun run test:unit`, `bun run build`, `bun run check:bundle`, `bun run tokens:check`, `bun run build:e2e`, `bun run build:dev`, `bun run test:e2e`를 실행한다.
+- `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun run test:unit`, Chromium 설치, `bun run build:e2e`, `bun run build:dev`, `bun run build`, `bun run check:bundle`, `bun run test:e2e`를 순서대로 실행한다. CI는 이 순서를 한 job에서 실행한다. `bun run tokens:check`는 로컬에서 실행한다.
 - Vitest는 순수 로직과 컴포넌트 동작, Playwright는 익스텐션을 실은 흐름을 확인한다. 실제 사이트 기준과 증거 위치는 [테스트 기준](references/test-criteria.md)을 따른다.
 
 ## channel 규칙의 적용 범위
