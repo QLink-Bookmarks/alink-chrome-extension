@@ -1,0 +1,43 @@
+# ALink Mate
+
+ALink의 데스크톱 크롬 익스텐션이다. 개발에는 Bun과 Node.js 24가 필요하다. Bun 버전은 `package.json`의 `packageManager`를 따른다.
+
+## 시작
+
+```sh
+bun install
+bun run dev
+```
+
+`bun run dev`는 개발 빌드를 실은 크롬을 띄운다. 개발 서버 없이 올리려면 `bun run build:dev`를 실행하고, `chrome://extensions`에서 개발자 모드를 켠 뒤 “압축해제된 확장 프로그램을 로드”로 `.output/chrome-mv3-development`를 고른다.
+
+`bun run build`의 스토어용 출력은 `.output/chrome-mv3-production`에 있다.
+
+## 검사
+
+```sh
+bun run typecheck
+bun run lint
+bun run format:check
+bun run test:unit
+bun run build
+bun run check:bundle
+bun run tokens:check
+bunx playwright install chromium
+bun run build:e2e
+bun run build:dev
+bun run test:e2e
+```
+
+Playwright는 Chromium에 개발, e2e 및 스토어 빌드를 각각 실어 확인한다. Linux에서 Chromium 시스템 의존성도 설치할 때는 `bunx playwright install --with-deps chromium`을 실행한다.
+
+## 디자인 토큰
+
+기본 입력은 형제 `../alink-channel`이다. 다른 경로에는 `--channel <경로>`를 쓴다.
+
+```sh
+bun run tokens:generate
+bun run tokens:check
+```
+
+생성된 토큰을 함께 커밋한다. CI는 channel `main`과 비교한다. Tailwind 버전을 올리면 `bun run shadow:generate`로 Shadow 스타일의 CSS 속성 초기값도 갱신한다.
