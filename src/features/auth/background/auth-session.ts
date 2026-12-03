@@ -147,10 +147,7 @@ function refresh(): Promise<RefreshOutcome> {
 }
 
 function checkIfDue(): void {
-  const now = Date.now();
-  if (!lastAttemptAt || now >= checkDueAt) {
-    if (state.status !== 'signed-in' || now >= lastAttemptAt + checkingRetryMs) void refresh();
-  }
+  if (!lastAttemptAt || Date.now() >= checkDueAt) void refresh();
 }
 
 export async function startAuth(): Promise<void> {

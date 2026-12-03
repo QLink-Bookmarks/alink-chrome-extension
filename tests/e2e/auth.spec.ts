@@ -21,6 +21,20 @@ const test = extensionTest.extend<{ mockApi: Awaited<ReturnType<typeof startMock
 test.use({ trace: 'off' });
 
 const devUrl = `chrome-extension://${fixedExtensionId}/dev-auth.html`;
+const extensionDirectory = resolve('.output/chrome-mv3-e2e');
+
+function launchAuthProfile(profile: string, load: boolean) {
+  return chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    args: load
+      ? [
+          `--disable-extensions-except=${extensionDirectory}`,
+          `--load-extension=${extensionDirectory}`,
+        ]
+      : [],
+  });
+}
 
 function webRefresh(page: Page) {
   return page.evaluate(async () => {
@@ -202,6 +216,54 @@ test('stays signed in through temporary errors, then clears the probe on invalid
   await expect(page.getByText('시험 API 성공')).toHaveCount(0);
 });
 
+test('clears the probe after web logout when the next status check is due', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  mockApi.behavior.lifetime = 1;
+  const web = await signIn(context, page);
+  await page.getByRole('button', { name: '시험 API 요청' }).click();
+  await expect(page.getByText('시험 API 성공')).toBeVisible();
+  await web.goto(`${mockOrigin}/fixture/logout`);
+  const worker = context.serviceWorkers()[0]!;
+  await worker.evaluate(() => {
+    const realNow = Date.now;
+    Date.now = () => realNow() + 1_000;
+  });
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'auth/get-state' }));
+  await expect(page.getByRole('status')).toHaveText('로그인 안 됨');
+  await expect(page.getByText('지우기 완료')).toHaveCount(2);
+  await expect(page.getByText('시험 API 성공')).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      async () => 'devAuthProbe' in (await chrome.storage.local.get('devAuthProbe')),
+    ),
+  ).toBe(false);
+});
+
+test('recovers startup after a temporary failure on the next due check', async ({ mockApi }) => {
+  mockApi.behavior.refresh = 'server';
+  const context = await launchAuthProfile('', true);
+  try {
+    const page = await openCheck(context);
+    await expect(page.getByRole('status')).toHaveText('확인 중 · 확인 실패');
+    await page.getByRole('button', { name: '시험 API 요청' }).click();
+    await expect(page.getByRole('alert')).toHaveText('ApiNetworkError');
+    await webLogin(context);
+    mockApi.behavior.refresh = 'ok';
+    const worker = context.serviceWorkers()[0]!;
+    await worker.evaluate(() => {
+      const realNow = Date.now;
+      Date.now = () => realNow() + 30_001;
+    });
+    await page.evaluate(() => chrome.runtime.sendMessage({ type: 'auth/get-state' }));
+    await expect(page.getByRole('status')).toHaveText('로그인됨');
+  } finally {
+    await context.close();
+  }
+});
+
 test('times out the waiter and applies the late rotation without another request', async ({
   mockApi,
   context,
@@ -274,22 +336,13 @@ test('checks a previously logged in browser profile on startup and clears data a
   mockApi,
 }) => {
   const profile = await mkdtemp(resolve('output/auth-profile-'));
-  const extension = resolve('.output/chrome-mv3-e2e');
-  const launch = (load: boolean) =>
-    chromium.launchPersistentContext(profile, {
-      channel: 'chromium',
-      headless: true,
-      args: load
-        ? [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
-        : [],
-    });
   let context: BrowserContext | undefined;
   try {
-    context = await launch(false);
+    context = await launchAuthProfile(profile, false);
     await webLogin(context);
     await context.close();
     mockApi.behavior.refreshDelay = 1_000;
-    context = await launch(true);
+    context = await launchAuthProfile(profile, true);
     const check = await openCheck(context);
     await expect(check.getByRole('status')).toHaveText('확인 중');
     await expect(check.getByRole('status')).toHaveText('로그인됨');
@@ -298,7 +351,7 @@ test('checks a previously logged in browser profile on startup and clears data a
     const web = await context.newPage();
     await web.goto(`${mockOrigin}/fixture/logout`);
     await context.close();
-    context = await launch(true);
+    context = await launchAuthProfile(profile, true);
     const reopened = await openCheck(context);
     await expect(reopened.getByRole('status')).toHaveText('확인 중');
     await expect(reopened.getByRole('status')).toHaveText('로그인 안 됨');
