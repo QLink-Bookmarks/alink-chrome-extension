@@ -1,0 +1,20 @@
+html {
+  font-size: 40px;
+}
+
+* {
+  color: red !important;
+  font-family: serif;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 4px;
+  position: static !important;
+  text-transform: uppercase;
+  --primary: 0 100% 50%;
+  --tw-ring-shadow: 0 0 0 10px red;
+}
+
+alink-mate {
+  top: 24px;
+  right: 24px;
+}

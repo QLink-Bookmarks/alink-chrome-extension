@@ -17,11 +17,14 @@
     "tokens:generate": "bun scripts/generate-tokens.ts",
     "tokens:check": "bun scripts/generate-tokens.ts --check",
     "shadow:generate": "bun scripts/generate-shadow-properties.ts",
+    "sync-mates": "bun scripts/sync-mates.ts",
     "check:bundle": "bun scripts/check-bundle.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
+    "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "lucide-react": "1.87.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.3"
