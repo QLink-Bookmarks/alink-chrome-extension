@@ -1,15 +1,21 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './extension';
+
+function pageErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  return errors;
+}
 
 test('registers the extension service worker and keeps popup and options empty', async ({
   page,
   extensionId,
 }) => {
   expect(extensionId).toMatch(/^[a-p]{32}$/);
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  const errors = pageErrors(page);
 
   for (const path of ['popup.html', 'options.html']) {
     const response = await page.goto(`chrome-extension://${extensionId}/${path}`);
@@ -77,10 +83,17 @@ test('keeps a single closed host in the top frame without changing or fetching f
 test.describe('standalone development build', () => {
   test.use({ build: 'development' });
 
-  test('registers the extension service worker without a development server', async ({
+  test('loads the extension popup without a development server or console errors', async ({
+    page,
     extensionId,
   }) => {
     expect(extensionId).toMatch(/^[a-p]{32}$/);
+    const errors = pageErrors(page);
+    const response = await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    expect(response?.ok()).toBe(true);
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'gray');
+    await expect(page.locator('#root')).toBeEmpty();
+    expect(errors).toEqual([]);
   });
 });
 

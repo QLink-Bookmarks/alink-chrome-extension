@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { checkBundle } from '../../../scripts/check-bundle';
+import { checkBundle } from './check-bundle';
 
 let root: string;
 const manifest = {

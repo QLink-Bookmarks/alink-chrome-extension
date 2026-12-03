@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { checkTokens, generateTokens, writeTokens } from '../../../scripts/generate-tokens';
+import { checkTokens, generateTokens, writeTokens } from './generate-tokens';
 
 let root: string;
 let channel: string;
