@@ -1,0 +1,30 @@
+@import 'tailwindcss' source(none);
+@import './tokens.generated.css';
+@import './theme.generated.css';
+@import './shadow-properties.generated.css';
+
+@source '../entrypoints';
+@source '../components';
+
+@layer base {
+  :host {
+    all: initial;
+  }
+
+  [data-alink-root] {
+    all: initial;
+    display: block;
+    direction: ltr;
+    @apply font-sans;
+    color: hsl(var(--foreground));
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  [data-alink-root] [dir='auto'],
+  [data-alink-root] [dir='auto'] * {
+    overflow-wrap: anywhere;
+  }
+}

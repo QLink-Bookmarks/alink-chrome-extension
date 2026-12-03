@@ -1,0 +1,11 @@
+.wxt/
+.output/
+.channel/
+output/
+coverage/
+playwright-report/
+test-results/
+bun.lock
+**/*.generated.*
+.github/workflows/branch-name.yaml
+.github/ISSUE_TEMPLATE/feature-flow.md

@@ -1,0 +1,5 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": { "strict": true, "jsx": "react-jsx", "types": ["bun", "vite/client"] },
+  "include": [".wxt/wxt.d.ts", "*.config.ts", "src", "scripts", "tests"]
+}
