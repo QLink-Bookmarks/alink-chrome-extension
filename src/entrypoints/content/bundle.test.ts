@@ -1,0 +1,70 @@
+// @vitest-environment node
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { checkBundle } from '../../../scripts/check-bundle';
+
+let root: string;
+const manifest = {
+  manifest_version: 3,
+  permissions: ['storage'],
+  content_scripts: [
+    { matches: ['<all_urls>'], all_frames: false, run_at: 'document_idle', js: ['content.js'] },
+  ],
+};
+const fallback = ':host, * { --tw-ring-shadow: 0 0 #0000; }';
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'alink-bundle-test-'));
+  await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
+  await writeFile(join(root, 'content.js'), 'const css = ":host { display: block }";');
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+test('accepts the expected store permissions and fallback properties', async () => {
+  await writeFile(
+    join(root, 'app.css'),
+    '@property --tw-ring-shadow { syntax: "*"; inherits: false; }',
+  );
+  await expect(checkBundle(root, fallback)).resolves.toBeUndefined();
+});
+
+test('rejects an extra permission', async () => {
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({ ...manifest, permissions: ['storage', 'tabs'] }),
+  );
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    'permissions must be exactly ["storage"]',
+  );
+});
+
+test('rejects development pages and source sprite folders', async () => {
+  await writeFile(join(root, 'dev-preview.html'), '');
+  await mkdir(join(root, 'mates/example/strips'), { recursive: true });
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    /dev-preview\.html[\s\S]*mates\/example\/strips/,
+  );
+});
+
+test('rejects rem in a content script CSS string and in a stylesheet', async () => {
+  await writeFile(join(root, 'content.js'), 'const css = `:host { padding: 1rem }`;');
+  await writeFile(join(root, 'page.css'), 'html { font-size: 1rem }');
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    /page\.css:.*rem[\s\S]*content\.js:.*rem/,
+  );
+});
+
+test('reports inline CSS properties without a fallback', async () => {
+  await writeFile(
+    join(root, 'content.js'),
+    'const css = "@property --tw-unknown { syntax: \'*\'; }";',
+  );
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    'missing Shadow fallback for @property --tw-unknown',
+  );
+});

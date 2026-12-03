@@ -1,0 +1,129 @@
+/* 생성 파일. 손으로 고치지 않는다. bun run tokens:generate */
+@theme inline {
+  --text-*: initial;
+  --radius-*: initial;
+  --container-*: initial;
+  --breakpoint-*: initial;
+  --spacing: 4px;
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-kbd-inverse: hsl(var(--kbd-inverse-surface));
+  --color-kbd-inverse-border: hsl(var(--kbd-inverse-border));
+  --color-kbd-inverse-foreground: hsl(var(--kbd-inverse-foreground));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary-2: hsl(var(--primary-2));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-muted-foreground-inverse: hsl(var(--muted-foreground-inverse));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-accent-yellow: hsl(var(--accent-yellow));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+  --color-sidebar-muted: hsl(var(--sidebar-text-muted));
+  --color-sidebar-hover: hsl(var(--sidebar-text-hover));
+  --color-sidebar-surface-2: hsl(var(--sidebar-surface-2));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-surface: hsl(var(--surface));
+  --color-surface-elevated: hsl(var(--surface-elevated));
+  --color-surface-elevated-inverse: hsl(var(--surface-elevated-inverse));
+  --color-border-soft: hsl(var(--border-soft));
+  --color-border-soft-inverse: hsl(var(--border-soft-inverse));
+  --color-overlay: hsl(var(--overlay));
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 20px;
+  --text-3xl: 22px;
+  --text-4xl: 24px;
+  --text-5xl: 28px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 20px;
+  --radius-4xl: 28px;
+  --font-sans: Pretendard, SF Pro KR, Apple SD Gothic Neo, Noto Sans KR, sans-serif;
+  --font-display: Outfit, Pretendard, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-qlink-sm: 0 1px 3px rgba(var(--glow-rgb), 0.08);
+  --shadow-qlink-md: 0 4px 16px rgba(var(--glow-rgb), 0.15);
+  --shadow-qlink-lg: 0 12px 32px rgba(var(--glow-rgb), 0.25);
+  --shadow-qlink-card: 0 2px 8px rgba(var(--glow-rgb), 0.08);
+  --shadow-qlink-glow: 0 0 20px rgba(var(--glow-rgb), 0.35);
+  --shadow-qlink-fab: 0 8px 24px rgba(var(--glow-rgb), 0.35), 0 0 0 4px rgba(255, 255, 255, 0.4);
+  --shadow-qlink-fab-dark: 0 8px 24px rgba(var(--glow-rgb), 0.35);
+  --shadow-qlink-modal: 0 24px 60px rgba(0, 0, 0, 0.30);
+  --shadow-section-rest: 0 0 0 0 rgba(var(--glow-rgb), 0);
+  --shadow-section-divider: 0 -1px 0 hsl(var(--sidebar-border));
+  --shadow-section-pin-top: 0 1px 0 hsl(var(--sidebar-border)), 0 6px 10px -8px rgba(var(--glow-rgb), 0.45);
+  --shadow-section-pin-bottom: 0 -1px 0 hsl(var(--sidebar-border)), 0 -6px 10px -8px rgba(var(--glow-rgb), 0.45);
+  --shadow-section-divider-strong: 0 -1px 0 hsl(var(--border));
+  --shadow-section-pin-top-strong: 0 1px 0 hsl(var(--border)), 0 6px 10px -8px rgba(var(--glow-rgb), 0.45);
+  --shadow-section-pin-bottom-strong: 0 -1px 0 hsl(var(--border)), 0 -6px 10px -8px rgba(var(--glow-rgb), 0.45);
+  --spacing-7: 28px;
+  --spacing-14: 56px;
+  --spacing-3_5: 14px;
+  --min-width-button-xs: var(--button-width-xs);
+  --min-width-button-sm: var(--button-width-sm);
+  --min-width-button-default: var(--button-width-default);
+  --min-width-button-lg: var(--button-width-lg);
+  --transition-duration-220: 220ms;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@utility text-success {
+  color: hsl(var(--success-text));
+}
+
+@utility text-success-foreground {
+  color: hsl(var(--success-foreground));
+}
+
+@utility text-warning {
+  color: hsl(var(--warning-text));
+}
+
+@utility text-warning-foreground {
+  color: hsl(var(--warning-foreground));
+}
+
+@utility text-warning-icon {
+  color: hsl(var(--warning));
+}
+
+@utility text-destructive {
+  color: hsl(var(--destructive-text));
+}
+
+@utility text-destructive-foreground {
+  color: hsl(var(--destructive-foreground));
+}
