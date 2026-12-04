@@ -1,0 +1,15 @@
+import { browser } from 'wxt/browser';
+import type { AuthChanged, AuthGetState, AuthView } from '../messages';
+
+export function requestAuthView(fresh?: true): Promise<AuthView> {
+  const message: AuthGetState = { type: 'auth/get-state', ...(fresh ? { fresh } : {}) };
+  return browser.runtime.sendMessage(message);
+}
+
+export function subscribeToAuthView(listener: (view: AuthView) => void): () => void {
+  const handleMessage = (message: AuthChanged | undefined, sender: { id?: string }) => {
+    if (sender.id === browser.runtime.id && message?.type === 'auth/changed') listener(message);
+  };
+  browser.runtime.onMessage.addListener(handleMessage);
+  return () => browser.runtime.onMessage.removeListener(handleMessage);
+}

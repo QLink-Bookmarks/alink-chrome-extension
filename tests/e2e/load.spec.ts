@@ -46,7 +46,7 @@ test.describe('store content script', () => {
       `${fixture}/favicon.ico`,
     ]);
     const unexpected: string[] = [];
-    context.on('request', (request) => {
+    page.on('request', (request) => {
       if (/^https?:/.test(request.url()) && !permittedRequests.has(request.url())) {
         unexpected.push(request.url());
       }

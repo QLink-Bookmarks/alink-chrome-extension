@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { listMateBundleFiles } from './sync-mates';
 
 const allowedPermissions = ['storage'];
+const allowedHostPermissions = ['https://api.archivelink.app/*'];
 const allowedMatches = ['<all_urls>'];
 const allowedWebResources = [
   'mates/characters/*/32/atlas.png',
@@ -21,6 +22,7 @@ const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'productio
 interface StoreManifest {
   manifest_version?: number;
   permissions?: string[];
+  host_permissions?: string[];
   web_accessible_resources?: {
     resources?: string[];
     matches?: string[];
@@ -63,11 +65,11 @@ export async function checkBundle(root: string, fallbackCss: string, mateFiles?:
   if (JSON.stringify(manifest.permissions) !== JSON.stringify(allowedPermissions)) {
     errors.push(`permissions must be exactly ${JSON.stringify(allowedPermissions)}.`);
   }
+  if (JSON.stringify(manifest.host_permissions) !== JSON.stringify(allowedHostPermissions)) {
+    errors.push(`host_permissions must be exactly ${JSON.stringify(allowedHostPermissions)}.`);
+  }
   for (const key of Object.keys(manifest)) {
-    if (
-      ['host_permissions', 'content_security_policy'].includes(key) ||
-      key.startsWith('optional_')
-    ) {
+    if (key === 'content_security_policy' || key.startsWith('optional_')) {
       errors.push(`Unexpected manifest key ${key}.`);
     }
   }

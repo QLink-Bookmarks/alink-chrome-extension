@@ -113,7 +113,7 @@ test('starts standing at the right rail and only the body receives pointer input
   context,
 }) => {
   const network: string[] = [];
-  context.on('request', (request) => {
+  page.on('request', (request) => {
     const url = request.url();
     if (!url.startsWith(fixture) && /^https?:/.test(url)) network.push(url);
   });

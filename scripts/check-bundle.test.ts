@@ -9,6 +9,7 @@ let root: string;
 const manifest = {
   manifest_version: 3,
   permissions: ['storage'],
+  host_permissions: ['https://api.archivelink.app/*'],
   web_accessible_resources: [
     {
       resources: [

@@ -1,0 +1,14 @@
+export type AuthStatus = 'checking' | 'signed-in' | 'signed-out';
+
+export interface AuthView {
+  status: AuthStatus;
+  session: number;
+  checkFailed?: true;
+}
+
+export interface AuthGetState {
+  type: 'auth/get-state';
+  fresh?: true;
+}
+
+export type AuthChanged = AuthView & { type: 'auth/changed' };
