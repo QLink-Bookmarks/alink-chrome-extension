@@ -112,7 +112,7 @@ export async function updateLink(
     const { name, emoji, isShared } = await apiRequest<ListedFolder>(`/api/folders/${folderId}`, {
       signal,
     });
-    index.folders[folderId] = { name, emoji, isShared };
+    index.folders[folderId] = { name, emoji, isShared: isShared === true };
   }
   index.entries[key] = [...(index.entries[key] ?? [])];
   addLink(index, link, link.todos.filter(({ completedAt }) => completedAt == null).length);
