@@ -1,5 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import { mountMateBubble } from '@/features/bubble/mate-bubble';
+import { matePing, type MatePingResponse } from '@/features/bubble/mate-ping';
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
 import { mateEvents, mountMate } from '@/features/mate/mount-mate';
 import {
@@ -28,10 +30,28 @@ export default defineContentScript({
       onMount(root) {
         let presses = 0;
         if (e2e) root.dataset.matePresses = '0';
-        return mountMate(root, assets!, position, handleMove, () => {
-          mateEvents.dispatchEvent(new Event('press'));
-          if (e2e) root.dataset.matePresses = String(++presses);
+        let bubble: ReturnType<typeof mountMateBubble> | undefined;
+        const mate = mountMate(root, assets!, position, handleMove, {
+          onPress(input) {
+            mateEvents.dispatchEvent(new Event('press'));
+            if (e2e) root.dataset.matePresses = String(++presses);
+            bubble?.handlePress(input);
+          },
+          onPlacement() {
+            bubble?.handlePlacement(assets!.manifest.id);
+          },
+          onUnavailable() {
+            bubble?.handleUnavailable();
+          },
         });
+        bubble = mountMateBubble(root, mate, assets!.manifest.id);
+        return {
+          ...mate,
+          dispose() {
+            bubble?.dispose();
+            mate.dispose();
+          },
+        };
       },
       onRemove(mate) {
         mate?.dispose();
@@ -100,12 +120,23 @@ export default defineContentScript({
     }
 
     let receivedPosition = false;
-    const handlePositionChange: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (
+    const handleMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (
       message: unknown,
       sender,
+      sendResponse,
     ) => {
-      if (sender.id !== browser.runtime.id || sender.tab || !isRecord(message)) return;
-      if (message.type !== matePositionChanged) return;
+      if (sender.id !== browser.runtime.id || !isRecord(message)) return;
+      if (message.type === matePing) {
+        const answer: MatePingResponse =
+          stored['settings.mate.visible'] === false
+            ? { mounted: false, reason: 'hidden' }
+            : ui.mounted
+              ? { mounted: true }
+              : { mounted: false, reason: 'atlas' };
+        sendResponse(answer);
+        return;
+      }
+      if (sender.tab || message.type !== matePositionChanged) return;
       receivedPosition = true;
       latestStoredPosition = readMatePosition(message.position);
       if (pendingMoves) {
@@ -126,10 +157,10 @@ export default defineContentScript({
       if (ready) void refreshMate();
     };
     browser.storage.sync.onChanged.addListener(handleSettingsChange);
-    browser.runtime.onMessage.addListener(handlePositionChange);
+    browser.runtime.onMessage.addListener(handleMessage);
     ctx.onInvalidated(() => {
       browser.storage.sync.onChanged.removeListener(handleSettingsChange);
-      browser.runtime.onMessage.removeListener(handlePositionChange);
+      browser.runtime.onMessage.removeListener(handleMessage);
     });
 
     const [settings, local] = await Promise.all([

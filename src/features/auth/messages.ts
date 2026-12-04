@@ -12,3 +12,7 @@ export interface AuthGetState {
 }
 
 export type AuthChanged = AuthView & { type: 'auth/changed' };
+
+export interface AuthOpenPage {
+  type: 'auth/open-login' | 'auth/open-web';
+}

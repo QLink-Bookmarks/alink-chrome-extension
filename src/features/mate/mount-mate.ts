@@ -20,6 +20,12 @@ interface PressedPointer {
   drag: Point | null;
 }
 
+interface MatePressHandlers {
+  onPress: (input: 'pointer' | 'keyboard') => void;
+  onPlacement: () => void;
+  onUnavailable: () => void;
+}
+
 const activityEvents = ['pointermove', 'pointerdown', 'wheel', 'scroll', 'keydown'] as const;
 const passiveCapture = { capture: true, passive: true };
 
@@ -44,7 +50,7 @@ export function mountMate(
   assets: MateAssets,
   position: MatePosition,
   onMove: (next: MatePosition) => void,
-  onPress: () => void,
+  { onPress, onPlacement, onUnavailable }: MatePressHandlers,
 ) {
   const style = document.createElement('style');
   style.textContent = mateCss;
@@ -73,6 +79,7 @@ export function mountMate(
   let pointer: PressedPointer | undefined;
   let gesture: AbortController | undefined;
   let hovered = false;
+  let placed = { x: 0, y: 0 };
   const motion = createMateMotion(assets.manifest, reducedMotion.matches, (state, nextFrame) => {
     stage.dataset.state = state;
     rays.hidden = state !== 'hover';
@@ -89,8 +96,9 @@ export function mountMate(
 
   function place({ x, y }: Point, transition = '') {
     stage.style.transition = transition;
-    stage.style.left = `${Math.round(x * dpr) / dpr}px`;
-    stage.style.top = `${Math.round(y * dpr) / dpr}px`;
+    placed = { x: Math.round(x * dpr) / dpr, y: Math.round(y * dpr) / dpr };
+    stage.style.left = `${placed.x}px`;
+    stage.style.top = `${placed.y}px`;
   }
 
   function updatePlacement() {
@@ -102,6 +110,8 @@ export function mountMate(
     if (paused) finishGesture();
     stage.hidden = hidden;
     if (fits) place(pointer?.drag ?? dockedPoint(position, area, stageSize));
+    if (hidden) onUnavailable();
+    else onPlacement();
   }
 
   function drawAssets() {
@@ -190,6 +200,7 @@ export function mountMate(
     const dy = event.clientY - pointer.start.y;
     if (!pointer.drag) {
       if (!reachedDragThreshold({ x: dx, y: dy })) return;
+      onUnavailable();
       body.setPointerCapture(event.pointerId);
       window.addEventListener('keydown', handleEscape, {
         ...passiveCapture,
@@ -239,7 +250,7 @@ export function mountMate(
     const delta = { x: event.clientX - start.x, y: event.clientY - start.y };
     if (!drag && !reachedDragThreshold(delta)) {
       motion.setInteraction(hovered, 'none');
-      onPress();
+      onPress('pointer');
       return;
     }
     const area = viewport();
@@ -268,7 +279,7 @@ export function mountMate(
   function handleKeyDown(event: KeyboardEvent) {
     if (!event.isTrusted || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
-    if (!event.repeat) onPress();
+    if (!event.repeat) onPress('keyboard');
   }
 
   for (const type of activityEvents) {
@@ -287,6 +298,27 @@ export function mountMate(
   drawAssets();
 
   return {
+    body,
+    getAnchor() {
+      const [x, y, width, height] = assets.layout.rects.body;
+      return {
+        edge: position.edge,
+        viewport: viewport(),
+        stage: { ...placed, width: stageSize, height: stageSize },
+        body: {
+          x: placed.x + x * scale,
+          y: placed.y + y * scale,
+          width: width * scale,
+          height: height * scale,
+        },
+      };
+    },
+    poseForPress(hold: boolean) {
+      motion.press(hold);
+    },
+    releasePressPose() {
+      motion.release(hovered);
+    },
     setAssets(next: MateAssets) {
       finishGesture();
       assets = next;
