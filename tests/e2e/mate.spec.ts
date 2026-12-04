@@ -406,6 +406,9 @@ test('leaves page shortcuts and Tab order intact and exposes a named, keyboard-p
   }
   const scroll = await page.evaluate(() => scrollY);
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mate(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(presses(page)).toHaveAttribute('data-mate-presses', '2');
   expect(await page.evaluate(() => scrollY)).toBe(scroll);

@@ -10,7 +10,7 @@ function pageErrors(page: Page) {
   return errors;
 }
 
-test('registers the extension service worker and keeps popup and options empty', async ({
+test('registers the extension service worker and loads popup and options', async ({
   page,
   extensionId,
 }) => {
@@ -20,8 +20,12 @@ test('registers the extension service worker and keeps popup and options empty',
   for (const path of ['popup.html', 'options.html']) {
     const response = await page.goto(`chrome-extension://${extensionId}/${path}`);
     expect(response?.ok()).toBe(true);
-    await expect(page.locator('html')).toHaveAttribute('data-accent', 'gray');
-    await expect(page.locator('#root')).toBeEmpty();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-accent',
+      path === 'popup.html' ? 'pink' : 'gray',
+    );
+    if (path === 'options.html') await expect(page.locator('#root')).toBeEmpty();
+    else await expect(page.locator('main')).toHaveCSS('width', '320px');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
@@ -97,8 +101,8 @@ test.describe('standalone development build', () => {
     const errors = pageErrors(page);
     const response = await page.goto(`chrome-extension://${extensionId}/popup.html`);
     expect(response?.ok()).toBe(true);
-    await expect(page.locator('html')).toHaveAttribute('data-accent', 'gray');
-    await expect(page.locator('#root')).toBeEmpty();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'pink');
+    await expect(page.locator('main')).toHaveCSS('width', '320px');
     expect(errors).toEqual([]);
   });
 });
