@@ -175,6 +175,11 @@ test('refreshes short-lived access and retries an authenticated request once', a
 }) => {
   mockApi.behavior.lifetime = 30;
   await signIn(context, page);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await chrome.storage.local.get('urlIndexBuild')).urlIndexBuild),
+    )
+    .toMatchObject({ startedAt: null, failed: false });
   mockApi.requests.length = 0;
   mockApi.behavior.rejectProbe = 1;
   await page.getByRole('button', { name: '시험 API 요청' }).click();
