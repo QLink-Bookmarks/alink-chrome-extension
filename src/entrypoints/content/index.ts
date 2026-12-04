@@ -2,7 +2,13 @@ import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
 import { mateEvents, mountMate } from '@/features/mate/mount-mate';
-import { readMatePosition, type MatePosition } from '@/features/mate/position';
+import {
+  matePositionChanged,
+  matePositionKey,
+  readMatePosition,
+  type MatePosition,
+} from '@/features/mate/position';
+import { isRecord } from '@/lib/mates/manifest';
 import { createAlinkShadowRoot } from '@/lib/shadow-root';
 
 const settingKeys = [
@@ -10,8 +16,6 @@ const settingKeys = [
   'settings.mate.size',
   'settings.mate.visible',
 ] as const;
-const positionKey = 'mate.position';
-
 export default defineContentScript({
   matches: ['<all_urls>'],
   allFrames: false,
@@ -42,6 +46,7 @@ export default defineContentScript({
     let requested: string | undefined;
     let pendingMoves = 0;
     let latestStoredPosition = position;
+    let positionChangedDuringMove = false;
     let ready = false;
 
     async function refreshMate() {
@@ -79,51 +84,64 @@ export default defineContentScript({
       position = next;
       pendingMoves++;
       void browser.storage.local
-        .set({ [positionKey]: next })
+        .set({ [matePositionKey]: next })
         .catch(() => {
+          positionChangedDuringMove = true;
           if (!ctx.isInvalid) console.warn('ALink Mate: could not save the position.');
         })
         .finally(() => {
           pendingMoves--;
-          if (!pendingMoves && !ctx.isInvalid && !samePosition(position, latestStoredPosition)) {
+          if (pendingMoves || !positionChangedDuringMove || ctx.isInvalid) return;
+          positionChangedDuringMove = false;
+          if (!samePosition(position, latestStoredPosition)) {
             applyPosition(latestStoredPosition);
           }
         });
     }
 
-    const changedBeforeRead = new Set<string>();
-    const handleStorageChange: Parameters<typeof browser.storage.onChanged.addListener>[0] = (
-      changes,
-      area,
+    let receivedPosition = false;
+    const handlePositionChange: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (
+      message: unknown,
+      sender,
     ) => {
-      if (area === 'local' && changes[positionKey]) {
-        changedBeforeRead.add(positionKey);
-        latestStoredPosition = readMatePosition(changes[positionKey].newValue);
-        if (!pendingMoves && !samePosition(position, latestStoredPosition)) {
-          applyPosition(latestStoredPosition);
-        }
+      if (sender.id !== browser.runtime.id || sender.tab || !isRecord(message)) return;
+      if (message.type !== matePositionChanged) return;
+      receivedPosition = true;
+      latestStoredPosition = readMatePosition(message.position);
+      if (pendingMoves) {
+        positionChangedDuringMove = true;
+      } else if (!samePosition(position, latestStoredPosition)) {
+        applyPosition(latestStoredPosition);
       }
-      if (area !== 'sync') return;
+    };
+    const changedSettings = new Set<string>();
+    const handleSettingsChange: Parameters<typeof browser.storage.sync.onChanged.addListener>[0] = (
+      changes,
+    ) => {
       for (const key of settingKeys) {
         if (!changes[key]) continue;
-        changedBeforeRead.add(key);
+        changedSettings.add(key);
         stored[key] = changes[key].newValue;
       }
       if (ready) void refreshMate();
     };
-    browser.storage.onChanged.addListener(handleStorageChange);
-    ctx.onInvalidated(() => browser.storage.onChanged.removeListener(handleStorageChange));
+    browser.storage.sync.onChanged.addListener(handleSettingsChange);
+    browser.runtime.onMessage.addListener(handlePositionChange);
+    ctx.onInvalidated(() => {
+      browser.storage.sync.onChanged.removeListener(handleSettingsChange);
+      browser.runtime.onMessage.removeListener(handlePositionChange);
+    });
 
     const [settings, local] = await Promise.all([
       browser.storage.sync.get([...settingKeys]),
-      browser.storage.local.get(positionKey),
+      browser.storage.local.get(matePositionKey),
     ]);
     if (ctx.isInvalid) return;
     for (const key of settingKeys) {
-      if (!changedBeforeRead.has(key)) stored[key] = settings[key];
+      if (!changedSettings.has(key)) stored[key] = settings[key];
     }
-    if (!changedBeforeRead.has(positionKey)) {
-      position = readMatePosition(local[positionKey]);
+    if (!receivedPosition) {
+      position = readMatePosition(local[matePositionKey]);
       latestStoredPosition = position;
     }
     ready = true;

@@ -3,8 +3,14 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { subscribeToAuthView } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
+import {
+  urlIndexChanged,
+  urlIndexLookup,
+  type UrlIndexResult,
+} from '@/features/url-index/messages';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
 import '@/styles/page.css';
@@ -28,6 +34,55 @@ const refreshLabels: Record<string, string> = {
   configuration: '설정 오류',
   response: '응답 오류',
 };
+
+function UrlIndexCheck() {
+  const [url, setUrl] = useState('');
+  const [lookup, setLookup] = useState<{ url: string }>();
+  const [result, setResult] = useState<UrlIndexResult>();
+
+  useEffect(() => {
+    if (!lookup) return;
+    let latest = 0;
+    async function update(url: string) {
+      const request = ++latest;
+      const next: UrlIndexResult | undefined = await browser.runtime
+        .sendMessage({ type: urlIndexLookup, url })
+        .catch(() => undefined);
+      if (request === latest) setResult(next ?? { status: 'unknown' });
+    }
+    function handleChange(message: { type?: string }) {
+      if (message?.type === urlIndexChanged && lookup) void update(lookup.url);
+    }
+    browser.runtime.onMessage.addListener(handleChange);
+    void update(lookup.url);
+    return () => {
+      latest += 1;
+      browser.runtime.onMessage.removeListener(handleChange);
+    };
+  }, [lookup]);
+
+  return (
+    <section className="grid gap-2">
+      <h2 className="font-semibold">저장 URL 조회</h2>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setResult(undefined);
+          setLookup({ url });
+        }}
+      >
+        <Input
+          aria-label="조회할 URL"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+        <Button type="submit">조회</Button>
+      </form>
+      {result && <pre className="overflow-auto">{JSON.stringify(result, null, 2)}</pre>}
+    </section>
+  );
+}
 
 function AuthCheck() {
   const { status, checkFailed, recheck } = useAuthState();
@@ -114,6 +169,7 @@ function AuthCheck() {
           <li key={index}>{event}</li>
         ))}
       </ol>
+      <UrlIndexCheck />
     </main>
   );
 }

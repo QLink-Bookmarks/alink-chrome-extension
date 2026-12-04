@@ -1,5 +1,8 @@
 import { isRecord } from '@/lib/mates/manifest';
 
+export const matePositionKey = 'mate.position';
+export const matePositionChanged = 'mate/position-changed';
+
 export interface Point {
   x: number;
   y: number;
