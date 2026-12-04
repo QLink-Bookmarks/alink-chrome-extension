@@ -604,7 +604,7 @@ test('omits index storage access and test hooks from the store entrypoints', asy
   );
   for (const path of scripts) {
     const source = await readFile(resolve(store, path), 'utf8');
-    expect(/urlIndexBuild|urlIndex|storage\.onChanged/.test(source), path).toBe(false);
+    expect(/urlIndexBuild|urlIndex|storage(?:\.local)?\.onChanged/.test(source), path).toBe(false);
   }
   const background = await readFile(resolve(store, 'background.js'), 'utf8');
   expect(background).not.toContain('dev/url-index-refresh-link');

@@ -14,6 +14,7 @@
 - 포털은 Shadow 내부에서만 연다. 바깥 클릭은 `event.composedPath()`에 대상 요소가 있는지로 판단한다.
 - Shadow 내부의 `keydown`, `keyup`, `keypress`는 경계 밖으로 버블링되지 않는다. 페이지가 `document`나 `window`의 캡처 단계에서 등록한 리스너에는 이벤트가 도착한다.
 - `window`의 키 리스너는 두 가지로 제한한다. 활동 감지 리스너는 캡처 단계에서 입력 시각을 기록한다. 메이트가 잠들었거나 깜박일 때만 기상 또는 깜박임 중단을 한 번 예약한다. Esc 리스너는 메이트를 끄는 중에만 등록하고 끌기를 취소한다. 두 리스너 모두 passive이며 페이지의 기본 동작과 이벤트 전파를 막지 않는다.
+- Content script는 메이트 설정을 `storage.sync.onChanged`로 구독한다. 열린 탭의 메이트 위치는 background의 `mate/position-changed` 메시지로 맞춘다. `storage.local`의 변경 구독은 background에 둔다.
 
 ## 확인
 
