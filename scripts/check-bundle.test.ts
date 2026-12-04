@@ -10,6 +10,22 @@ const manifest = {
   manifest_version: 3,
   permissions: ['storage'],
   host_permissions: ['https://api.archivelink.app/*'],
+  web_accessible_resources: [
+    {
+      resources: [
+        'mates/characters/*/32/atlas.png',
+        'mates/icons/for-32/hover-rays-blue.png',
+        'mates/icons/for-32/hover-rays-gray.png',
+        'mates/icons/for-32/hover-rays-pink.png',
+        'mates/characters/*/64/atlas.png',
+        'mates/icons/for-64/hover-rays-blue.png',
+        'mates/icons/for-64/hover-rays-gray.png',
+        'mates/icons/for-64/hover-rays-pink.png',
+      ],
+      matches: ['<all_urls>'],
+      use_dynamic_url: true,
+    },
+  ],
   content_scripts: [
     { matches: ['<all_urls>'], all_frames: false, run_at: 'document_idle', js: ['content.js'] },
   ],
@@ -41,6 +57,22 @@ test('rejects an extra permission', async () => {
   );
   await expect(checkBundle(root, fallback)).rejects.toThrow(
     'permissions must be exactly ["storage"]',
+  );
+});
+
+test('rejects exposing the mate manifests', async () => {
+  const [entry] = manifest.web_accessible_resources;
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({
+      ...manifest,
+      web_accessible_resources: [
+        { ...entry, resources: [...entry!.resources, 'mates/catalog.json'] },
+      ],
+    }),
+  );
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    'Expected only mate atlas and hover rays',
   );
 });
 
