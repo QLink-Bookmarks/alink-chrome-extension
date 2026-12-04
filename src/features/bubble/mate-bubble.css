@@ -8,12 +8,8 @@
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
   outline: none;
-  @apply shadow-qlink-lg;
+  @apply shadow-qlink-card;
   animation: mate-bubble-in 120ms ease-out;
-}
-
-[data-theme='dark'] .mate-bubble {
-  @apply shadow-qlink-modal;
 }
 
 .mate-bubble[data-phase='closing'] {
