@@ -5,6 +5,15 @@
 | `storage`                   | 익스텐션 설정을 저장한다.                          | 별도 경고 없음                      | #1          |
 | content script `<all_urls>` | 허용된 웹페이지의 최상위 프레임에 메이트를 붙인다. | 모든 웹사이트의 데이터 읽기 및 변경 | #1          |
 
-`host_permissions`와 선택 권한은 현재 필요하지 않다. Shadow 스타일은 content script에 포함하므로 `web_accessible_resources`가 필요하지 않다. Manifest V3의 기본 콘텐츠 보안 정책을 사용한다.
+`host_permissions`와 선택 권한은 현재 필요하지 않다. Manifest V3의 기본 콘텐츠 보안 정책을 사용한다.
+
+## 웹에서 접근할 수 있는 리소스
+
+| 경로                                                                                                               | 용도             | 적용 페이지  | 동적 URL | 들어온 이슈 |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------ | -------- | ----------- |
+| `mates/characters/*/32/atlas.png`, `mates/characters/*/64/atlas.png`                                               | 메이트 몸        | `<all_urls>` | 사용     | #5          |
+| `mates/icons/for-32/`, `mates/icons/for-64/`의 `hover-rays-blue.png`, `hover-rays-gray.png`, `hover-rays-pink.png` | 메이트 호버 광선 | `<all_urls>` | 사용     | #5          |
+
+Shadow 스타일과 스프라이트 manifest는 content script에 포함한다.
 
 권한을 늘리려면 먼저 사용자 결정을 받는다. 승인 후 이 표, manifest, `scripts/check-bundle.ts`의 허용 목록을 함께 갱신한다. 스토어에 올리는 한국어 권한 설명은 사용자가 정한다.

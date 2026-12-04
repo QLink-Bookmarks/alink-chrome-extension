@@ -6,11 +6,26 @@ import { listMateBundleFiles } from './sync-mates';
 
 const allowedPermissions = ['storage'];
 const allowedMatches = ['<all_urls>'];
+const allowedWebResources = [
+  'mates/characters/*/32/atlas.png',
+  'mates/icons/for-32/hover-rays-blue.png',
+  'mates/icons/for-32/hover-rays-gray.png',
+  'mates/icons/for-32/hover-rays-pink.png',
+  'mates/characters/*/64/atlas.png',
+  'mates/icons/for-64/hover-rays-blue.png',
+  'mates/icons/for-64/hover-rays-gray.png',
+  'mates/icons/for-64/hover-rays-pink.png',
+];
 const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'production']);
 
 interface StoreManifest {
   manifest_version?: number;
   permissions?: string[];
+  web_accessible_resources?: {
+    resources?: string[];
+    matches?: string[];
+    use_dynamic_url?: boolean;
+  }[];
   content_scripts?: {
     matches?: string[];
     all_frames?: boolean;
@@ -50,11 +65,23 @@ export async function checkBundle(root: string, fallbackCss: string, mateFiles?:
   }
   for (const key of Object.keys(manifest)) {
     if (
-      ['host_permissions', 'web_accessible_resources', 'content_security_policy'].includes(key) ||
+      ['host_permissions', 'content_security_policy'].includes(key) ||
       key.startsWith('optional_')
     ) {
       errors.push(`Unexpected manifest key ${key}.`);
     }
+  }
+
+  const [webResources] = manifest.web_accessible_resources ?? [];
+  if (
+    manifest.web_accessible_resources?.length !== 1 ||
+    !webResources ||
+    Object.keys(webResources).length !== 3 ||
+    JSON.stringify(webResources.resources) !== JSON.stringify(allowedWebResources) ||
+    JSON.stringify(webResources.matches) !== JSON.stringify(allowedMatches) ||
+    webResources.use_dynamic_url !== true
+  ) {
+    errors.push('Expected only mate atlas and hover rays resources, using dynamic URLs.');
   }
 
   const [content] = manifest.content_scripts ?? [];
