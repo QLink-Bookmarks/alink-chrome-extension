@@ -208,6 +208,19 @@ test('follows positions from another tab, supports both sizes and reflows in a t
       }
     }
   }
+  await background.evaluate(() =>
+    Promise.all([
+      chrome.storage.sync.set({ 'settings.mate.size': 32 }),
+      chrome.storage.local.set({ 'mate.position': { edge: 'right', anchor: 'end', px: 8, v: 1 } }),
+    ]),
+  );
+  await expect(mate(page)).toHaveCSS('width', '32px');
+  await expect(dialog(page)).toHaveAttribute('data-side', 'right');
+  await expect(dialog(page).locator('.mate-bubble-tail')).toBeHidden();
+  const corner = (await dialog(page).boundingBox())!;
+  const rail = (await stage(page).boundingBox())!;
+  expect(corner.y + corner.height).toBe(640 - 8);
+  expect(rail.x - corner.x - corner.width).toBe(8);
   await page.setViewportSize({ width: 320, height: 140 });
   await expect(dialog(page)).toHaveCSS('width', '304px');
   await expect(dialog(page)).toHaveCSS('animation-name', 'none');

@@ -105,8 +105,4 @@
   .mate-bubble[data-phase='closing'] {
     visibility: hidden;
   }
-
-  .mate-bubble[data-phase='closing'] {
-    visibility: hidden;
-  }
 }

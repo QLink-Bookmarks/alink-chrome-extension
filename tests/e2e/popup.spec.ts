@@ -125,6 +125,9 @@ test('uses the selected portrait and theme and opens login via Tab and Enter', a
         .filter({ has: login(page) })
         .last(),
     ).toHaveAttribute('data-theme', colorScheme);
+    const card = page.getByRole('dialog');
+    await expect(card).toHaveCSS('border-top-width', '1px');
+    await expect(card).not.toHaveCSS('border-top-color', /^(transparent|rgba\(.*[, ]0\))$/);
   }
   await popup.bringToFront();
   await popup.keyboard.press('Tab');
@@ -197,7 +200,8 @@ test('updates the already-open popup on login and logout and has no signed-in ac
   await openPage(page);
   const popup = await openPopup(context, extensionId);
   await expect(login(popup)).toBeVisible();
-  await page.goto(`${mockOrigin}/fixture/login`);
+  const web = await context.newPage();
+  await web.goto(`${mockOrigin}/fixture/login`);
   const check = await context.newPage();
   await check.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   const forceRefresh = () =>
@@ -206,14 +210,16 @@ test('updates the already-open popup on login and logout and has no signed-in ac
   await expect(popup.getByRole('heading')).toHaveText('로그인되어 있어요');
   await expect(popup.locator('.auth-signed-in span')).toBeVisible();
   await expect(popup.getByRole('button')).toHaveCount(0);
+  await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
   await page.bringToFront();
   const reopened = await openPopup(context, extensionId);
   await expect(reopened.getByRole('heading')).toHaveText('로그인되어 있어요');
-  await page.goto(`${mockOrigin}/fixture/logout`);
+  await web.goto(`${mockOrigin}/fixture/logout`);
   await forceRefresh();
   await expect(login(popup)).toBeVisible();
   await expect(login(reopened)).toBeVisible();
-  await openPage(page);
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
+  await page.bringToFront();
   await mate(page).click();
   await expect(login(page)).toBeVisible();
 });
