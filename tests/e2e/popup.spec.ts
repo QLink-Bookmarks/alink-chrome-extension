@@ -1,4 +1,5 @@
-import type { BrowserContext } from '@playwright/test';
+import { resolve } from 'node:path';
+import { chromium, type BrowserContext } from '@playwright/test';
 import {
   checking,
   expect,
@@ -155,26 +156,37 @@ test('shows hidden and unsupported strips independently of the auth panel', asyn
   await expect(login(unavailable)).toBeVisible();
 });
 
-test('drops the unsupported strip after reloading a page that predates the extension reload', async ({
-  page,
-  context,
-  extensionId,
-}) => {
-  await openPage(page);
-  const service = await worker(context);
-  const reloaded = context.waitForEvent('serviceworker');
-  await service.evaluate(() => {
-    setTimeout(() => chrome.runtime.reload(), 0);
+test('drops the unsupported strip after reloading a page that predates extension installation', async () => {
+  const fresh = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    args: ['--enable-unsafe-extension-debugging'],
+    ignoreDefaultArgs: ['--disable-extensions'],
   });
-  await reloaded;
-  const oldTab = await openPopup(context, extensionId);
-  await expect(oldTab.locator('.popup-notice')).toHaveText('이 페이지에는 메이트를 띄울 수 없어요');
-  await oldTab.close();
-  await page.reload();
-  await expect(mate(page)).toBeVisible();
-  const refreshed = await openPopup(context, extensionId);
-  await expect(login(refreshed)).toBeVisible();
-  await expect(refreshed.locator('.popup-notice')).toHaveCount(0);
+  try {
+    const page = fresh.pages()[0]!;
+    await page.goto(`${mockOrigin}/fixture/page/bubble`);
+    const cdp = await fresh.browser()!.newBrowserCDPSession();
+    const { id } = await cdp.send('Extensions.loadUnpacked', {
+      path: resolve('.output/chrome-mv3-e2e'),
+    });
+    const inspector = await fresh.newPage();
+    await inspector.goto(`chrome-extension://${id}/options.html`);
+    await inspector.evaluate(() => chrome.runtime.sendMessage({ type: 'auth/get-state' }));
+    await page.bringToFront();
+    const oldTab = await openPopup(fresh, id);
+    await expect(oldTab.locator('.popup-notice')).toHaveText(
+      '이 페이지에는 메이트를 띄울 수 없어요',
+    );
+    await oldTab.close();
+    await page.reload();
+    await expect(mate(page)).toBeVisible();
+    const refreshed = await openPopup(fresh, id);
+    await expect(login(refreshed)).toBeVisible();
+    await expect(refreshed.locator('.popup-notice')).toHaveCount(0);
+  } finally {
+    await fresh.close();
+  }
 });
 
 test('updates the already-open popup on login and logout and has no signed-in action', async ({
