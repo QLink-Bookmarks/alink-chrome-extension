@@ -1,4 +1,5 @@
 import smallSprite from '../../public/mates/characters/a-pink/32/manifest.json' with { type: 'json' };
+import type { BrowserContext, Page } from '@playwright/test';
 import type { MatePosition } from '../../src/features/mate/position';
 import {
   checking,
@@ -54,11 +55,7 @@ test('opens beside the mate, holds its active frame and preserves outside input'
   await expect(stage(page)).toHaveAttribute('data-state', 'standing');
 });
 
-test('sends only the auth message and removes open-only page listeners', async ({
-  page,
-  context,
-}) => {
-  await openPage(page);
+async function watchBubble(page: Page, context: BrowserContext) {
   const session = await context.newCDPSession(page);
   let world: number | undefined;
   session.on('Runtime.executionContextCreated', ({ context }) => {
@@ -91,6 +88,15 @@ test('sends only the auth message and removes open-only page listeners', async (
       return send(message, ...args);
     };
   `);
+  return run;
+}
+
+test('sends only the auth message and removes open-only page listeners', async ({
+  page,
+  context,
+}) => {
+  await openPage(page);
+  const run = await watchBubble(page, context);
   await mate(page).click();
   await expect(login(page)).toBeVisible();
   const attached = await run('bubbleProbe');
@@ -243,10 +249,11 @@ test('dismisses on drag and fullscreen, survives scrolling and resets on navigat
 test('reuses the login tab, preserves the open panel after cancellation and closes on login', async ({
   page,
   context,
-  mockApi,
 }) => {
   await mockWeb(context);
   await openPage(page);
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(mate(page)).toHaveAttribute('aria-expanded', 'false');
   await mate(page).click();
   await expect(login(page)).toBeVisible();
   const openLogin = async () => {
@@ -289,13 +296,14 @@ test('reuses the login tab, preserves the open panel after cancellation and clos
   await expect(mate(page)).toHaveCSS('outline-style', 'none');
   await expect(mate(page)).toHaveCSS('box-shadow', 'none');
   await expect(mate(page)).not.toHaveAttribute('aria-expanded');
-  const requests = mockApi.requests.length;
+  await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+  const run = await watchBubble(page, context);
   await mate(page).click();
   await mate(page).focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
   await expect(dialog(page)).toHaveCount(0);
-  expect(mockApi.requests.length).toBe(requests);
+  expect((await run('bubbleProbe.messages')).result.value).toEqual([]);
 });
 
 test.describe('initial check', () => {
@@ -348,6 +356,41 @@ test.describe('initial check', () => {
       )
       .toBe(1);
     await expect(dialog(page)).toHaveAccessibleName(title);
+  });
+
+  test('dismisses check failure with Escape or an outside press and closes on a signed-in retry', async ({
+    page,
+    context,
+    mockApi,
+  }) => {
+    await openPage(page);
+    const showFailure = async () => {
+      await mate(page).click();
+      await expect(dialog(page)).toHaveAccessibleName(failedTitle);
+    };
+
+    await showFailure();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await showFailure();
+    await page.getByRole('textbox').click();
+    await expect(dialog(page)).toHaveCount(0);
+    await showFailure();
+
+    const web = await context.newPage();
+    await web.goto(`${mockOrigin}/fixture/login`);
+    await page.bringToFront();
+    await expect(dialog(page)).toHaveAccessibleName(failedTitle);
+    mockApi.behavior.refresh = 'ok';
+    const service = await worker(context);
+    await service.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 5_001;
+    });
+    await mate(page).click();
+    await expect(dialog(page)).toHaveAccessibleName('ALink 메이트');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
   });
 });
 
