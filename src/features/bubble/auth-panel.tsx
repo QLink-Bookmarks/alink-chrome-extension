@@ -22,7 +22,7 @@ function Checking({ centered }: { centered: boolean }) {
 
   return (
     <>
-      {!waiting && <Skeleton className="my-[3px] h-[14px] w-[62%]" />}
+      {!waiting && <Skeleton className="auth-skeleton" />}
       <div className="auth-checking" data-centered={centered} role="status">
         {waiting && (
           <>

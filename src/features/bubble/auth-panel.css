@@ -48,6 +48,12 @@
   height: 36px;
 }
 
+.auth-skeleton {
+  width: 62%;
+  height: 14px;
+  margin-block: 3px;
+}
+
 .auth-checking {
   position: absolute;
   inset: 16px 16px auto 58px;

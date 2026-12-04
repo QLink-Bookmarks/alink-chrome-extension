@@ -5,6 +5,7 @@ const signInTabKey = 'auth.signInTabId';
 const webOrigin =
   import.meta.env.MODE === 'production' ? 'https://archivelink.app' : 'https://dev.archivelink.app';
 let opening: Promise<void> | undefined;
+let tabState = Promise.resolve();
 
 async function storedTabId(): Promise<number | undefined> {
   const stored = await browser.storage.session.get(signInTabKey);
@@ -28,20 +29,22 @@ async function openLogin() {
 }
 
 export function registerAuthTabs() {
-  registerMessageHandler(
-    'auth/open-login',
-    () =>
-      (opening ??= openLogin().finally(() => {
-        opening = undefined;
-      })),
-  );
+  registerMessageHandler('auth/open-login', () => {
+    if (opening) return opening;
+    opening = tabState.then(openLogin).finally(() => {
+      opening = undefined;
+    });
+    tabState = opening.catch(() => undefined);
+    return opening;
+  });
   registerMessageHandler('auth/open-web', async () => {
     await browser.tabs.create({ url: new URL('/', webOrigin).href });
   });
   browser.tabs.onRemoved.addListener((id) => {
-    void (async () => {
-      await opening?.catch(() => undefined);
-      if ((await storedTabId()) === id) await browser.storage.session.remove(signInTabKey);
-    })().catch(() => undefined);
+    tabState = tabState
+      .then(async () => {
+        if ((await storedTabId()) === id) await browser.storage.session.remove(signInTabKey);
+      })
+      .catch(() => undefined);
   });
 }

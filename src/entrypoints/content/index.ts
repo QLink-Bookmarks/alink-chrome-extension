@@ -30,25 +30,26 @@ export default defineContentScript({
       onMount(root) {
         let presses = 0;
         if (e2e) root.dataset.matePresses = '0';
-        let bubble: ReturnType<typeof mountMateBubble> | undefined;
+        const bubbleLink: { current?: ReturnType<typeof mountMateBubble> } = {};
         const mate = mountMate(root, assets!, position, handleMove, {
           onPress(input) {
             mateEvents.dispatchEvent(new Event('press'));
             if (e2e) root.dataset.matePresses = String(++presses);
-            bubble?.handlePress(input);
+            bubbleLink.current?.handlePress(input);
           },
           onPlacement() {
-            bubble?.handlePlacement(assets!.manifest.id);
+            bubbleLink.current?.handlePlacement(assets!.manifest.id);
           },
           onUnavailable() {
-            bubble?.handleUnavailable();
+            bubbleLink.current?.handleUnavailable();
           },
         });
-        bubble = mountMateBubble(root, mate, assets!.manifest.id);
+        const bubble = mountMateBubble(root, mate, assets!.manifest.id);
+        bubbleLink.current = bubble;
         return {
           ...mate,
           dispose() {
-            bubble?.dispose();
+            bubble.dispose();
             mate.dispose();
           },
         };

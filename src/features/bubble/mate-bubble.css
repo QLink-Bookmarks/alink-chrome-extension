@@ -26,6 +26,10 @@
   border-radius: inherit;
 }
 
+.mate-bubble[data-keyboard='true'] button:focus {
+  @apply ring-[3px] ring-ring;
+}
+
 .mate-bubble-tail {
   position: absolute;
   width: 12px;

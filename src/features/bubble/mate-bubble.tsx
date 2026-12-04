@@ -50,6 +50,8 @@ function MateBubble({ root, mate, character: initialCharacter, connect }: MateBu
   const { body } = mate;
   const shadow = root.getRootNode() as ShadowRoot;
 
+  if (opened && status === 'signed-in') setPhase('closing');
+
   useLayoutEffect(() => {
     if (status === 'signed-in') {
       body.removeAttribute('aria-haspopup');
@@ -58,34 +60,36 @@ function MateBubble({ root, mate, character: initialCharacter, connect }: MateBu
       body.setAttribute('aria-haspopup', 'dialog');
       body.setAttribute('aria-expanded', String(opened));
     }
-    body.tabIndex = opened ? -1 : 0;
+    body.setAttribute('tabindex', opened ? '-1' : '0');
   }, [body, opened, status]);
 
   useLayoutEffect(() => {
-    if (opened && status === 'signed-in') {
+    if (phase === 'closing' && status === 'signed-in') {
       if (dialog.current?.contains(shadow.activeElement)) focus(body, false);
       mate.releasePressPose();
-      setPhase('closing');
     }
-  }, [body, mate, opened, shadow, status]);
+  }, [body, mate, phase, shadow, status]);
 
   useLayoutEffect(() => {
+    function confirm() {
+      if (status === 'checking') setRetrying(true);
+      void recheck()
+        .catch(() => undefined)
+        .finally(() => setRetrying(false));
+    }
+
     return connect({
       onPress(input) {
         if (!opened) {
           mate.poseForPress(status !== 'signed-in');
           if (status === 'signed-in') return;
           keyboardFocus.current = input === 'keyboard';
-          setRetrying(false);
           setPhase('open');
-          void recheck().catch(() => undefined);
+          confirm();
         } else if (failed) {
           keyboardFocus.current = input === 'keyboard';
           focus(dialog.current!, keyboardFocus.current);
-          setRetrying(true);
-          void recheck()
-            .catch(() => undefined)
-            .finally(() => setRetrying(false));
+          confirm();
         } else {
           focus(body, input === 'keyboard');
           mate.releasePressPose();
@@ -134,6 +138,7 @@ function MateBubble({ root, mate, character: initialCharacter, connect }: MateBu
     place();
     const resize = new ResizeObserver(place);
     resize.observe(area.firstElementChild!);
+    element.dataset.keyboard = String(keyboardFocus.current);
     focus(element.querySelector('button') ?? element, keyboardFocus.current);
     return () => {
       arrange.current = undefined;
@@ -193,6 +198,7 @@ function MateBubble({ root, mate, character: initialCharacter, connect }: MateBu
       if (next >= 0 && next < targets.length) return;
       event.preventDefault();
       keyboardFocus.current = true;
+      event.currentTarget.dataset.keyboard = 'true';
       focus(
         (event.shiftKey ? targets[targets.length - 1] : targets[0]) ?? event.currentTarget,
         true,
@@ -216,6 +222,10 @@ function MateBubble({ root, mate, character: initialCharacter, connect }: MateBu
           inert={!opened}
           tabIndex={-1}
           onKeyDown={handleKeyDown}
+          onPointerDown={(event) => {
+            keyboardFocus.current = false;
+            event.currentTarget.dataset.keyboard = 'false';
+          }}
         >
           <span ref={tail} className="mate-bubble-tail" aria-hidden="true" />
           <div ref={scrollArea} className="mate-bubble-scroll">
