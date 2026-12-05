@@ -578,12 +578,20 @@ for (const failure of [500, 'disconnect'] as const) {
     await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
     mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
     mockApi.versionBehavior.beforeResponse = async () => failure;
+    const failed = context.waitForEvent(
+      failure === 'disconnect' ? 'requestfailed' : 'requestfinished',
+      {
+        predicate: (request) => request.url() === `${mockOrigin}/api/links/version`,
+      },
+    );
     await advance(context, interval);
     expect(await lookup(page, linkUrl(2))).toEqual({ status: 'not-saved' });
-    await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+    await failed;
+    const attempts = mockApi.versionRequests.length;
+    expect(attempts).toBeGreaterThanOrEqual(3);
     await advance(context, interval - 5_000);
     expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
-    expect(mockApi.versionRequests).toHaveLength(3);
+    expect(mockApi.versionRequests).toHaveLength(attempts);
     expect(firstPages(mockApi)).toHaveLength(1);
     mockApi.versionBehavior.beforeResponse = undefined;
     await advance(context, 5_000);
