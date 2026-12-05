@@ -13,7 +13,14 @@ const first = '2026-01-01T00:00:00Z';
 const next = '2026-01-01T00:00:00.000001Z';
 
 function build(links: Partial<LinkFields>[]): UrlIndex {
-  const index: UrlIndex = { version: 1, accountId: 'test', builtAt: 0, folders: {}, entries: {} };
+  const index: UrlIndex = {
+    version: 1,
+    accountId: 'test',
+    builtAt: 0,
+    serverVersion: null,
+    folders: {},
+    entries: {},
+  };
   links.forEach((link, i) =>
     addLink(
       index,

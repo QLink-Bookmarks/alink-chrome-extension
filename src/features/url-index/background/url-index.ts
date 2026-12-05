@@ -4,12 +4,14 @@ import { broadcast } from '@/features/auth/background/broadcast';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { registerUserDataCleaner } from '@/features/auth/background/user-data-cleaners';
 import { urlIndexChanged, urlIndexLookup, type UrlIndexResult } from '../messages';
-import { buildIndex, updateLink } from './index-api';
+import { buildIndex, getIndexVersion, updateLink } from './index-api';
 import { indexKey, lookupKey, type UrlIndex } from './index-data';
 
 const indexKeyName = 'urlIndex';
 const buildKeyName = 'urlIndexBuild';
-const refreshIntervalMs = 30 * 60_000;
+const checkKeyName = 'urlIndexCheck';
+const indexStorageKeys = [indexKeyName, buildKeyName, checkKeyName];
+const checkIntervalMs = 5 * 60_000;
 const firstBuildRetryMs = 60_000;
 
 interface BuildRecord {
@@ -20,14 +22,20 @@ interface BuildRecord {
   failed: boolean;
 }
 
+interface CheckRecord {
+  accountId: string;
+  checkedAt: number;
+}
+
 interface AccountIndex {
   id: string;
   controller: AbortController;
   loaded: Promise<void>;
   queue: Promise<void>;
-  building?: Promise<void>;
+  syncing?: Promise<void>;
   index?: UrlIndex;
   record?: BuildRecord;
+  check?: CheckRecord;
 }
 
 let active: AccountIndex | undefined;
@@ -48,16 +56,21 @@ function writeIndexData(account: AccountIndex, values: Record<string, unknown>):
 }
 
 async function loadAccount(account: AccountIndex): Promise<void> {
-  const stored = await browser.storage.local.get([indexKeyName, buildKeyName]);
+  const stored = await browser.storage.local.get(indexStorageKeys);
   account.controller.signal.throwIfAborted();
   const index = stored[indexKeyName] as UrlIndex | undefined;
   const record = stored[buildKeyName] as BuildRecord | undefined;
-  if (index?.version === 1 && index.accountId === account.id) account.index = index;
+  const check = stored[checkKeyName] as CheckRecord | undefined;
+  if (index?.version === 1 && index.accountId === account.id) {
+    account.index = { ...index, serverVersion: index.serverVersion ?? null };
+  }
   if (record?.accountId === account.id) account.record = record;
+  if (check?.accountId === account.id) account.check = check;
 
   const obsoleteKeys: string[] = [];
   if (index && !account.index) obsoleteKeys.push(indexKeyName);
   if (record && !account.record) obsoleteKeys.push(buildKeyName);
+  if (check && !account.check) obsoleteKeys.push(checkKeyName);
   if (obsoleteKeys.length) {
     await queueStorage(() => {
       account.controller.signal.throwIfAborted();
@@ -97,13 +110,24 @@ async function clearIndex(): Promise<void> {
   active?.controller.abort();
   active = undefined;
   try {
-    await queueStorage(() => browser.storage.local.remove([indexKeyName, buildKeyName]));
+    await queueStorage(() => browser.storage.local.remove(indexStorageKeys));
   } finally {
     void broadcast({ type: urlIndexChanged });
   }
 }
 
-async function rebuild(account: AccountIndex): Promise<void> {
+async function checkVersion(account: AccountIndex): Promise<string | null> {
+  const check: CheckRecord = { accountId: account.id, checkedAt: Date.now() };
+  account.check = check;
+  try {
+    await writeIndexData(account, { [checkKeyName]: check });
+  } catch {
+    return null;
+  }
+  return getIndexVersion(account.controller.signal);
+}
+
+async function rebuild(account: AccountIndex, checkedVersion?: string): Promise<void> {
   const { signal } = account.controller;
   if (signal.aborted) return;
   const startedAt = Date.now();
@@ -117,10 +141,15 @@ async function rebuild(account: AccountIndex): Promise<void> {
   account.record = record;
   try {
     await writeIndexData(account, { [buildKeyName]: record });
+    const versionBefore = checkedVersion ?? (await checkVersion(account));
+    signal.throwIfAborted();
     const index = await buildIndex(account.id, signal, async () => {
       record.pages += 1;
       await writeIndexData(account, { [buildKeyName]: record });
     });
+    if (versionBefore !== null && (await getIndexVersion(signal)) === versionBefore) {
+      index.serverVersion = versionBefore;
+    }
     const completed = { ...record, startedAt: null };
     await writeIndexData(account, { [indexKeyName]: index, [buildKeyName]: completed });
     signal.throwIfAborted();
@@ -134,40 +163,50 @@ async function rebuild(account: AccountIndex): Promise<void> {
   }
 }
 
-function rebuildIfDue(account: AccountIndex): void {
-  if (account.building) return;
-  const { index, record } = account;
+function syncIfDue(account: AccountIndex): void {
+  if (account.syncing || account.controller.signal.aborted) return;
+  const { index, record, check } = account;
+  const now = Date.now();
   const interrupted = record?.startedAt != null;
-  const lastAttempt = record?.failed ? record.lastAttemptAt : -Infinity;
-  const dueAt = index
-    ? Math.max(index.builtAt, lastAttempt) + refreshIntervalMs
-    : lastAttempt + firstBuildRetryMs;
-  if (!interrupted && Date.now() < dueAt) return;
+  const needsBuild = !index || interrupted;
+  if (needsBuild) {
+    if (!interrupted && record?.failed && now < record.lastAttemptAt + firstBuildRetryMs) return;
+  } else if (check && check.checkedAt <= now && now - check.checkedAt < checkIntervalMs) {
+    return;
+  }
 
-  account.building = account.queue
-    .then(() => rebuild(account))
+  account.syncing = account.queue
+    .then(async () => {
+      const { signal } = account.controller;
+      if (signal.aborted) return;
+      if (needsBuild) return rebuild(account);
+      const version = await checkVersion(account);
+      if (!signal.aborted && version !== null && version !== account.index?.serverVersion) {
+        await rebuild(account, version);
+      }
+    })
     .finally(() => {
-      account.building = undefined;
+      account.syncing = undefined;
     });
-  account.queue = account.building;
+  account.queue = account.syncing;
 }
 
 async function checkForRefresh(): Promise<void> {
   const account = await getAccount();
-  if (account) rebuildIfDue(account);
+  if (account) syncIfDue(account);
 }
 
 async function lookup(url: string): Promise<UrlIndexResult> {
   const account = await getAccount();
   if (!account || account.controller.signal.aborted) return { status: 'unknown' };
-  rebuildIfDue(account);
+  syncIfDue(account);
   return lookupKey(account.index, indexKey(url));
 }
 
 export async function refreshLink(linkId: number): Promise<void> {
   const account = await getAccount();
   if (!account) return;
-  if (!account.index) rebuildIfDue(account);
+  if (!account.index) syncIfDue(account);
   const { signal } = account.controller;
   const pending = account.queue.then(async () => {
     if (signal.aborted || !account.index) return;

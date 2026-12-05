@@ -18,6 +18,7 @@ export interface UrlIndex {
   version: 1;
   accountId: string;
   builtAt: number;
+  serverVersion: string | null;
   folders: Record<number, Folder>;
   entries: Record<string, SavedLink[]>;
 }
