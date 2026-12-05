@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, type BrowserContext, type Page, type Request } from '@playwright/test';
 import type { UrlIndexResult } from '../../src/features/url-index/messages';
 import { expect, test as extensionTest } from './extension';
 import { fixedExtensionId, mockOrigin, startMockApi } from './support/mock-api';
@@ -578,12 +578,12 @@ for (const failure of [500, 'disconnect'] as const) {
     await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
     mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
     mockApi.versionBehavior.beforeResponse = async () => failure;
-    const failed = context.waitForEvent(
-      failure === 'disconnect' ? 'requestfailed' : 'requestfinished',
-      {
-        predicate: (request) => request.url() === `${mockOrigin}/api/links/version`,
-      },
-    );
+    const isVersionRequest = (request: Request) =>
+      request.url() === `${mockOrigin}/api/links/version`;
+    const failed =
+      failure === 'disconnect'
+        ? context.waitForEvent('requestfailed', isVersionRequest)
+        : context.waitForEvent('requestfinished', isVersionRequest);
     await advance(context, interval);
     expect(await lookup(page, linkUrl(2))).toEqual({ status: 'not-saved' });
     await failed;
