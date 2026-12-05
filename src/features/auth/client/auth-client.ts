@@ -1,5 +1,9 @@
 import { browser } from 'wxt/browser';
-import type { AuthChanged, AuthGetState, AuthView } from '../messages';
+import type { AuthChanged, AuthGetState, AuthOpenPage, AuthView } from '../messages';
+
+export function openAuthPage(type: AuthOpenPage['type']): Promise<unknown> {
+  return browser.runtime.sendMessage({ type } satisfies AuthOpenPage);
+}
 
 export function requestAuthView(fresh?: true): Promise<AuthView> {
   const message: AuthGetState = { type: 'auth/get-state', ...(fresh ? { fresh } : {}) };

@@ -2,6 +2,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
 import { registerAuthMessages } from '@/features/auth/background/auth-messages';
 import { requestInitialAuthCheck, startAuth } from '@/features/auth/background/auth-session';
+import { registerAuthTabs } from '@/features/auth/background/auth-tabs';
 import { registerDevAuthMessages } from '@/features/auth/background/dev-auth-messages';
 import { startMessageRouter } from '@/features/auth/background/router';
 import { registerMatePositionRelay } from '@/features/mate/background/position-relay';
@@ -10,6 +11,7 @@ import { registerUrlIndex } from '@/features/url-index/background/url-index';
 
 export default defineBackground(() => {
   registerAuthMessages();
+  registerAuthTabs();
   registerUrlIndex();
   registerMatePositionRelay();
   startMessageRouter();

@@ -1,5 +1,6 @@
 [data-mate-stage] {
   position: fixed;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -22,6 +23,7 @@
   touch-action: none;
   user-select: none;
   cursor: grab;
+  outline: none;
 }
 
 [data-mate-stage][data-state='dragging'] [data-mate-body] {

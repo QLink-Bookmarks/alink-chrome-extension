@@ -1,7 +1,7 @@
 import type { MateManifest } from '@/lib/mates/manifest';
 import { calculateFrame, calculateIdleDelay } from '@/lib/mates/playback';
 
-type MotionState = 'standing' | 'blink' | 'hover' | 'dragging' | 'sleep' | 'wake';
+type MotionState = 'standing' | 'blink' | 'hover' | 'dragging' | 'sleep' | 'wake' | 'active';
 type Gesture = 'none' | 'pressed' | 'dragging';
 
 export function createMateMotion(
@@ -14,6 +14,7 @@ export function createMateMotion(
   let hovered = false;
   let paused = true;
   let holding = false;
+  let heldActive = false;
   let lastInput = performance.now();
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,12 +52,14 @@ export function createMateMotion(
         reducedMotion: still || reducedMotion,
       });
       render(next, frame);
-      holding = nextInMs === null && (next === 'sleep' || next === 'hover');
+      holding = nextInMs === null && (next === 'sleep' || next === 'hover' || next === 'active');
       if (paused) return;
       if (nextInMs !== null) {
         frameTimer = setTimeout(draw, nextInMs);
       } else if (next === 'wake' || next === 'blink') {
         show(hovered ? 'hover' : 'standing');
+      } else if (next === 'active' && !heldActive) {
+        show(hovered ? 'hover' : 'standing', true);
       } else if (next === 'standing' && gesture === 'none') {
         const blink = manifest.animations.blink;
         if (!blink?.intervalRangeMs) return;
@@ -88,6 +91,8 @@ export function createMateMotion(
       if (paused) return;
       if (gesture === 'dragging') {
         if (state !== 'dragging') show('dragging');
+      } else if (state === 'active') {
+        return;
       } else if (state === 'sleep') {
         if ((hovered && gesture === 'none') || (wasPressed && gesture === 'none')) {
           show(reducedMotion ? (hovered ? 'hover' : 'standing') : 'wake');
@@ -97,13 +102,23 @@ export function createMateMotion(
         if (state !== next || gesture === 'pressed' || wasPressed) show(next, dropped);
       }
     },
+    press(hold: boolean) {
+      heldActive = hold;
+      show('active');
+    },
+    release(nextHover: boolean) {
+      heldActive = false;
+      hovered = nextHover;
+      lastInput = performance.now();
+      show(hovered ? 'hover' : 'standing', true);
+    },
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
       lastInput = performance.now();
       hovered = false;
       gesture = 'none';
-      show(state === 'sleep' ? 'sleep' : 'standing', true);
+      show(heldActive ? 'active' : state === 'sleep' ? 'sleep' : 'standing', true);
     },
     setReducedMotion(next: boolean) {
       reducedMotion = next;
