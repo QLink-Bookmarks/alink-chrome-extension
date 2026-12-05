@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
@@ -46,6 +46,8 @@ export async function startMockApi() {
   const requests: RecordedRequest[] = [];
   const indexRequests: (RecordedRequest & { query: Record<string, string>; account: string })[] =
     [];
+  const versionRequests: (RecordedRequest & { url: string; hasBody: boolean })[] = [];
+  const versionBehavior: { beforeResponse?: () => Promise<number | 'disconnect' | void> } = {};
   const indexDatasets = new Map<string, IndexDataset>();
   const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
   const grace = new Map<string, number>();
@@ -127,7 +129,8 @@ export async function startMockApi() {
       fromExtension: origin === extensionOrigin,
     };
     const indexEndpoint = /^\/api\/(links|folders)(?:\/\d+)?$/.test(path);
-    if (!indexEndpoint) requests.push(recordedRequest);
+    const versionEndpoint = path === '/api/links/version';
+    if (!indexEndpoint && !versionEndpoint) requests.push(recordedRequest);
 
     if (!requester) return respond(res, 404, {});
     const fail = (status: number, code: string) =>
@@ -196,15 +199,34 @@ export async function startMockApi() {
       return succeed({});
     }
 
-    if (indexEndpoint) {
+    if (indexEndpoint || versionEndpoint) {
+      if (versionEndpoint) {
+        versionRequests.push({
+          ...recordedRequest,
+          url: url.href,
+          hasBody: Boolean(
+            Number(req.headers['content-length']) || req.headers['transfer-encoding'],
+          ),
+        });
+      }
       const viewer = authorization && accessTokens.get(authorization);
       if (!viewer) return fail(401, 'AUTH_401_0001');
+      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
+      if (versionEndpoint) {
+        const version = createHash('sha256').update(JSON.stringify(dataset)).digest('hex');
+        const status = await versionBehavior.beforeResponse?.();
+        if (res.destroyed) return;
+        if (status === 'disconnect') return req.socket.destroy();
+        if (status === 401) return fail(status, 'AUTH_401_0001');
+        if (status) return fail(status, 'SERVER_ERROR');
+        res.setHeader('Cache-Control', 'private, no-cache');
+        return succeed({ version });
+      }
       indexRequests.push({
         ...recordedRequest,
         query: Object.fromEntries(url.searchParams),
         account: viewer,
       });
-      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
       function scroll<T>(items: T[]) {
         const start = Number(url.searchParams.get('cursor') ?? 0);
         const size = Number(url.searchParams.get('size') ?? 20);
@@ -257,6 +279,8 @@ export async function startMockApi() {
   return {
     requests,
     indexRequests,
+    versionRequests,
+    versionBehavior,
     indexDatasets,
     indexBehavior,
     behavior,

@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, type BrowserContext, type Page, type Request } from '@playwright/test';
 import type { UrlIndexResult } from '../../src/features/url-index/messages';
 import { expect, test as extensionTest } from './extension';
 import { fixedExtensionId, mockOrigin, startMockApi } from './support/mock-api';
@@ -26,6 +26,7 @@ const origin = `chrome-extension://${fixedExtensionId}`;
 const devUrl = `${origin}/dev-auth.html`;
 const linkUrl = (id: number) => `${mockOrigin}/fixture/page/${id}`;
 const minute = 60_000;
+const interval = 5 * minute;
 const createdAt = '2026-01-01T00:00:00Z';
 const link = (id: number, folderId: number | null = null, open = 0) => ({
   id,
@@ -92,8 +93,45 @@ function gate() {
 
 async function readIndexKeys(page: Page) {
   return page.evaluate(async () =>
-    Object.keys(await chrome.storage.local.get(['urlIndex', 'urlIndexBuild'])),
+    Object.keys(await chrome.storage.local.get(['urlIndex', 'urlIndexBuild', 'urlIndexCheck'])),
   );
+}
+
+async function tabLookup(context: BrowserContext, tab: Page, url: string) {
+  const client = await context.newCDPSession(tab);
+  const world = gate();
+  let contextId: number | undefined;
+  client.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.origin === origin) {
+      contextId = context.id;
+      world.resolve();
+    }
+  });
+  await client.send('Runtime.enable');
+  await tab.goto(url);
+  await world.promise;
+  async function evaluate<T>(expression: string): Promise<T> {
+    const { result, exceptionDetails } = await client.send('Runtime.evaluate', {
+      contextId,
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.text);
+    return result.value as T;
+  }
+  const lookupExpression = `chrome.runtime.sendMessage({ type: 'url-index/lookup', url: location.href })`;
+  await evaluate(`
+    globalThis.indexChanges = [];
+    chrome.runtime.onMessage.addListener((message) => {
+      if (message?.type === 'url-index/changed') {
+        ${lookupExpression}.then((result) => indexChanges.push(result));
+      }
+    }); void 0`);
+  return {
+    lookup: () => evaluate<UrlIndexResult>(lookupExpression),
+    changes: () => evaluate<UrlIndexResult[]>('indexChanges'),
+  };
 }
 
 test('answers for private, shared, uncategorized, and unsaved links without requests on fresh page lookup', async ({
@@ -131,13 +169,18 @@ test('answers for private, shared, uncategorized, and unsaved links without requ
     primary: { isShared: true },
   });
   expect(await lookup(page, linkUrl(99))).toEqual({ status: 'not-saved' });
+  expect(mockApi.versionRequests).toHaveLength(2);
   expect(mockApi.indexRequests.map(({ path, query }) => [path, query])).toEqual([
     ['/api/links', { size: '200', orderKey: 'created_at', order: 'desc' }],
     ['/api/folders', { size: '200' }],
     ['/api/folders', { size: '200', cursor: '200' }],
   ]);
 
-  const counts = [mockApi.indexRequests.length, mockApi.requests.length];
+  const counts = [
+    mockApi.indexRequests.length,
+    mockApi.requests.length,
+    mockApi.versionRequests.length,
+  ];
   const opened = await context.newPage();
   const requests: string[] = [];
   opened.on('request', (request) => requests.push(request.url()));
@@ -148,7 +191,11 @@ test('answers for private, shared, uncategorized, and unsaved links without requ
     expect(await lookup(page, opened.url())).toMatchObject({ status: 'saved' });
   }
   expect(requests.some((request) => new URL(request).pathname.startsWith('/api/'))).toBe(false);
-  expect([mockApi.indexRequests.length, mockApi.requests.length]).toEqual(counts);
+  expect([
+    mockApi.indexRequests.length,
+    mockApi.requests.length,
+    mockApi.versionRequests.length,
+  ]).toEqual(counts);
 });
 
 test('answers unknown while signed out or building, then notifies a tab and the popup to look up again', async ({
@@ -214,6 +261,7 @@ test('answers unknown while signed out or building, then notifies a tab and the 
   const parallel = await Promise.all([lookup(page, linkUrl(1)), lookup(popup, linkUrl(1))]);
   expect(parallel).toEqual([{ status: 'unknown' }, { status: 'unknown' }]);
   expect(firstPages(mockApi)).toHaveLength(1);
+  expect(mockApi.versionRequests).toHaveLength(1);
   response.resolve();
   const changed = {
     message: { type: 'url-index/changed' },
@@ -280,8 +328,8 @@ test('keeps the entire old index during a failed refresh and reflects app change
   await expect.poll(() => lookup(page, linkUrl(3))).toMatchObject({ status: 'saved' });
   const moved = link(2, 2);
   mockApi.indexDatasets.set('A', {
-    links: [...Array.from({ length: 200 }, (_, i) => link(500 + i)), moved, link(4)],
-    folders: folders.slice(0, 2),
+    links: [...Array.from({ length: 200 }, (_, i) => link(500 + i)), moved, link(4), link(5, 1)],
+    folders: [{ ...folders[0]!, name: 'Renamed', emoji: '📌' }, folders[1]!],
   });
   expect(await lookup(page, linkUrl(4))).toEqual({ status: 'not-saved' });
   const response = gate();
@@ -291,7 +339,7 @@ test('keeps the entire old index during a failed refresh and reflects app change
       return 500;
     }
   };
-  await advance(context, 30 * minute);
+  await advance(context, interval);
   expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
   await expect
     .poll(() => mockApi.indexRequests.some(({ query }) => query.cursor === '200'))
@@ -306,7 +354,7 @@ test('keeps the entire old index during a failed refresh and reflects app change
   expect(await lookup(page, linkUrl(3))).toMatchObject({ status: 'saved' });
   expect(await lookup(page, linkUrl(500))).toEqual({ status: 'not-saved' });
   mockApi.indexBehavior.beforeResponse = undefined;
-  await advance(context, 29 * minute);
+  await advance(context, 4 * minute);
   expect(await lookup(page, linkUrl(4))).toEqual({ status: 'not-saved' });
   expect(firstPages(mockApi)).toHaveLength(2);
   await advance(context, minute + 1_000);
@@ -314,6 +362,9 @@ test('keeps the entire old index during a failed refresh and reflects app change
   expect(await lookup(page, linkUrl(1))).toEqual({ status: 'not-saved' });
   expect(await lookup(page, linkUrl(2))).toMatchObject({ primary: { folderId: 2 } });
   expect(await lookup(page, linkUrl(3))).toEqual({ status: 'not-saved' });
+  expect(await lookup(page, linkUrl(5))).toMatchObject({
+    primary: { name: 'Renamed', emoji: '📌' },
+  });
   expect(firstPages(mockApi)).toHaveLength(3);
 });
 
@@ -325,10 +376,305 @@ test('restores a completed index after a worker restart without making API reque
   mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
   await signIn(page, context);
   await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
-  const before = [mockApi.indexRequests.length, mockApi.requests.length];
+  const before = [
+    mockApi.indexRequests.length,
+    mockApi.requests.length,
+    mockApi.versionRequests.length,
+  ];
   await stopWorker(context, page);
   expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
-  expect([mockApi.indexRequests.length, mockApi.requests.length]).toEqual(before);
+  expect([
+    mockApi.indexRequests.length,
+    mockApi.requests.length,
+    mockApi.versionRequests.length,
+  ]).toEqual(before);
+});
+
+test('checks once at five minutes and skips reloading an unchanged index even after hours', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+  await signIn(page, context);
+  await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  expect(mockApi.versionRequests).toHaveLength(2);
+  await advance(context, interval - 5_000);
+  const tab = await tabLookup(context, await context.newPage(), linkUrl(1));
+  expect(await tab.lookup()).toMatchObject({ status: 'saved' });
+  expect(mockApi.versionRequests).toHaveLength(2);
+  await advance(context, 5_000);
+  expect(mockApi.versionRequests).toHaveLength(2);
+  const next = await tabLookup(
+    context,
+    await context.newPage(),
+    `${linkUrl(1)}?utm_source=fixture`,
+  );
+  expect(await next.lookup()).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+  for (const { url, method, hasBody } of mockApi.versionRequests) {
+    expect(url).toBe(`${mockOrigin}/api/links/version`);
+    expect(method).toBe('GET');
+    expect(hasBody).toBe(false);
+  }
+  await advance(context, 25 * minute);
+  expect(mockApi.versionRequests).toHaveLength(3);
+  expect(firstPages(mockApi)).toHaveLength(1);
+  expect(await next.lookup()).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(4);
+  await advance(context, 150 * minute);
+  expect(mockApi.versionRequests).toHaveLength(4);
+  expect(await next.lookup()).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(5);
+  expect(firstPages(mockApi)).toHaveLength(1);
+  expect(await tab.changes()).toEqual([]);
+  expect(await next.changes()).toEqual([]);
+});
+
+test('coalesces concurrent lookups and updates open tabs after the changed index is ready', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  const dataset = { links: [link(1, null, 1)], folders: [] };
+  mockApi.indexDatasets.set('A', dataset);
+  await signIn(page, context);
+  await expect
+    .poll(() => lookup(page, linkUrl(1)))
+    .toMatchObject({ status: 'saved', openActions: 1 });
+  const existing = await tabLookup(context, await context.newPage(), linkUrl(2));
+  expect(await existing.lookup()).toEqual({ status: 'not-saved' });
+  dataset.links[0]!.todoCounts.open = 0;
+  dataset.links.push(link(2));
+
+  const check = gate();
+  const build = gate();
+  mockApi.versionBehavior.beforeResponse = () => check.promise;
+  mockApi.indexBehavior.beforeResponse = () => build.promise;
+  await advance(context, interval);
+  const opened = await Promise.all(
+    [2, 2, 2].map(async (id) => tabLookup(context, await context.newPage(), linkUrl(id))),
+  );
+  expect(await Promise.all(opened.map((tab) => tab.lookup()))).toEqual(
+    opened.map(() => ({ status: 'not-saved' })),
+  );
+  await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+  expect(firstPages(mockApi)).toHaveLength(1);
+  check.resolve();
+  await expect.poll(() => firstPages(mockApi).length).toBe(2);
+  await advance(context, interval - 1_000);
+  expect(await existing.lookup()).toEqual({ status: 'not-saved' });
+  await advance(context, 1_000);
+  expect(await existing.lookup()).toEqual({ status: 'not-saved' });
+  expect(mockApi.versionRequests).toHaveLength(3);
+  expect(firstPages(mockApi)).toHaveLength(2);
+  build.resolve();
+  await expect.poll(existing.changes).toMatchObject([{ status: 'saved' }]);
+  expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved', openActions: 0 });
+  expect(firstPages(mockApi)).toHaveLength(2);
+});
+
+for (const transient of [false, true]) {
+  test(`retries an index built during a ${transient ? 'transient' : 'lasting'} app change`, async ({
+    mockApi,
+    context,
+    page,
+  }) => {
+    const dataset = { links: [link(1, 1)], folders: [folder(1)] };
+    mockApi.indexDatasets.set('A', dataset);
+    await signIn(page, context);
+    await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+    dataset.folders[0]!.name = 'Changed';
+    const check = gate();
+    const build = gate();
+    mockApi.versionBehavior.beforeResponse = () => check.promise;
+    mockApi.indexBehavior.beforeResponse = async (url) => {
+      if (url.pathname === '/api/folders') await build.promise;
+    };
+    await advance(context, interval);
+    expect(await lookup(page, linkUrl(2))).toEqual({ status: 'not-saved' });
+    await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+    if (transient) dataset.links.push(link(2));
+    check.resolve();
+    await expect
+      .poll(() => mockApi.indexRequests.filter(({ path }) => path === '/api/folders').length)
+      .toBe(2);
+    if (!transient) dataset.links.push(link(2));
+    build.resolve();
+    await expect
+      .poll(() => lookup(page, linkUrl(1)))
+      .toMatchObject({ primary: { name: 'Changed' } });
+    expect(await lookup(page, linkUrl(2))).toMatchObject({
+      status: transient ? 'saved' : 'not-saved',
+    });
+    if (transient) dataset.links.pop();
+    await advance(context, interval + 1_000);
+    await expect
+      .poll(() => lookup(page, linkUrl(2)))
+      .toMatchObject({ status: transient ? 'not-saved' : 'saved' });
+    expect(firstPages(mockApi)).toHaveLength(3);
+  });
+}
+
+for (const removed of [false, true]) {
+  test(`refreshes after an extension save${removed ? ' reverted in the app' : ''}`, async ({
+    mockApi,
+    context,
+    page,
+  }) => {
+    const dataset = { links: [link(1)], folders: [] };
+    mockApi.indexDatasets.set('A', dataset);
+    await signIn(page, context);
+    await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+    dataset.links.push(link(2));
+    await refreshLink(page, 2);
+    expect(await lookup(page, linkUrl(2))).toMatchObject({ status: 'saved' });
+    expect(firstPages(mockApi)).toHaveLength(1);
+    if (removed) dataset.links.pop();
+    await advance(context, interval);
+    expect(await lookup(page, linkUrl(2))).toMatchObject({ status: 'saved' });
+    await expect.poll(() => firstPages(mockApi).length).toBe(2);
+    await expect
+      .poll(() => lookup(page, linkUrl(2)))
+      .toMatchObject({ status: removed ? 'not-saved' : 'saved' });
+  });
+}
+
+test('rebuilds a legacy index once and then checks for changes', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+  await signIn(page, context);
+  await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  await page.evaluate(async () => {
+    const { urlIndex } = await chrome.storage.local.get('urlIndex');
+    const legacy = urlIndex as Record<string, unknown>;
+    delete legacy.serverVersion;
+    await chrome.storage.local.set({ urlIndex: legacy });
+    await chrome.storage.local.remove('urlIndexCheck');
+  });
+  await stopWorker(context, page);
+  expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(4);
+  await expect
+    .poll(() => page.evaluate(async () => (await chrome.storage.local.get('urlIndex')).urlIndex))
+    .toHaveProperty('serverVersion', expect.any(String));
+  await advance(context, interval + 1_000);
+  expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(5);
+  expect(firstPages(mockApi)).toHaveLength(2);
+});
+
+for (const failure of [500, 'disconnect'] as const) {
+  test(`keeps the old index after ${failure} checking and retries after five minutes`, async ({
+    mockApi,
+    context,
+    page,
+  }) => {
+    mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+    await signIn(page, context);
+    await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+    mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
+    mockApi.versionBehavior.beforeResponse = async () => failure;
+    const isVersionRequest = (request: Request) =>
+      request.url() === `${mockOrigin}/api/links/version`;
+    const failed =
+      failure === 'disconnect'
+        ? context.waitForEvent('requestfailed', isVersionRequest)
+        : context.waitForEvent('requestfinished', isVersionRequest);
+    await advance(context, interval);
+    expect(await lookup(page, linkUrl(2))).toEqual({ status: 'not-saved' });
+    await failed;
+    const attempts = mockApi.versionRequests.length;
+    expect(attempts).toBeGreaterThanOrEqual(3);
+    await advance(context, interval - 5_000);
+    expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+    expect(mockApi.versionRequests).toHaveLength(attempts);
+    expect(firstPages(mockApi)).toHaveLength(1);
+    mockApi.versionBehavior.beforeResponse = undefined;
+    await advance(context, 5_000);
+    await expect.poll(() => lookup(page, linkUrl(2))).toMatchObject({ status: 'saved' });
+    expect(firstPages(mockApi)).toHaveLength(2);
+  });
+}
+
+test('builds on login even if the first version check fails', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+  mockApi.versionBehavior.beforeResponse = async () => 500;
+  await signIn(page, context);
+  await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  expect(mockApi.versionRequests).toHaveLength(1);
+  mockApi.versionBehavior.beforeResponse = undefined;
+  await advance(context, interval);
+  expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+  expect(firstPages(mockApi)).toHaveLength(2);
+});
+
+for (const expired of [false, true]) {
+  test(`handles a 401 version check when refresh is ${expired ? 'rejected' : 'successful'}`, async ({
+    mockApi,
+    context,
+    page,
+  }) => {
+    mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+    await signIn(page, context);
+    await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+    const tab = await tabLookup(context, await context.newPage(), linkUrl(1));
+    expect(await tab.lookup()).toMatchObject({ status: 'saved' });
+    if (expired) mockApi.behavior.refresh = 'expired';
+    const revision = mockApi.revision;
+    mockApi.versionBehavior.beforeResponse = async () => {
+      mockApi.versionBehavior.beforeResponse = undefined;
+      return 401;
+    };
+    await advance(context, interval);
+    expect(await tab.lookup()).toMatchObject({ status: 'saved' });
+    if (expired) {
+      await expect.poll(tab.changes).toEqual([{ status: 'unknown' }]);
+      expect(await readIndexKeys(page)).toEqual([]);
+      await expect(page.getByRole('status')).toHaveText('로그인 안 됨');
+      expect(mockApi.versionRequests).toHaveLength(3);
+    } else {
+      await expect.poll(() => mockApi.versionRequests.length).toBe(4);
+      expect(mockApi.revision).toBe(revision + 1);
+      await expect(page.getByRole('status')).toHaveText('로그인됨');
+      expect(await tab.lookup()).toMatchObject({ status: 'saved' });
+    }
+    expect(firstPages(mockApi)).toHaveLength(1);
+  });
+}
+
+test('discards a version response that arrives after signing out', async ({
+  mockApi,
+  context,
+  page,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+  await signIn(page, context);
+  await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
+  const check = gate();
+  const released = gate();
+  mockApi.versionBehavior.beforeResponse = async () => {
+    await check.promise;
+    released.resolve();
+  };
+  await advance(context, interval);
+  expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+  await expect.poll(() => mockApi.versionRequests.length).toBe(3);
+  await message(page, { type: 'dev/auth-sign-out' });
+  check.resolve();
+  await released.promise;
+  expect(await lookup(page, linkUrl(2))).toEqual({ status: 'unknown' });
+  expect(await readIndexKeys(page)).toEqual([]);
+  expect(firstPages(mockApi)).toHaveLength(1);
 });
 
 test('starts again at page one after the worker stops in the middle of a build', async ({
@@ -359,49 +705,57 @@ test('starts again at page one after the worker stops in the middle of a build',
   ).toEqual(['', '200', '', '200', '400']);
 });
 
-test('refreshes a stale index at browser startup and still answers with the previous index', async ({
-  mockApi,
-}) => {
-  const profile = await mkdtemp(resolve('output/index-profile-'));
-  const directory = resolve('.output/chrome-mv3-e2e');
-  function launch() {
-    return chromium.launchPersistentContext(profile, {
-      channel: 'chromium',
-      headless: true,
-      args: [`--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
-    });
-  }
-  let context: BrowserContext | undefined;
-  const response = gate();
-  try {
-    mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
-    context = await launch();
-    const page = await context.newPage();
-    await signIn(page, context);
-    await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
-    await page.evaluate(async (interval) => {
-      const stored = await chrome.storage.local.get('urlIndex');
-      await chrome.storage.local.set({
-        urlIndex: { ...(stored.urlIndex as object), builtAt: Date.now() - interval },
+for (const elapsed of [interval - minute, interval + 1_000]) {
+  test(`checks at browser startup only when due (${elapsed / 1_000}s)`, async ({ mockApi }) => {
+    const profile = await mkdtemp(resolve('output/index-profile-'));
+    const directory = resolve('.output/chrome-mv3-e2e');
+    function launch() {
+      return chromium.launchPersistentContext(profile, {
+        channel: 'chromium',
+        headless: true,
+        args: [`--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
       });
-    }, 31 * minute);
-    await context.close();
-    mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
-    mockApi.indexBehavior.beforeResponse = async () => response.promise;
-    context = await launch();
-    await expect.poll(() => firstPages(mockApi).length).toBe(2);
-    const reopened = await context.newPage();
-    await reopened.goto(devUrl);
-    expect(await lookup(reopened, linkUrl(1))).toMatchObject({ status: 'saved' });
-    expect(await lookup(reopened, linkUrl(2))).toEqual({ status: 'not-saved' });
-    response.resolve();
-    await expect.poll(() => lookup(reopened, linkUrl(2))).toMatchObject({ status: 'saved' });
-  } finally {
-    response.resolve();
-    await context?.close();
-    await rm(profile, { recursive: true, force: true });
-  }
-});
+    }
+    let context: BrowserContext | undefined;
+    const response = gate();
+    try {
+      mockApi.indexDatasets.set('A', { links: [link(1)], folders: [] });
+      context = await launch();
+      const page = await context.newPage();
+      await signIn(page, context);
+      await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
+      await page.evaluate(async (elapsed) => {
+        const stored = await chrome.storage.local.get('urlIndexCheck');
+        await chrome.storage.local.set({
+          urlIndexCheck: { ...(stored.urlIndexCheck as object), checkedAt: Date.now() - elapsed },
+        });
+      }, elapsed);
+      await context.close();
+      mockApi.indexDatasets.set('A', { links: [link(2)], folders: [] });
+      mockApi.indexBehavior.beforeResponse = async () => response.promise;
+      context = await launch();
+      if (elapsed < interval) {
+        const reopened = await context.newPage();
+        await reopened.goto(devUrl);
+        expect(await lookup(reopened, linkUrl(1))).toMatchObject({ status: 'saved' });
+        expect(mockApi.versionRequests).toHaveLength(2);
+        expect(firstPages(mockApi)).toHaveLength(1);
+        return;
+      }
+      await expect.poll(() => firstPages(mockApi).length).toBe(2);
+      const reopened = await context.newPage();
+      await reopened.goto(devUrl);
+      expect(await lookup(reopened, linkUrl(1))).toMatchObject({ status: 'saved' });
+      expect(await lookup(reopened, linkUrl(2))).toEqual({ status: 'not-saved' });
+      response.resolve();
+      await expect.poll(() => lookup(reopened, linkUrl(2))).toMatchObject({ status: 'saved' });
+    } finally {
+      response.resolve();
+      await context?.close();
+      await rm(profile, { recursive: true, force: true });
+    }
+  });
+}
 
 test('refreshes only the saved link, handles moves and URL changes, and removes inaccessible links', async ({
   mockApi,
@@ -472,7 +826,7 @@ test('keeps the previous answer after a single-link failure and applies a refres
   mockApi.indexBehavior.beforeResponse = async (url) => {
     if (url.pathname === '/api/folders') await response.promise;
   };
-  await advance(context, 31 * minute);
+  await advance(context, interval);
   expect(await lookup(page, linkUrl(2))).toEqual({ status: 'not-saved' });
   await expect
     .poll(() => mockApi.indexRequests.filter(({ path }) => path === '/api/folders').length)
@@ -507,7 +861,7 @@ for (const end of ['sign-out', 'expired', 'account change']) {
       }
     };
     dataset.links.push(link(2));
-    await advance(context, 31 * minute);
+    await advance(context, interval);
     expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
     await expect.poll(() => firstPages(mockApi).length).toBe(2);
     await page.evaluate((url) => {
@@ -564,7 +918,8 @@ test('keeps ten open tabs responsive while building and refreshing 20,000 links'
     };
     if (round === 1) await signIn(page, context);
     else {
-      await advance(context, 31 * minute);
+      mockApi.indexDatasets.get('A')!.links[0]!.todoCounts.open += 1;
+      await advance(context, interval);
       expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
     }
     await expect
@@ -604,8 +959,12 @@ test('omits index storage access and test hooks from the store entrypoints', asy
   );
   for (const path of scripts) {
     const source = await readFile(resolve(store, path), 'utf8');
-    expect(/urlIndexBuild|urlIndex|storage(?:\.local)?\.onChanged/.test(source), path).toBe(false);
+    expect(/urlIndex|storage(?:\.local)?\.onChanged/.test(source), path).toBe(false);
   }
   const background = await readFile(resolve(store, 'background.js'), 'utf8');
   expect(background).not.toContain('dev/url-index-refresh-link');
+  const manifest = JSON.parse(await readFile(resolve(store, 'manifest.json'), 'utf8'));
+  expect(manifest.permissions).toEqual(['storage']);
+  expect(manifest.host_permissions).toEqual(['https://api.archivelink.app/*']);
+  expect(manifest.optional_permissions ?? []).toEqual([]);
 });

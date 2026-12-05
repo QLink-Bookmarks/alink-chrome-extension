@@ -22,6 +22,16 @@ export type LinkDetail = LinkFields & {
   todos: { completedAt?: string | null }[];
 };
 
+export async function getIndexVersion(signal: AbortSignal): Promise<string | null> {
+  try {
+    signal.throwIfAborted();
+    const data = await apiRequest<{ version?: unknown } | null>('/api/links/version', { signal });
+    return typeof data?.version === 'string' && data.version.trim() ? data.version : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadPages<T>(
   path: string,
   query: Record<string, string>,
@@ -50,7 +60,14 @@ export async function buildIndex(
   signal: AbortSignal,
   recordPage: () => Promise<void>,
 ): Promise<UrlIndex> {
-  const index: UrlIndex = { version: 1, accountId, builtAt: 0, folders: {}, entries: {} };
+  const index: UrlIndex = {
+    version: 1,
+    accountId,
+    builtAt: 0,
+    serverVersion: null,
+    folders: {},
+    entries: {},
+  };
   await loadPages<ListedLink>(
     '/api/links',
     { orderKey: 'created_at', order: 'desc' },
@@ -97,7 +114,12 @@ export async function updateLink(
 ): Promise<UrlIndex> {
   const link = await getLink(linkId, signal);
   signal.throwIfAborted();
-  const index = { ...current, folders: { ...current.folders }, entries: { ...current.entries } };
+  const index = {
+    ...current,
+    serverVersion: null,
+    folders: { ...current.folders },
+    entries: { ...current.entries },
+  };
   for (const [key, links] of Object.entries(index.entries)) {
     if (!links.some((saved) => saved.linkId === linkId)) continue;
     const remaining = links.filter((saved) => saved.linkId !== linkId);
