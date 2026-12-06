@@ -58,7 +58,7 @@ test('shows one silent link while saved, hovering and asleep', async ({
   await expect(line).not.toHaveAttribute('title');
   await expect(line.locator('button, a, [tabindex]')).toHaveCount(0);
   await expect(line).toHaveCSS('box-shadow', 'none');
-  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s');
+  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s, 0.12s');
   await expect(status(page)).toBeEmpty();
   const requestCount = mockApi.requests.length;
 
