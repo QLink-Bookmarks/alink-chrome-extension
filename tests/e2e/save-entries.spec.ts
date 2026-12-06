@@ -25,6 +25,7 @@ const confirmation = (page: Page) => page.getByRole('alertdialog');
 const confirmSave = (page: Page) => confirmation(page).getByRole('button', { name: '저장' });
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const linkLiner = (page: Page) => liner(page).and(page.locator('[data-link]'));
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
 
 test.use({ trace: 'off' });
@@ -35,6 +36,7 @@ async function signIn(context: BrowserContext, extensionId: string) {
   await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await auth.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(auth.getByRole('status')).toHaveText('로그인됨');
+  return auth;
 }
 
 async function openFixture(page: Page) {
@@ -375,17 +377,26 @@ test('confirms an indexed link without sending its URL until the form saves it a
     await save(page).click();
     await expect(stage(page)).toHaveAttribute('data-state', 'saving');
     await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
+    const savedAt = performance.now();
     response.resolve();
     await expect(stage(page)).toHaveAttribute('data-state', 'archive_success');
     await expect(status(page)).toHaveText('링크 Edited link title 저장됨, 캠핑');
     await expect(dialog(page)).toHaveCount(0);
     await expect(outside(page)).toBeFocused();
-    await expect(liner(page)).toHaveAttribute('data-shown', 'true');
-    await expect(liner(page)).toContainText('미분류');
+    await expect(linkLiner(page)).toBeVisible();
+    await expect(linkLiner(page)).toHaveText('링크(Edited lin...)저장됨·📁캠핑');
+    await expect(linkLiner(page)).toHaveAttribute('aria-hidden', 'true');
+    await expect(linkLiner(page)).toHaveCSS('transition-duration', '0.12s, 0.12s');
+    await expect(liner(page)).toHaveCount(1);
     await expect(mate(page)).toHaveAttribute('aria-describedby', description!);
+    await expect(mate(page)).toHaveAccessibleDescription('저장됨, 미분류');
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
     await expect(head(page)).toHaveCSS('background-image', /check\.png/);
     await expect(status(page)).toHaveText('');
+    await expect(linkLiner(page)).toHaveCount(0, { timeout: 6500 });
+    expect(performance.now() - savedAt).toBeGreaterThanOrEqual(5000);
+    await expect(liner(page)).toBeVisible();
+    await expect(liner(page)).toHaveText('저장됨·🗂️미분류');
     expect(targetRequests).toEqual(['POST']);
     expect(
       mockApi.indexDatasets.get('A')?.links.filter(({ url }) => url === article.href),
@@ -736,8 +747,9 @@ for (const [button, endpoint] of [
       await expect(dialog(page)).toHaveCount(0);
       expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(1);
       await expect(liner(otherTab)).toHaveAttribute('data-shown', 'true');
+      await expect(linkLiner(otherTab)).toHaveCount(0);
       await expect(status(otherTab)).toHaveText('');
-      await expect(liner(page)).toHaveCount(0);
+      await expect(linkLiner(page)).toBeVisible();
     } finally {
       response.resolve();
     }
@@ -810,4 +822,153 @@ test('renders the link header in each theme and accent without a card shadow', a
   await save(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(stage(page)).toHaveAttribute('data-state', 'standing');
+});
+
+test('fits the link liner at both sizes and all edges in each theme and accent', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  const folder = {
+    id: 1,
+    name: '주말 여행 준비와 일정 및 캠핑 장비 모음',
+    emoji: '🧭',
+    isShared: true,
+  };
+  mockApi.indexDatasets.set('A', { links: [], folders: [folder] });
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(context, extensionId);
+  await openFixture(page);
+  await openCursorLink(page);
+  await title(page).fill('겨울 캠핑👩‍👩‍👦 장비 체크리스트');
+  await dialog(page)
+    .getByRole('button', { name: /^폴더,/ })
+    .click();
+  await dialog(page).getByRole('option', { name: folder.name }).click();
+  await save(page).click();
+  const line = linkLiner(page);
+  const folderName = line.locator('.saved-liner-name');
+  await expect(line).toBeVisible();
+  await expect(line).toHaveText(`링크(겨울 캠핑👩‍👩‍👦 장비 ...)저장됨·🧭${folder.name}`);
+  await expect(line.locator('svg')).toHaveCount(1);
+  await expect(line.locator('svg')).toHaveCSS('width', '12px');
+  await expect(line).toHaveCSS('height', '24px');
+  await expect(line).toHaveCSS('transition-property', 'none');
+  await expect(line).toHaveCSS('pointer-events', 'none');
+  await expect(folderName).toHaveCSS('text-overflow', 'ellipsis');
+  const folderWidth = await folderName.evaluate((element) => ({
+    width: element.clientWidth,
+    fullWidth: element.scrollWidth,
+  }));
+  expect(folderWidth.width).toBeGreaterThanOrEqual(72);
+  expect(folderWidth.width).toBeLessThan(folderWidth.fullWidth);
+
+  const background = await worker(context);
+  for (const size of [32, 64]) {
+    await background.evaluate(
+      (size) => chrome.storage.sync.set({ 'settings.mate.size': size }),
+      size,
+    );
+    await expect(mate(page)).toHaveCSS('width', `${size}px`);
+    for (const edge of ['left', 'right', 'top', 'bottom']) {
+      await background.evaluate(
+        (edge) =>
+          chrome.storage.local.set({ 'mate.position': { edge, anchor: 'start', px: 240, v: 1 } }),
+        edge,
+      );
+      const vertical = edge === 'left' || edge === 'right';
+      const far = edge === 'right' || edge === 'bottom';
+      const dock = far ? (vertical ? 1000 : 640) - size * 1.5 - 8 : 8;
+      await expect(stage(page)).toHaveCSS(vertical ? 'left' : 'top', `${dock}px`);
+      await expect(line).toHaveAttribute('data-side', edge === 'top' ? 'below' : 'above');
+      const { x, y, width, height } = (await line.boundingBox())!;
+      const body = (await mate(page).boundingBox())!;
+      expect(x).toBeGreaterThanOrEqual(8);
+      expect(y).toBeGreaterThanOrEqual(8);
+      expect(width).toBeLessThanOrEqual(300);
+      expect(x + width).toBeLessThanOrEqual(992);
+      expect(y + height).toBeLessThanOrEqual(632);
+      expect(edge === 'top' ? y - body.y - body.height : body.y - y - height).toBeGreaterThan(0);
+    }
+  }
+
+  for (const accent of ['gray', 'pink', 'blue']) {
+    await background.evaluate(
+      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+      accent,
+    );
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      const root = page.locator(`[data-accent="${accent}"][data-theme="${theme}"]`);
+      const themed = root.locator('.saved-liner[data-link]');
+      await expect(themed).toBeVisible();
+      await expect(themed).toHaveCSS('border-top-width', '1px');
+      await expect(themed).toHaveCSS('box-shadow', 'none');
+      const colors = await themed.evaluate((element) => {
+        const { color, backgroundColor, borderColor } = getComputedStyle(element);
+        const iconColor = getComputedStyle(element.querySelector('svg')!).color;
+        return [color, backgroundColor, borderColor, iconColor];
+      });
+      expect(new Set(colors).size).toBe(4);
+    }
+  }
+});
+
+test('hides a link liner while unavailable and dismisses it on opening, navigation or logout', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const auth = await signIn(context, extensionId);
+  await openFixture(page);
+  await openCursorLink(page);
+  await title(page).fill('겨울 캠핑');
+  await save(page).click();
+  const line = linkLiner(page);
+  await expect(line).toBeVisible();
+  await expect(line).toHaveText('링크(겨울 캠핑)저장됨·🗂️미분류');
+  await expect(stage(page)).toHaveAttribute('data-state', 'standing');
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await expect(mate(page)).not.toHaveAttribute('aria-describedby');
+
+  const box = (await mate(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 50, box.y, { steps: 4 });
+  await expect(stage(page)).toHaveAttribute('data-state', 'dragging');
+  await expect(line).toBeHidden();
+  await page.mouse.up();
+  await expect(line).toBeVisible();
+
+  await page.locator('main').evaluate((element) => element.requestFullscreen());
+  await expect(mate(page)).toBeHidden();
+  await expect(line).toBeHidden();
+  await expect(line).toHaveCount(0, { timeout: 6500 });
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(mate(page)).toBeVisible();
+  await expect(line).toHaveCount(0);
+
+  await openCursorLink(page, '#other');
+  await save(page).click();
+  await expect(line).toBeVisible();
+  await pageShortcut(page);
+  await expect(dialog(page)).toBeVisible();
+  await expect(line).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await openCursorLink(page, '#image');
+  await save(page).click();
+  await expect(line).toBeVisible();
+  await page.evaluate(() => history.pushState({}, '', '?next=1'));
+  await expect(line).toHaveCount(0);
+
+  await openCursorLink(page);
+  await confirmSave(page).click();
+  await save(page).click();
+  await expect(line).toBeVisible();
+  await auth.getByRole('button', { name: '로그아웃' }).click();
+  await expect(line).toHaveCount(0);
 });
