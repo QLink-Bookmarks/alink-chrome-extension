@@ -32,30 +32,38 @@ it('reads every folder page and returns only owned folders in server order', asy
   ]);
 });
 
-it('uses the lowest-priority registered model for each provider and preserves provider order', async () => {
-  request.mockResolvedValue([
-    {
-      providerType: 'GEMINI',
-      models: [
-        { id: 10, priority: 3, userProviderId: 30 },
-        { id: 11, priority: 1, userProviderId: null },
-        { id: 12, priority: 2, userProviderId: 30 },
-      ],
-    },
-    {
-      providerType: 'CLAUDE',
-      models: [{ id: 3, priority: 1, userProviderId: 40 }],
-    },
-    {
-      providerType: 'OPENAI',
-      models: [{ id: 4, priority: 1, userProviderId: 50 }],
-    },
-    { providerType: 'OTHER', models: [{ id: 5, priority: 1, userProviderId: 60 }] },
-    {
-      providerType: 'UNREGISTERED',
-      models: [{ id: 7, priority: 1, userProviderId: null }],
-    },
-  ]);
+const providerModels = [
+  {
+    providerId: 1,
+    providerType: 'GEMINI',
+    models: [
+      { id: 10, priority: 3, userProviderId: 30 },
+      { id: 11, priority: 1, userProviderId: null },
+      { id: 12, priority: 2, userProviderId: 30 },
+    ],
+  },
+  {
+    providerId: 2,
+    providerType: 'CLAUDE',
+    models: [{ id: 3, priority: 1, userProviderId: 40 }],
+  },
+  {
+    providerId: 3,
+    providerType: 'OPENAI',
+    models: [{ id: 4, priority: 1, userProviderId: 50 }],
+  },
+  { providerId: 4, providerType: 'OTHER', models: [{ id: 5, priority: 1, userProviderId: 60 }] },
+  {
+    providerId: 5,
+    providerType: 'UNREGISTERED',
+    models: [{ id: 7, priority: 1, userProviderId: null }],
+  },
+];
+
+it('marks the settings provider as default and keeps provider order and model priority', async () => {
+  request.mockResolvedValueOnce(providerModels).mockResolvedValueOnce({
+    ai: { defaultProvider: { id: 2 }, defaultModel: { id: 99 } },
+  });
 
   expect(await getSaveProviders()).toEqual([
     {
@@ -64,6 +72,7 @@ it('uses the lowest-priority registered model for each provider and preserves pr
       kind: 'gemini',
       userProviderId: 30,
       modelId: 12,
+      isDefault: false,
     },
     {
       key: 'CLAUDE',
@@ -71,6 +80,7 @@ it('uses the lowest-priority registered model for each provider and preserves pr
       kind: 'claude',
       userProviderId: 40,
       modelId: 3,
+      isDefault: true,
     },
     {
       key: 'OPENAI',
@@ -78,6 +88,7 @@ it('uses the lowest-priority registered model for each provider and preserves pr
       kind: 'openai',
       userProviderId: 50,
       modelId: 4,
+      isDefault: false,
     },
     {
       key: 'OTHER',
@@ -85,11 +96,34 @@ it('uses the lowest-priority registered model for each provider and preserves pr
       kind: 'openai',
       userProviderId: 60,
       modelId: 5,
+      isDefault: false,
     },
   ]);
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/ai/providers/models', {
-    query: { isMine: true },
-  });
+  expect(request.mock.calls).toEqual([
+    ['/api/ai/providers/models', { query: { isMine: true } }],
+    ['/api/users/me/settings'],
+  ]);
+});
+
+it.each([null, undefined, 5, 99])(
+  'defaults to the first available provider when the settings provider is %s',
+  async (id) => {
+    request
+      .mockResolvedValueOnce(providerModels)
+      .mockResolvedValueOnce({ ai: { defaultProvider: { id } } });
+
+    const providers = await getSaveProviders();
+    expect(providers.filter(({ isDefault }) => isDefault).map(({ key }) => key)).toEqual([
+      'GEMINI',
+    ]);
+  },
+);
+
+it('defaults to the first available provider when settings fail', async () => {
+  request.mockResolvedValueOnce(providerModels).mockRejectedValueOnce(new Error());
+
+  const providers = await getSaveProviders();
+  expect(providers.filter(({ isDefault }) => isDefault).map(({ key }) => key)).toEqual(['GEMINI']);
 });
 
 const draft = {

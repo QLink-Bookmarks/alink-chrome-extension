@@ -62,13 +62,21 @@ interface SaveFormProps {
 
 interface ProviderPickerProps {
   providers: SaveProvider[];
+  defaultProvider?: SaveProvider;
   selected?: SaveProvider;
   loading: boolean;
   disabled: boolean;
   onChange: (provider: SaveProvider) => void;
 }
 
-function ProviderPicker({ providers, selected, loading, disabled, onChange }: ProviderPickerProps) {
+function ProviderPicker({
+  providers,
+  defaultProvider,
+  selected,
+  loading,
+  disabled,
+  onChange,
+}: ProviderPickerProps) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
@@ -166,7 +174,7 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
         {loading && <LoaderCircle className="save-spinner" aria-hidden />}
         {!loading && selected && <ProviderLogo kind={selected.kind} />}
         <span className="save-provider-name">{name}</span>
-        {!loading && selected && selected === providers[0] && (
+        {!loading && selected && selected === defaultProvider && (
           <span className="save-provider-default">기본</span>
         )}
         {!loading && <ChevronDown aria-hidden />}
@@ -197,7 +205,9 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
               >
                 <ProviderLogo kind={provider.kind} />
                 <span className="save-provider-name">{provider.label}</span>
-                {index === 0 && <span className="save-provider-default">기본</span>}
+                {provider === defaultProvider && (
+                  <span className="save-provider-default">기본</span>
+                )}
                 {provider === selected && <Check className="save-provider-check" aria-hidden />}
               </li>
             ))}
@@ -237,7 +247,8 @@ export function SaveForm({
   const folders = isError ? [] : (data?.folders ?? []);
   const providers = isError ? [] : (data?.providers ?? []);
   const folder = folders.find(({ id }) => id === draft.folderId);
-  const provider = providers.find(({ key }) => key === draft.providerKey) ?? providers[0];
+  const defaultProvider = providers.find(({ isDefault }) => isDefault) ?? providers[0];
+  const provider = providers.find(({ key }) => key === draft.providerKey) ?? defaultProvider;
   const hasAi = !!provider || loading;
   const locked = saving !== undefined;
   const title = draft.title.trim();
@@ -446,6 +457,7 @@ export function SaveForm({
               <div className="save-ai-row">
                 <ProviderPicker
                   providers={providers}
+                  defaultProvider={defaultProvider}
                   selected={provider}
                   loading={loading}
                   disabled={locked}

@@ -8,8 +8,13 @@ interface FolderPage {
 }
 
 interface ProviderModels {
+  providerId: number;
   providerType: string;
   models: { id: number; priority: number; userProviderId: number | null }[];
+}
+
+interface UserSettings {
+  ai?: { defaultProvider?: { id?: number | null } };
 }
 
 const providerLabels = new Map([
@@ -40,24 +45,40 @@ export async function getSaveFolders(userId: string): Promise<SaveFolder[]> {
 }
 
 export async function getSaveProviders(): Promise<SaveProvider[]> {
-  const providers = await apiRequest<ProviderModels[]>('/api/ai/providers/models', {
-    query: { isMine: true },
-  });
-  return providers.flatMap(({ providerType, models }) => {
+  const [providers, settings] = await Promise.all([
+    apiRequest<ProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
+    apiRequest<UserSettings>('/api/users/me/settings').catch(() => undefined),
+  ]);
+  const available = providers.flatMap(({ providerId, providerType, models }) => {
     const model = [...models]
       .sort((left, right) => left.priority - right.priority)
       .find((entry) => entry.userProviderId != null);
     if (model?.userProviderId == null) return [];
     return [
       {
-        key: providerType,
-        label: providerLabels.get(providerType) ?? providerType,
-        kind: getProviderKind(providerType),
-        userProviderId: model.userProviderId,
-        modelId: model.id,
+        providerId,
+        provider: {
+          key: providerType,
+          label: providerLabels.get(providerType) ?? providerType,
+          kind: getProviderKind(providerType),
+          userProviderId: model.userProviderId,
+          modelId: model.id,
+        },
       },
     ];
   });
+  const defaultProviderId = settings?.ai?.defaultProvider?.id;
+  const defaultIndex =
+    defaultProviderId == null
+      ? 0
+      : Math.max(
+          0,
+          available.findIndex(({ providerId }) => providerId === defaultProviderId),
+        );
+  return available.map(({ provider }, index) => ({
+    ...provider,
+    isDefault: index === defaultIndex,
+  }));
 }
 
 export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: number }> {
