@@ -45,8 +45,29 @@ interface IndexDataset {
 interface MockProviderModels {
   providerId: number;
   providerType: string;
-  models: { id: number; model: string; priority: number; userProviderId: number | null }[];
+  models: { id: number; priority: number; userProviderId: number | null }[];
 }
+
+export const mockSaveProviders: MockProviderModels[] = [
+  {
+    providerId: 1,
+    providerType: 'CLAUDE',
+    models: [
+      { id: 15, priority: 2, userProviderId: 10 },
+      { id: 5, priority: 1, userProviderId: 10 },
+    ],
+  },
+  {
+    providerId: 2,
+    providerType: 'OPENAI',
+    models: [{ id: 6, priority: 1, userProviderId: 11 }],
+  },
+  {
+    providerId: 3,
+    providerType: 'GEMINI',
+    models: [{ id: 7, priority: 1, userProviderId: 12 }],
+  },
+];
 
 interface MockSaveBody extends Record<string, unknown> {
   url: string;

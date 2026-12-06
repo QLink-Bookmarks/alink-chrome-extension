@@ -10,6 +10,7 @@ import {
   test,
   worker,
 } from './support/bubble-fixture';
+import { mockSaveProviders } from './support/mock-api';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -28,13 +29,11 @@ const owned = [
   { id: 2, name: '공유 레시피', emoji: '📚', isShared: true, ownerId: 'A' },
   { id: 1, name: '다른 사람의 레시피', emoji: null, isShared: true, ownerId: 'B' },
 ];
-const providers = ['CLAUDE', 'OPENAI', 'GEMINI', 'MISTRAL', 'DEEPSEEK'].map(
-  (providerType, index) => ({
-    providerType,
-    providerId: index + 1,
-    models: [{ id: index + 5, model: providerType, priority: 1, userProviderId: index + 10 }],
-  }),
-);
+const longProviders = ['MISTRAL', 'DEEPSEEK'].map((providerType, index) => ({
+  providerType,
+  providerId: index + 4,
+  models: [{ id: index + 8, priority: 1, userProviderId: index + 13 }],
+}));
 
 test.use({ trace: 'off' });
 
@@ -62,11 +61,12 @@ test('opens with the page title and default folder, and supports the form keyboa
   mockApi,
 }) => {
   mockApi.indexDatasets.set('A', { links: [], folders: owned });
-  mockApi.providerModels.set('A', providers);
+  mockApi.providerModels.set('A', mockSaveProviders);
   await signIn(context, extensionId);
   await page.route(fixture, (route) =>
     route.fulfill({
       contentType: 'text/html',
+      headers: { 'content-security-policy': "require-trusted-types-for 'script'" },
       body: '<title>Tab title</title><meta property="og:title" content="  OG   title  "><main>Link fixture</main>',
     }),
   );
@@ -109,20 +109,39 @@ test('opens with the page title and default folder, and supports the form keyboa
     await expect(target).toBeFocused();
   }
   await expect(toggle).not.toBeChecked();
-  await expect(providerButton(page)).toHaveText('Claude');
+  await expect(providerButton(page)).toHaveText('Claude기본');
+  await expect(providerButton(page).locator('[data-provider-logo="claude"] svg')).toBeVisible();
   await providerButton(page).click();
   const providerList = dialog(page).getByRole('listbox');
   await expect(providerList).toBeFocused();
-  const listBox = (await providerList.boundingBox())!;
+  const popover = dialog(page).locator('.save-provider-list');
+  const listBox = (await popover.boundingBox())!;
   expect(listBox.y + listBox.height).toBeLessThan((await providerButton(page).boundingBox())!.y);
+  await expect(providerList.getByRole('option')).toHaveText(['Claude기본', 'OpenAI', 'Gemini']);
+  const defaultOption = providerList.getByRole('option', { name: /Claude/ });
+  await expect(defaultOption).toHaveAttribute('aria-selected', 'true');
+  await expect(defaultOption).toHaveCSS('height', '48px');
+  await expect(defaultOption.locator('.save-provider-check')).toHaveCSS('width', '18px');
+  await expect(popover.locator('p')).toHaveText([
+    '제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.',
+  ]);
+  await expect(providerList.locator('.save-provider-notice')).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(providerButton(page)).toHaveText('OpenAI');
   await providerButton(page).click();
+  await expect(defaultOption).toHaveAttribute('aria-selected', 'false');
+  await expect(defaultOption).toHaveText('Claude기본');
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Escape');
   await expect(providerList).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
   await expect(providerButton(page)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(providerList).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(providerList).toHaveCount(0);
+  await expect(toggle).toBeFocused();
   await dialog(page).getByText('액션 자동 추가').click();
   await expect(toggle).toBeChecked();
   await expect(dialog(page)).toContainText('AI 정리는 요약·태그·폴더를 AI가 정해요');
@@ -200,7 +219,7 @@ test('keeps the focused button and draft through failure, prevents duplicate sav
   mockApi,
 }) => {
   mockApi.indexDatasets.set('A', { links: [], folders: owned });
-  mockApi.providerModels.set('A', providers);
+  mockApi.providerModels.set('A', mockSaveProviders);
   const first = Promise.withResolvers<number>();
   const second = Promise.withResolvers<void>();
   let attempts = 0;
@@ -297,7 +316,7 @@ test('sends the chosen AI provider and user fields, restores keyboard focus and 
   page,
   mockApi,
 }) => {
-  mockApi.providerModels.set('A', providers);
+  mockApi.providerModels.set('A', mockSaveProviders);
   await signIn(context, extensionId);
   const other = await context.newPage();
   await other.goto(fixture);
@@ -400,7 +419,7 @@ test('keeps the previous account’s folders, providers and draft out of a new s
     links: [],
     folders: [{ id: 2, name: '새 계정 폴더', emoji: null, isShared: false }],
   });
-  mockApi.providerModels.set('A', providers);
+  mockApi.providerModels.set('A', mockSaveProviders);
   const auth = await signIn(context, extensionId);
   await openForm(page);
   await providerButton(page).click();
@@ -697,7 +716,7 @@ test('keeps long lists and the sticky footer inside both sizes and all four edge
       isShared: false,
     })),
   });
-  mockApi.providerModels.set('A', providers);
+  mockApi.providerModels.set('A', [...mockSaveProviders, ...longProviders]);
   await signIn(context, extensionId);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1024, height: 520 });
@@ -738,14 +757,20 @@ test('keeps long lists and the sticky footer inside both sizes and all four edge
       await expect.poll(async () => (await bounds(dialog(page))).height).toBe(480);
       await expect(aiButton(page)).toBeInViewport();
       await providerButton(page).click();
-      await expect(list).toBeVisible();
+      const popover = dialog(page).locator('.save-provider-list');
+      await expect(popover).toBeVisible();
       await expect
-        .poll(async () => (await bounds(list)).y - (await bounds(dialog(page))).y)
+        .poll(async () => (await bounds(popover)).y - (await bounds(dialog(page))).y)
         .toBeGreaterThanOrEqual(0);
-      await list.evaluate((element) => {
+      const panel = await bounds(popover);
+      const bubble = await bounds(dialog(page));
+      expect(panel.x).toBeGreaterThanOrEqual(bubble.x);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(bubble.x + bubble.width);
+      await popover.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
-      await expect(list.getByRole('option').last()).toBeInViewport();
+      await expect(popover.getByRole('option').last()).toBeInViewport();
+      await expect(popover.locator('.save-provider-notice')).toBeInViewport();
       await page.keyboard.press('Escape');
       await memoButton(page).click();
     }

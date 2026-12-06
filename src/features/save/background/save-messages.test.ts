@@ -53,7 +53,15 @@ beforeEach(() => {
 
 it('fetches save options without passing page data to either server request', async () => {
   const folders = [{ id: 6, name: '공유', emoji: null }];
-  const providers = [{ key: 'CLAUDE', label: 'Claude', userProviderId: 4, modelId: 5 }];
+  const providers = [
+    {
+      key: 'CLAUDE',
+      label: 'Claude',
+      kind: 'claude',
+      userProviderId: 4,
+      modelId: 5,
+    },
+  ];
   mocks.folders.mockResolvedValue(folders);
   mocks.providers.mockResolvedValue(providers);
 

@@ -18,6 +18,13 @@ const providerLabels = new Map([
   ['GEMINI', 'Gemini'],
 ]);
 
+function getProviderKind(providerType: string): SaveProvider['kind'] {
+  const normalized = providerType.trim().toLowerCase();
+  if (normalized.includes('gemini')) return 'gemini';
+  if (normalized.includes('claude')) return 'claude';
+  return 'openai';
+}
+
 export async function getSaveFolders(userId: string): Promise<SaveFolder[]> {
   const folders: SaveFolder[] = [];
   let cursor: string | undefined;
@@ -37,16 +44,15 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
     query: { isMine: true },
   });
   return providers.flatMap(({ providerType, models }) => {
-    const model = models
-      .filter(
-        (entry): entry is typeof entry & { userProviderId: number } => entry.userProviderId != null,
-      )
-      .sort((left, right) => left.priority - right.priority)[0];
-    if (!model) return [];
+    const model = [...models]
+      .sort((left, right) => left.priority - right.priority)
+      .find((entry) => entry.userProviderId != null);
+    if (model?.userProviderId == null) return [];
     return [
       {
         key: providerType,
         label: providerLabels.get(providerType) ?? providerType,
+        kind: getProviderKind(providerType),
         userProviderId: model.userProviderId,
         modelId: model.id,
       },

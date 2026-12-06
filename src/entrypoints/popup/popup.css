@@ -1,3 +1,5 @@
+@reference '../../styles/page.css';
+
 .toolbar-popup {
   width: 320px;
   color: hsl(var(--popover-foreground));
@@ -19,4 +21,33 @@
   background: hsl(var(--muted));
   font-size: 13px;
   line-height: 18px;
+}
+
+.popup-save-scroll {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.popup-save-scroll [data-save-title]:focus:not(:focus-visible) {
+  @apply ring-0;
+}
+
+.popup-save-scroll [data-save-title]:focus:not(:focus-visible):not([aria-invalid='true']) {
+  @apply border-input;
+}
+
+.popup-saved {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.popup-saved .popup-portrait {
+  margin-block: 0;
+}
+
+.toolbar-popup:focus,
+.popup-saved .saved-liner:focus {
+  outline: none;
 }

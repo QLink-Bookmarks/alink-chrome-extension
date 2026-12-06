@@ -42,17 +42,50 @@ it('uses the lowest-priority registered model for each provider and preserves pr
         { id: 12, priority: 2, userProviderId: 30 },
       ],
     },
-    { providerType: 'CLAUDE', models: [{ id: 3, priority: 1, userProviderId: 40 }] },
-    { providerType: 'OPENAI', models: [{ id: 4, priority: 1, userProviderId: 50 }] },
+    {
+      providerType: 'CLAUDE',
+      models: [{ id: 3, priority: 1, userProviderId: 40 }],
+    },
+    {
+      providerType: 'OPENAI',
+      models: [{ id: 4, priority: 1, userProviderId: 50 }],
+    },
     { providerType: 'OTHER', models: [{ id: 5, priority: 1, userProviderId: 60 }] },
-    { providerType: 'UNREGISTERED', models: [{ id: 7, priority: 1, userProviderId: null }] },
+    {
+      providerType: 'UNREGISTERED',
+      models: [{ id: 7, priority: 1, userProviderId: null }],
+    },
   ]);
 
   expect(await getSaveProviders()).toEqual([
-    { key: 'GEMINI', label: 'Gemini', userProviderId: 30, modelId: 12 },
-    { key: 'CLAUDE', label: 'Claude', userProviderId: 40, modelId: 3 },
-    { key: 'OPENAI', label: 'OpenAI', userProviderId: 50, modelId: 4 },
-    { key: 'OTHER', label: 'OTHER', userProviderId: 60, modelId: 5 },
+    {
+      key: 'GEMINI',
+      label: 'Gemini',
+      kind: 'gemini',
+      userProviderId: 30,
+      modelId: 12,
+    },
+    {
+      key: 'CLAUDE',
+      label: 'Claude',
+      kind: 'claude',
+      userProviderId: 40,
+      modelId: 3,
+    },
+    {
+      key: 'OPENAI',
+      label: 'OpenAI',
+      kind: 'openai',
+      userProviderId: 50,
+      modelId: 4,
+    },
+    {
+      key: 'OTHER',
+      label: 'OTHER',
+      kind: 'openai',
+      userProviderId: 60,
+      modelId: 5,
+    },
   ]);
   expect(request).toHaveBeenCalledExactlyOnceWith('/api/ai/providers/models', {
     query: { isMine: true },

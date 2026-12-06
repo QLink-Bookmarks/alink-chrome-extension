@@ -16,6 +16,7 @@ interface SaveProviderIds {
 export interface SaveProvider extends SaveProviderIds {
   key: string;
   label: string;
+  kind: 'gemini' | 'claude' | 'openai';
 }
 
 export interface SaveOptionsRequest {

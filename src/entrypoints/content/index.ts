@@ -10,6 +10,8 @@ import {
   readMatePosition,
   type MatePosition,
 } from '@/features/mate/position';
+import { savePageInfo } from '@/features/save/messages';
+import { readPageInfo } from '@/features/save/page-info';
 import {
   urlIndexChanged,
   urlIndexLookup,
@@ -186,6 +188,12 @@ export default defineContentScript({
         return;
       }
       if (sender.tab) return;
+      if (message.type === savePageInfo) {
+        if (isHttpUrl(location.href) && document.contentType !== 'application/pdf') {
+          sendResponse(readPageInfo());
+        }
+        return;
+      }
       if (message.type === 'auth/changed' || message.type === urlIndexChanged) {
         if (message.type === 'auth/changed') {
           ui.mounted?.value?.setLinkLook('unknown');

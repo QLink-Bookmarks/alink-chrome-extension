@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { chromium, type BrowserContext } from '@playwright/test';
+import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import {
   checking,
   expect,
@@ -15,10 +15,17 @@ import {
   webOrigin,
   worker,
 } from './support/bubble-fixture';
+import { mockSaveProviders } from './support/mock-api';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
 test.use({ trace: 'off' });
+
+const fixture = `${mockOrigin}/fixture/page/popup-save`;
+const folder = { id: 2, name: '레시피', emoji: '🍳', isShared: true, ownerId: 'A' };
+const input = (popup: Page) => popup.getByRole('textbox', { name: '제목' });
+const save = (popup: Page) => popup.getByRole('button', { name: '저장', exact: true });
+const line = (popup: Page) => popup.locator('.saved-liner[data-surface="popup"]');
 
 async function openPopup(context: BrowserContext, extensionId: string) {
   const service = await worker(context);
@@ -30,6 +37,15 @@ async function openPopup(context: BrowserContext, extensionId: string) {
   const popup = await opened;
   await expect(popup.locator('main')).toHaveCSS('width', '320px');
   return popup;
+}
+
+async function signIn(context: BrowserContext, extensionId: string) {
+  const auth = await context.newPage();
+  await auth.goto(`${mockOrigin}/fixture/login`);
+  await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
+  await auth.getByRole('button', { name: '지금 갱신' }).click();
+  await expect(auth.getByRole('status')).toHaveText('로그인됨');
+  await auth.close();
 }
 
 test('opens the native toolbar popup and Chrome closes it when login opens', async ({
@@ -192,7 +208,7 @@ test('drops the unsupported strip after reloading a page that predates extension
   }
 });
 
-test('updates the already-open popup on login and logout and has no signed-in action', async ({
+test('updates the already-open popup on login and logout', async ({
   page,
   context,
   extensionId,
@@ -207,13 +223,12 @@ test('updates the already-open popup on login and logout and has no signed-in ac
   const forceRefresh = () =>
     check.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await forceRefresh();
-  await expect(popup.getByRole('heading')).toHaveText('로그인되어 있어요');
-  await expect(popup.locator('.auth-signed-in span')).toBeVisible();
-  await expect(popup.getByRole('button')).toHaveCount(0);
+  await expect(input(popup)).toHaveValue('Link fixture');
+  await expect(save(popup)).toBeEnabled();
   await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   await page.bringToFront();
   const reopened = await openPopup(context, extensionId);
-  await expect(reopened.getByRole('heading')).toHaveText('로그인되어 있어요');
+  await expect(input(reopened)).toBeFocused();
   await web.goto(`${mockOrigin}/fixture/logout`);
   await forceRefresh();
   await expect(login(popup)).toBeVisible();
@@ -222,6 +237,221 @@ test('updates the already-open popup on login and logout and has no signed-in ac
   await page.bringToFront();
   await mate(page).click();
   await expect(login(page)).toBeVisible();
+});
+
+test('saves below the hidden notice, keeps input through failure and focuses one line on success', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [], folders: [folder] });
+  await signIn(context, extensionId);
+  const service = await worker(context);
+  await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.visible': false }));
+  await page.route(fixture, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>Tab title</title><meta property="og:title" content=" OG  popup title ">',
+    }),
+  );
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  await expect(popup.locator('.popup-notice + div .save-form-header')).toContainText('localhost');
+  await expect(popup.locator('.popup-notice')).toHaveText('메이트가 숨겨져 있어요');
+  await expect(popup.locator('.save-form-header .popup-portrait')).toHaveCSS('width', '32px');
+  await expect(input(popup)).toHaveValue('OG popup title');
+  await expect(input(popup)).toBeFocused();
+  await expect(input(popup)).toHaveCSS('box-shadow', /0px 0px 0px 0px/);
+  expect(
+    await input(popup).evaluate(
+      (element: HTMLInputElement) => element.selectionStart === element.selectionEnd,
+    ),
+  ).toBe(true);
+  await input(popup).press('Enter');
+  await input(popup).fill('Edited popup title');
+  await popup.getByRole('button', { name: '폴더, 미분류' }).click();
+  await popup.getByRole('option', { name: folder.name }).click();
+  await popup.getByRole('button', { name: /^메모·액션/ }).click();
+  const action = popup.getByRole('textbox', { name: '액션' });
+  await action.fill('Read again');
+  await action.press('Enter');
+  expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+
+  const response = Promise.withResolvers<number>();
+  mockApi.saveBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links' ? response.promise : Promise.resolve();
+  try {
+    await save(popup).click();
+    const busy = popup.getByRole('button', { name: '저장하는 중' });
+    await expect(busy).toHaveAttribute('aria-busy', 'true');
+    await expect(busy.locator('svg')).toHaveCSS('animation-name', 'save-spin');
+    await expect(busy).toBeFocused();
+    await busy.press('Tab');
+    await expect(busy).toBeFocused();
+    await expect(input(popup)).toBeDisabled();
+    await expect(action).toBeDisabled();
+    await expect.poll(() => mockApi.saveRequests.filter(({ body }) => body).length).toBe(1);
+  } finally {
+    response.resolve(500);
+    mockApi.saveBehavior.beforeResponse = undefined;
+  }
+
+  await expect(popup.getByRole('alert')).toHaveText('저장에 실패했어요. 잠시 후 다시 시도해주세요');
+  await expect(input(popup)).toHaveValue('Edited popup title');
+  await expect(action).toHaveValue('Read again');
+  await expect(save(popup)).toBeFocused();
+  await save(popup).click();
+  await expect(line(popup)).toBeFocused();
+  await expect(line(popup)).toHaveAttribute('tabindex', '-1');
+  await expect(line(popup).locator('.saved-liner-content')).toHaveText('저장됨·🍳레시피');
+  await expect(line(popup)).toMatchAriaSnapshot(`- text: 저장됨, 레시피`);
+  await expect(popup.getByRole('status')).toHaveCount(0);
+  await expect(popup.getByRole('button')).toHaveCount(0);
+  await expect(popup.locator('.popup-notice')).toHaveCount(0);
+  expect(mockApi.saveRequests.filter(({ body }) => body).map(({ body }) => body)).toEqual([
+    expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
+    expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
+  ]);
+});
+
+test('fits the provider picker in the 320px popup in both themes', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.providerModels.set('A', mockSaveProviders);
+  await signIn(context, extensionId);
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  await popup.setViewportSize({ width: 320, height: 480 });
+  const trigger = popup.getByRole('button', { name: /^AI 제공자,/ });
+  await expect(trigger).toHaveText('Claude기본');
+  await trigger.click();
+  const panel = popup.locator('.save-provider-list');
+  const list = panel.getByRole('listbox');
+  await expect(list).toBeFocused();
+  await expect(panel.locator('p')).toHaveText([
+    '제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.',
+  ]);
+  const openai = list.getByRole('option', { name: 'OpenAI' });
+  const lightLogo = openai.locator('[data-provider-logo="openai"] > svg').first();
+  const darkLogo = openai.locator('[data-provider-logo="openai"] > svg').last();
+  for (const theme of ['light', 'dark'] as const) {
+    await popup.emulateMedia({ colorScheme: theme });
+    await expect(popup.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(theme === 'light' ? lightLogo : darkLogo).toBeVisible();
+    await expect(theme === 'light' ? darkLogo : lightLogo).toBeHidden();
+    await expect(
+      list.getByRole('option', { name: 'Gemini' }).locator('radialGradient'),
+    ).toHaveCount(1);
+    await expect(panel.locator('.save-provider-notice')).toBeInViewport();
+    const bounds = (await panel.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    expect(bounds.y + bounds.height).toBeLessThan((await trigger.boundingBox())!.y);
+  }
+  await openai.click();
+  await expect(trigger).toHaveText('OpenAI');
+  await expect(trigger).toBeFocused();
+  await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
+});
+
+test('shows one saved line with the shared folder and other count in every theme', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  const longName = '긴 공유 폴더 이름 '.repeat(18).trim();
+  const indexReady = Promise.withResolvers<void>();
+  mockApi.indexBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links' ? indexReady.promise : Promise.resolve();
+  mockApi.indexDatasets.set('A', {
+    folders: [{ ...folder, name: longName }],
+    links: [null, folder.id].map((folderId, index) => ({
+      id: index + 1,
+      url: fixture,
+      createdAt: `2026-01-0${index + 1}T00:00:00Z`,
+      folderId,
+      folderName: null,
+      folderEmoji: null,
+      todoCounts: { open: 0 },
+    })),
+  });
+  let popup: Page;
+  try {
+    await signIn(context, extensionId);
+    await page.goto(fixture);
+    await page.bringToFront();
+    popup = await openPopup(context, extensionId);
+    await expect(popup.getByRole('status')).toHaveText('저장 여부를 확인하고 있어요');
+  } finally {
+    indexReady.resolve();
+  }
+  await expect(popup.locator('main')).toBeFocused();
+  await expect(popup.getByRole('status')).toHaveCount(0);
+  await expect(popup.getByRole('button')).toHaveCount(0);
+  await expect(popup.locator('.popup-notice')).toHaveCount(0);
+  await expect(input(popup)).toHaveCount(0);
+  await expect(line(popup).locator('.saved-liner-description')).toHaveText(
+    `저장됨, 공유 폴더 ${longName}, 외 1개`,
+  );
+  await expect(line(popup).locator('.saved-liner-shared')).toBeVisible();
+  await expect(line(popup).locator('.saved-liner-name')).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(line(popup).locator('.saved-liner-more')).toBeInViewport();
+  expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+
+  const service = await worker(context);
+  for (const accent of ['gray', 'pink', 'blue'] as const) {
+    await service.evaluate(
+      (value) => chrome.storage.sync.set({ 'settings.mate.character': `a-${value}` }),
+      accent,
+    );
+    await expect(popup.locator('html')).toHaveAttribute('data-accent', accent);
+    await expect(popup.locator('.popup-portrait')).toHaveCSS(
+      'background-image',
+      new RegExp(`a-${accent}/32/atlas`),
+    );
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await popup.emulateMedia({ colorScheme });
+      await expect(popup.locator('html')).toHaveAttribute('data-theme', colorScheme);
+      await expect(line(popup)).toHaveCSS('font-size', '13px');
+      await expect(line(popup)).toHaveCSS('border-top-width', '0px');
+    }
+  }
+});
+
+test('shows only the cannot-save panel on restricted tabs', async ({ context, extensionId }) => {
+  await signIn(context, extensionId);
+  const store = 'https://chromewebstore.google.com/';
+  const pdf = `${mockOrigin}/fixture/popup.pdf`;
+  await context.route(store, (route) => route.abort('blockedbyclient'));
+  await context.route(pdf, (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' }),
+  );
+
+  for (const url of [pdf, store, 'chrome://version/', 'chrome://newtab/']) {
+    await test.step(url, async () => {
+      const page = await context.newPage();
+      const navigation = page.goto(url, { waitUntil: 'domcontentloaded' });
+      if (url === store) await expect(navigation).rejects.toThrow('net::ERR_BLOCKED_BY_CLIENT');
+      else await navigation;
+      await page.bringToFront();
+      const popup = await openPopup(context, extensionId);
+      await expect(popup.getByRole('heading')).toHaveText('이 페이지는 저장할 수 없어요');
+      await expect(popup.locator('.popup-portrait')).toBeVisible();
+      await expect(popup.getByRole('button')).toHaveCount(0);
+      await expect(popup.locator('.popup-notice')).toHaveCount(0);
+      await expect(popup.locator('main')).toBeFocused();
+      await popup.close();
+      await page.close();
+    });
+  }
 });
 
 test.describe('slow or failed refresh', () => {

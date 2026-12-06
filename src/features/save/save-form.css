@@ -182,6 +182,7 @@
 }
 
 .save-ai-row {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: 4px;
@@ -189,7 +190,6 @@
 }
 
 .save-provider-picker {
-  position: relative;
   min-width: 0;
 }
 
@@ -212,60 +212,132 @@
   color: hsl(var(--muted-foreground));
 }
 
+.save-provider-trigger:focus-visible,
+.mate-bubble[data-keyboard='true'] .save-provider-trigger:focus {
+  box-shadow: none;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.save-provider-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-provider-default {
+  flex: none;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.save-provider-logo {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.save-provider-logo > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.save-provider-logo > svg + svg,
+[data-theme='dark'] [data-provider-logo='openai'] > svg:first-child {
+  display: none;
+}
+
+[data-theme='dark'] [data-provider-logo='openai'] > svg + svg {
+  display: block;
+}
+
+.save-provider-trigger > svg:last-child {
+  width: 14px;
+  height: 14px;
+  color: hsl(var(--muted-foreground));
+}
+
 .save-provider-list {
   position: absolute;
   z-index: 12;
   bottom: calc(100% + 6px);
   left: 0;
   display: grid;
-  gap: 6px;
-  width: 220px;
-  max-height: 200px;
+  gap: 12px;
+  width: min(320px, 100%);
+  max-height: 304px;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid hsl(var(--border));
   border-radius: 14px;
   background: hsl(var(--popover));
-  padding: 8px;
-  outline: none;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+  padding: 12px;
 }
 
-.save-provider-list li {
+.mate-bubble .save-provider-list {
+  max-height: min(304px, max(72px, calc(100dvh - 166px)));
+}
+
+.save-provider-options {
+  display: grid;
+  gap: 6px;
+  outline: none;
+}
+
+.save-provider-options li {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
+  height: 48px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   background: hsl(var(--card));
-  padding-inline: 12px;
+  padding-inline: 14px;
   font-size: 14px;
   cursor: default;
 }
 
-.save-provider-list li span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.save-provider-options .save-provider-default {
+  border: 1px solid hsl(var(--border-soft));
+  border-radius: 6px;
+  background: hsl(var(--surface-elevated));
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.save-provider-list li[aria-selected='true'] {
+.save-provider-options li:hover,
+.save-provider-options li[aria-selected='true'] {
   border-color: hsl(var(--primary));
+}
+
+.save-provider-options li[aria-selected='true'] {
   background: hsl(var(--accent));
   color: hsl(var(--accent-foreground));
 }
 
-.save-provider-list li[data-active='true'] {
-  box-shadow: inset 0 0 0 1px hsl(var(--ring));
+.save-provider-options li[data-active='true'] {
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: -2px;
 }
 
-.save-provider-list svg {
+.save-provider-check {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  margin-inline-start: auto;
   color: hsl(var(--primary));
+}
+
+.save-provider-notice {
+  padding-inline: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
 }
 
 .save-todo-track {
