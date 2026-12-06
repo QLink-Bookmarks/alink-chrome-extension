@@ -62,6 +62,7 @@ interface FormState {
 
 interface LinkConfirmation {
   target: SavePageInfoResult;
+  title: string;
   result: Extract<UrlIndexResult, { status: 'saved' }>;
   revision: number;
 }
@@ -396,15 +397,17 @@ function MateBubble({
             return;
           }
           open(input, 'entry');
-          const sameOpenForm =
-            opened &&
-            formPanel &&
-            formKind === 'link' &&
-            linkForm &&
-            isSameLink(linkForm.target.url, target.url);
+          const sameDraft =
+            linkForm?.revision === page.revision && isSameLink(linkForm.target.url, target.url);
+          const sameOpenForm = opened && formPanel && formKind === 'link' && sameDraft;
           if (result.status === 'saved' && !sameOpenForm) {
-            if (linkForm && !isSameLink(linkForm.target.url, target.url)) setLinkForm(undefined);
-            setLinkConfirmation({ target, result, revision: page.revision });
+            if (linkForm && !sameDraft) setLinkForm(undefined);
+            setLinkConfirmation({
+              target,
+              title: (sameDraft ? linkForm.draft.title.trim() : '') || target.title,
+              result,
+              revision: page.revision,
+            });
             setPanel('confirm-link');
           } else {
             showForm('link', target);

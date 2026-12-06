@@ -11,6 +11,7 @@ interface LinkConfirmPanelProps {
   card: RefObject<HTMLDivElement | null>;
   confirmation: {
     target: SavePageInfoResult;
+    title: string;
     result: Extract<UrlIndexResult, { status: 'saved' }>;
   };
   opened: boolean;
@@ -31,7 +32,7 @@ export function LinkConfirmPanel({
   onConfirm,
   onDismiss,
 }: LinkConfirmPanelProps) {
-  const { target, result } = confirmation;
+  const { target, title, result } = confirmation;
 
   useEffect(() => {
     const element = card.current;
@@ -104,7 +105,7 @@ export function LinkConfirmPanel({
         </div>
       </div>
       <p id={linkTitleId} className="link-confirm-title" dir="auto">
-        {target.title}
+        {title}
       </p>
       <p id={descriptionId} className="link-confirm-description">
         이미 <strong>{result.primary.name ?? '미분류'}</strong>

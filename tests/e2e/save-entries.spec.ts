@@ -549,9 +549,14 @@ test.describe('saved link confirmation', () => {
     page,
   }) => {
     await openCursorLink(page);
-    const card = await confirmation(page).elementHandle();
     await confirmSave(page).click();
     await title(page).fill('Saved link draft');
+    await page.keyboard.press('Escape');
+    await openCursorLink(page);
+    await expect(confirmation(page)).toHaveAccessibleName('링크, 127.0.0.1 Saved link draft');
+    const card = await confirmation(page).elementHandle();
+    await confirmSave(page).click();
+    await expect(title(page)).toHaveValue('Saved link draft');
     await openCursorLink(page, '#other');
     await expect(confirmation(page)).toHaveAccessibleDescription(
       `이미 ${longFolderName}에 저장된 링크가 있어요. 그래도 저장할까요?`,
