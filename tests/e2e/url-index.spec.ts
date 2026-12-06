@@ -964,7 +964,7 @@ test('omits index storage access and test hooks from the store entrypoints', asy
   const background = await readFile(resolve(store, 'background.js'), 'utf8');
   expect(background).not.toContain('dev/url-index-refresh-link');
   const manifest = JSON.parse(await readFile(resolve(store, 'manifest.json'), 'utf8'));
-  expect(manifest.permissions).toEqual(['storage']);
+  expect(manifest.permissions).toEqual(['storage', 'contextMenus']);
   expect(manifest.host_permissions).toEqual(['https://api.archivelink.app/*']);
   expect(manifest.optional_permissions ?? []).toEqual([]);
 });

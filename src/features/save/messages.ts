@@ -1,6 +1,12 @@
 export const saveOptions = 'save/options';
 export const saveLink = 'save/link';
 export const savePageInfo = 'save/page-info';
+export const saveEntry = 'save/entry';
+
+export type SaveEntryMessage =
+  | { type: typeof saveEntry; entry: 'page' }
+  | { type: typeof saveEntry; entry: 'cursor-link' }
+  | { type: typeof saveEntry; entry: 'menu-link'; url: string };
 
 export interface SaveFolder {
   id: number;
