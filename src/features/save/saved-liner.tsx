@@ -53,7 +53,7 @@ export function SavedLiner(props: MateLinerProps | PopupLinerProps) {
 
   return (
     <>
-      <span id={props.descriptionId} className="saved-liner-description">
+      <span id={props.descriptionId} hidden>
         {description}
       </span>
       <div
