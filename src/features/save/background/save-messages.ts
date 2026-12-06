@@ -1,3 +1,4 @@
+import { browser } from 'wxt/browser';
 import {
   assertAuthSession,
   getAuthState,
@@ -7,8 +8,10 @@ import { registerMessageHandler } from '@/features/auth/background/router';
 import { refreshLink } from '@/features/url-index/background/url-index';
 import { AuthRequiredError } from '@/lib/api/api-error';
 import { isHttpUrl } from '@/lib/url/normalize-url';
+import { linkDetailUrl } from '@/lib/web-origin';
 import {
   saveLink,
+  saveOpenLink,
   saveOptions,
   type SaveLinkRequest,
   type SaveLinkResult,
@@ -48,6 +51,15 @@ function isSaveLinkRequest(
 }
 
 export function registerSaveMessages(): void {
+  registerMessageHandler(saveOpenLink, ({ linkId }, { tab }): undefined => {
+    if (!tab || typeof linkId !== 'number') return;
+    const url = linkDetailUrl(linkId);
+    if (!url) return;
+    void browser.tabs
+      .create({ url, windowId: tab.windowId, index: tab.index + 1, openerTabId: tab.id })
+      .catch(() => undefined);
+  });
+
   registerMessageHandler(saveOptions, async (): Promise<SaveOptionsResult> => {
     try {
       const { session } = await getAuthView();
@@ -69,7 +81,7 @@ export function registerSaveMessages(): void {
     try {
       const { id } = await createSavedLink(input);
       void refreshLink(id).catch(() => undefined);
-      return { status: 'saved', folderId: input.folderId };
+      return { status: 'saved', folderId: input.folderId, linkId: id };
     } catch (error) {
       return { status: error instanceof AuthRequiredError ? 'signed-out' : 'failed' };
     }

@@ -207,6 +207,7 @@ function SavePanel({ tabId, authRevision, hidden, portrait, popup, onSignedOut }
         const selected = options.data?.folders.find(({ id }) => id === reply.folderId);
         setDraft(undefined);
         setSavedFolder({
+          linkId: reply.linkId,
           folderId: reply.folderId,
           name: selected?.name ?? null,
           emoji: selected?.emoji ?? null,

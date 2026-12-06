@@ -1,5 +1,3 @@
-@reference '../../styles/page.css';
-
 .toolbar-popup {
   width: 320px;
   color: hsl(var(--popover-foreground));
@@ -26,14 +24,6 @@
 .popup-save-scroll {
   max-height: 480px;
   overflow-y: auto;
-}
-
-.popup-save-scroll [data-save-title]:focus:not(:focus-visible) {
-  @apply ring-0;
-}
-
-.popup-save-scroll [data-save-title]:focus:not(:focus-visible):not([aria-invalid='true']) {
-  @apply border-input;
 }
 
 .popup-saved {

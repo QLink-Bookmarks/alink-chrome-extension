@@ -51,16 +51,6 @@
   min-width: 0;
 }
 
-.mate-bubble[data-keyboard='false'] .save-form :is(input, textarea):focus {
-  @apply ring-0;
-}
-
-.mate-bubble[data-keyboard='false']
-  .save-form
-  :is(input, textarea):focus:not([aria-invalid='true']) {
-  @apply border-input;
-}
-
 .save-label {
   color: hsl(var(--muted-foreground));
   font-size: 12px;
@@ -142,7 +132,7 @@
 }
 
 .save-memo-actions textarea {
-  @apply rounded-md border border-input bg-card text-sm shadow-sm shadow-black/5 outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 dark:bg-input/30;
+  @apply rounded-md border border-input bg-card text-sm outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 dark:bg-input/30;
   display: block;
   field-sizing: content;
   width: 100%;
@@ -424,10 +414,6 @@
 
 [data-theme='light'][data-accent='pink'] .save-buttons .save-subtle:not(:disabled) {
   color: #c20047;
-}
-
-[data-theme='light'] .save-buttons .save-solid:not(:disabled) {
-  background: hsl(var(--accent-foreground));
 }
 
 .save-buttons button:disabled {

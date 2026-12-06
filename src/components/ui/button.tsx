@@ -7,18 +7,16 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          'bg-primary text-primary-foreground shadow-sm shadow-black/5 hover:bg-primary/90 active:bg-primary/90',
-        primary:
-          'bg-primary text-primary-foreground shadow-qlink-sm hover:bg-primary/90 active:bg-primary/90',
+        default: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90',
+        primary: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90',
         outline:
-          'border border-border bg-background text-foreground shadow-sm shadow-black/5 hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/50',
+          'border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/50',
         secondary:
-          'bg-secondary text-secondary-foreground shadow-sm shadow-black/5 hover:bg-secondary/80 active:bg-secondary/80',
+          'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/80',
         ghost:
           'text-foreground hover:bg-accent active:bg-accent active:text-accent-foreground dark:hover:bg-accent/50 dark:active:bg-accent/50',
         destructive:
-          'bg-destructive text-white shadow-sm shadow-black/5 hover:bg-destructive/90 focus-visible:ring-destructive active:bg-destructive/90 dark:bg-destructive/60',
+          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive active:bg-destructive/90 dark:bg-destructive/60',
         link: 'text-primary underline-offset-4 hover:underline active:underline',
       },
       size: {

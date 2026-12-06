@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, test as extensionTest } from '../extension';
 import { mockOrigin, startMockApi } from './mock-api';
 
@@ -45,6 +45,31 @@ export async function mockWeb(context: BrowserContext) {
   await context.route(`${webOrigin}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>ALink</title>' }),
   );
+}
+
+export function themeColor(control: Locator, token: string, opacity?: number) {
+  return control.evaluate(
+    (element, { token, opacity }) => {
+      const swatch = document.createElement('span');
+      const color = `hsl(var(${token}))`;
+      swatch.style.color =
+        opacity === undefined ? color : `color-mix(in oklab, ${color} ${opacity}%, transparent)`;
+      element.after(swatch);
+      const value = getComputedStyle(swatch).color;
+      swatch.remove();
+      return value;
+    },
+    { token, opacity },
+  );
+}
+
+export async function expectSaveInputFocus(control: Locator) {
+  await expect(control).toBeFocused();
+  await expect(control).toHaveCSS('border-top-color', await themeColor(control, '--ring'));
+  const halo = await themeColor(control, '--primary', 15);
+  await expect
+    .poll(() => control.evaluate((element) => getComputedStyle(element).boxShadow))
+    .toContain(`${halo} 0px 0px 0px 3px`);
 }
 
 export { expect, mockOrigin };

@@ -37,10 +37,6 @@
   font-size: 13px;
 }
 
-[data-theme='light'] .link-confirm-panel .link-confirm-save {
-  background: hsl(var(--accent-foreground));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .link-confirm-panel .link-confirm-save {
     transition: none;

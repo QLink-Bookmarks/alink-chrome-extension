@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
 const inputVariants = cva(
-  'flex w-full min-w-0 rounded-md border border-input bg-card text-foreground shadow-sm shadow-black/5 outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus:ring-destructive/30 dark:bg-input/30',
+  'flex w-full min-w-0 rounded-md border border-input bg-card text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus:ring-destructive/30 dark:bg-input/30',
   {
     variants: {
       size: {

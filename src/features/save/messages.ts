@@ -2,6 +2,12 @@ export const saveOptions = 'save/options';
 export const saveLink = 'save/link';
 export const savePageInfo = 'save/page-info';
 export const saveEntry = 'save/entry';
+export const saveOpenLink = 'save/open-link';
+
+export interface SaveOpenLinkMessage {
+  type: typeof saveOpenLink;
+  linkId: number;
+}
 
 export type SaveEntryMessage =
   | { type: typeof saveEntry; entry: 'page' }
@@ -43,7 +49,9 @@ export type SaveLinkRequest = {
 } & ({ kind: 'save'; provider?: SaveProviderIds } | { kind: 'ai'; provider: SaveProviderIds });
 
 export type SaveLinkResult =
-  { status: 'saved'; folderId: number | null } | { status: 'failed' } | { status: 'signed-out' };
+  | { status: 'saved'; folderId: number | null; linkId: number }
+  | { status: 'failed' }
+  | { status: 'signed-out' };
 
 export interface SavePageInfoRequest {
   type: typeof savePageInfo;

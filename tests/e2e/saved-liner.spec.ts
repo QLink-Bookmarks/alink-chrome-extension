@@ -40,7 +40,7 @@ async function bounds(locator: Locator) {
   return box!;
 }
 
-test('shows one silent, click-through line while saved, hovering and asleep', async ({
+test('shows one silent link while saved, hovering and asleep', async ({
   context,
   extensionId,
   page,
@@ -52,12 +52,13 @@ test('shows one silent, click-through line while saved, hovering and asleep', as
   await page.bringToFront();
   const line = liner(page);
   await expect(line).toBeVisible();
-  await expect(line).toHaveText('저장됨·🗂️미분류');
-  await expect(line).toHaveAttribute('aria-hidden', 'true');
+  await expect(line).toHaveText('🗂️미분류');
+  await expect(line).toHaveRole('link');
+  await expect(line).toHaveAccessibleName('저장됨, 미분류');
   await expect(line).not.toHaveAttribute('title');
   await expect(line.locator('button, a, [tabindex]')).toHaveCount(0);
   await expect(line).toHaveCSS('box-shadow', 'none');
-  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s');
+  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s, 0.12s');
   await expect(status(page)).toBeEmpty();
   const requestCount = mockApi.requests.length;
 
@@ -86,15 +87,18 @@ test('shows one silent, click-through line while saved, hovering and asleep', as
         width: `${width}px`,
         height: `${height}px`,
       });
-      button.addEventListener('click', () => {
-        button.textContent = '페이지 버튼 클릭됨';
-      });
       document.body.append(button);
     },
     { x, y, width, height },
   );
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await expect(page.getByRole('button', { name: '페이지 버튼 클릭됨' })).toBeVisible();
+  await expect(line).toHaveCSS('pointer-events', 'auto');
+  expect(
+    await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.localName, {
+      x: x + width / 2,
+      y: y + height / 2,
+    }),
+  ).toBe('alink-mate');
+  await line.hover();
 
   const cdp = await context.newCDPSession(page);
   const timeElapsed = new Promise<void>((resolve) =>
@@ -282,7 +286,7 @@ test('shows the selected folder on success, restores focus with its description 
     await expect(mate(page)).toBeFocused();
     await expect(mate(page)).toHaveCSS('outline-style', 'solid');
     await expect(mate(page)).toHaveAccessibleDescription('저장됨, 레시피');
-    await expect(liner(page)).toHaveText('저장됨·🍳레시피');
+    await expect(liner(page)).toHaveText('🍳레시피');
     await expect(status(page)).toBeEmpty();
     await expect(head(page)).toHaveCSS('background-image', /folder-check/);
     await expect(liner(other)).toHaveCount(0);
@@ -326,7 +330,7 @@ test('announces an uncategorized success once after the form has been closed', a
     await expect(status(page)).toHaveText('저장됨, 미분류');
     await expect(status(page)).toHaveCSS('clip-path', 'inset(50%)');
     await expect(outside).toBeFocused();
-    await expect(liner(page)).toHaveText('저장됨·🗂️미분류');
+    await expect(liner(page)).toHaveText('🗂️미분류');
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
     await expect(head(page)).toHaveCSS('background-image', /\/check\.png/);
     await expect(status(page)).toBeEmpty();
