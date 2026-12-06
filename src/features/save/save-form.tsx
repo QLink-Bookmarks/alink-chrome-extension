@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleAlert, LoaderCircle, Save, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Link, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -20,6 +20,8 @@ import {
 } from './messages';
 import { ProviderLogo } from './provider-logo';
 import type { useSaveOptionsQuery } from './use-save-options-query';
+
+const linkLabel = '링크,';
 
 export interface SaveDraft {
   title: string;
@@ -45,6 +47,7 @@ export function createSaveDraft(title: string): SaveDraft {
 
 interface SaveFormProps {
   page: SavePageInfoResult;
+  target?: 'page' | 'link';
   draft: SaveDraft;
   options: ReturnType<typeof useSaveOptionsQuery>;
   unknown: boolean;
@@ -210,6 +213,7 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
 
 export function SaveForm({
   page,
+  target,
   draft,
   options,
   unknown,
@@ -320,9 +324,17 @@ export function SaveForm({
     <div ref={form} className="save-form">
       <div className="save-form-header">
         {portrait}
-        <span id={titleId} dir="auto">
-          {page.hostname}
-        </span>
+        {target === 'link' ? (
+          <div id={titleId} className="save-form-link-header">
+            <Link size={12} aria-hidden="true" />
+            <span className="save-form-link-label">{linkLabel}</span>
+            <span dir="auto">{page.hostname}</span>
+          </div>
+        ) : (
+          <span id={titleId} dir="auto">
+            {page.hostname}
+          </span>
+        )}
       </div>
       <div className="save-fields">
         <Input
@@ -342,7 +354,7 @@ export function SaveForm({
             제목을 입력해주세요
           </p>
         )}
-        {unknown && (
+        {target !== 'link' && unknown && (
           <p className="save-index-status" role="status">
             <LoaderCircle className="save-spinner" aria-hidden />
             저장 여부를 확인하고 있어요
