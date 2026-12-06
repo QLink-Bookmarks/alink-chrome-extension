@@ -1,6 +1,6 @@
 import type { MateAssets } from './assets';
 import mateCss from './mate.css?inline';
-import { createMateMotion } from './motion';
+import { createMateMotion, type selectHeadImage } from './motion';
 import {
   clampDrag,
   closestPosition,
@@ -65,7 +65,10 @@ export function mountMate(
   const rays = document.createElement('div');
   rays.dataset.mateRays = '';
   rays.hidden = true;
-  stage.append(body, rays);
+  const head = document.createElement('div');
+  head.dataset.mateHead = '';
+  head.hidden = true;
+  stage.append(body, head, rays);
   root.append(style, stage);
 
   const mounted = new AbortController();
@@ -80,18 +83,36 @@ export function mountMate(
   let gesture: AbortController | undefined;
   let hovered = false;
   let placed = { x: 0, y: 0 };
-  const motion = createMateMotion(assets.manifest, reducedMotion.matches, (state, nextFrame) => {
-    stage.dataset.state = state;
-    rays.hidden = state !== 'hover';
-    frame = nextFrame;
-    drawFrame();
-  });
+  let headImage: ReturnType<typeof selectHeadImage> = null;
+  const motion = createMateMotion(
+    assets.manifest,
+    reducedMotion.matches,
+    (state, nextFrame) => {
+      stage.dataset.state = state;
+      frame = nextFrame;
+      drawFrame();
+    },
+    (image) => {
+      if (headImage === image) return;
+      headImage = image;
+      drawHead();
+    },
+  );
 
   function drawFrame() {
     const current = assets.manifest.frames.find(({ index }) => index === frame);
     if (current) {
       body.style.backgroundPosition = `${-current.x * scale}px ${-current.y * scale}px`;
     }
+  }
+
+  function drawHead() {
+    rays.hidden = headImage !== 'hover-rays';
+    head.hidden = headImage === null || !rays.hidden;
+    head.style.backgroundImage =
+      headImage === null || headImage === 'hover-rays'
+        ? ''
+        : `url("${assets.headBadges[headImage]}")`;
   }
 
   function place({ x, y }: Point, transition = '') {
@@ -123,11 +144,13 @@ export function mountMate(
     stage.style.height = `${stageSize}px`;
     setRect(body.style, layout.rects.body, scale);
     setRect(rays.style, layout.rects.hoverRays, scale);
+    setRect(head.style, layout.rects.headBadge, scale);
     body.style.backgroundImage = `url("${atlas}")`;
     body.style.backgroundSize = `${manifest.atlasColumns * manifest.frameSize * scale}px ${manifest.atlasRows * manifest.frameSize * scale}px`;
     rays.style.backgroundImage = `url("${hoverRays}")`;
     rays.style.backgroundSize = '100% 100%';
     drawFrame();
+    drawHead();
     updatePlacement();
   }
 
@@ -301,6 +324,7 @@ export function mountMate(
     body,
     getAnchor() {
       const [x, y, width, height] = assets.layout.rects.body;
+      const [headX, headY, headWidth, headHeight] = assets.layout.rects.headBadge;
       return {
         edge: position.edge,
         viewport: viewport(),
@@ -311,8 +335,16 @@ export function mountMate(
           width: width * scale,
           height: height * scale,
         },
+        head: {
+          x: placed.x + headX * scale,
+          y: placed.y + headY * scale,
+          width: headWidth * scale,
+          height: headHeight * scale,
+        },
       };
     },
+    setLinkLook: motion.setLinkLook,
+    setActivity: motion.setActivity,
     poseForPress(hold: boolean) {
       motion.press(hold);
     },

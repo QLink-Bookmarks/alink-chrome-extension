@@ -41,10 +41,16 @@ export async function loadMateAssets(id: string, size: MateSize) {
   const accent = catalog.characters.find((entry) => entry.id === id)?.accent;
   const rayId = `hover-rays-${accent === 'original' ? 'blue' : accent}`;
   const rays = iconFiles.find((icon) => icon.id === rayId)!;
-  const [atlas, hoverRays] = await Promise.all([
-    loadImage(`${directory}/${manifest.atlas}`),
-    loadImage(`icons/${rays.files[size]}`),
-  ]);
+  const [atlas, hoverRays, bookmarkPlus, check, folderCheck, savingChain, error] =
+    await Promise.all([
+      loadImage(`${directory}/${manifest.atlas}`),
+      loadImage(`icons/${rays.files[size]}`),
+      loadImage(`icons/for-${size}/bookmark-plus.png`),
+      loadImage(`icons/for-${size}/check.png`),
+      loadImage(`icons/for-${size}/folder-check.png`),
+      loadImage(`icons/for-${size}/saving-chain.png`),
+      loadImage(`icons/for-${size}/error.png`),
+    ]);
   if (
     atlas.naturalWidth !== manifest.atlasColumns * size ||
     atlas.naturalHeight !== manifest.atlasRows * size
@@ -56,6 +62,13 @@ export async function loadMateAssets(id: string, size: MateSize) {
     layout: layouts[size],
     atlas: atlas.src,
     hoverRays: hoverRays.src,
+    headBadges: {
+      'bookmark-plus': bookmarkPlus.src,
+      check: check.src,
+      'folder-check': folderCheck.src,
+      'saving-chain': savingChain.src,
+      error: error.src,
+    },
   };
 }
 

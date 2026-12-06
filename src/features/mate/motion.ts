@@ -1,15 +1,45 @@
 import type { MateManifest } from '@/lib/mates/manifest';
 import { calculateFrame, calculateIdleDelay } from '@/lib/mates/playback';
 
-type MotionState = 'standing' | 'blink' | 'hover' | 'dragging' | 'sleep' | 'wake' | 'active';
+export type LinkLook = 'unknown' | 'not-saved' | 'no-folder' | 'folder';
+export type MateActivity = 'saving' | 'error' | 'archive_success' | null;
+
+const linkLooks = {
+  unknown: { pose: 'standing', badge: null },
+  'not-saved': { pose: 'standing', badge: 'bookmark-plus' },
+  'no-folder': { pose: 'archived_no_folder', badge: 'check' },
+  folder: { pose: 'archived_folder', badge: 'folder-check' },
+} as const;
+
+type BaseState = (typeof linkLooks)[LinkLook]['pose'];
+type MotionState =
+  | BaseState
+  | Exclude<MateActivity, null>
+  | 'blink'
+  | 'hover'
+  | 'dragging'
+  | 'sleep'
+  | 'wake'
+  | 'active';
 type Gesture = 'none' | 'pressed' | 'dragging';
+
+export function selectHeadImage(look: LinkLook, activity: MateActivity, showHover: boolean) {
+  if (activity === 'saving') return 'saving-chain';
+  if (activity === 'error') return 'error';
+  if (showHover) return 'hover-rays';
+  return linkLooks[look].badge;
+}
 
 export function createMateMotion(
   manifest: MateManifest,
   reducedMotion: boolean,
   render: (state: MotionState, frame: number) => void,
+  renderHead: (image: ReturnType<typeof selectHeadImage>) => void,
 ) {
-  let state: MotionState = 'standing';
+  let look: LinkLook = 'unknown';
+  let baseState: BaseState = linkLooks[look].pose;
+  let state: MotionState = baseState;
+  let activity: MateActivity = null;
   let gesture: Gesture = 'none';
   let hovered = false;
   let paused = true;
@@ -21,7 +51,7 @@ export function createMateMotion(
   let inputTimer: ReturnType<typeof setTimeout> | undefined;
 
   function isIdle() {
-    return !paused && gesture === 'none' && (state === 'standing' || state === 'blink');
+    return !paused && gesture === 'none' && (state === baseState || state === 'blink');
   }
 
   function checkIdle() {
@@ -35,6 +65,21 @@ export function createMateMotion(
     }
   }
 
+  function drawHead() {
+    renderHead(selectHeadImage(look, activity, state === 'hover'));
+  }
+
+  function drawStillError() {
+    const pose = heldActive ? 'active' : baseState;
+    const { frame } = calculateFrame(manifest, pose, { baseState, reducedMotion: true });
+    render(pose, frame);
+  }
+
+  function finishActivity() {
+    activity = null;
+    show(heldActive ? 'active' : baseState, true);
+  }
+
   function show(next: MotionState, settle = false) {
     clearTimeout(frameTimer);
     clearTimeout(idleTimer);
@@ -46,20 +91,34 @@ export function createMateMotion(
     const still = paused || settle;
 
     function draw() {
+      if (next === 'error' && (paused || reducedMotion)) {
+        const duration = manifest.animations.error!.durationsMs.reduce((sum, ms) => sum + ms, 0);
+        drawStillError();
+        drawHead();
+        if (!paused) {
+          frameTimer = setTimeout(finishActivity, duration);
+        }
+        return;
+      }
       const { frame, nextInMs } = calculateFrame(manifest, next, {
-        baseState: 'standing',
+        baseState,
         elapsedMs: performance.now() - started,
         reducedMotion: still || reducedMotion,
       });
+      if (nextInMs === null && (next === 'error' || next === 'archive_success')) {
+        finishActivity();
+        return;
+      }
       render(next, frame);
+      drawHead();
       holding = nextInMs === null && (next === 'sleep' || next === 'hover' || next === 'active');
       if (paused) return;
       if (nextInMs !== null) {
         frameTimer = setTimeout(draw, nextInMs);
       } else if (next === 'wake' || next === 'blink') {
-        show(hovered ? 'hover' : 'standing');
+        show(hovered ? 'hover' : baseState);
       } else if (next === 'active' && !heldActive) {
-        show(hovered ? 'hover' : 'standing', true);
+        show(hovered ? 'hover' : baseState, true);
       } else if (next === 'standing' && gesture === 'none') {
         const blink = manifest.animations.blink;
         if (!blink?.intervalRangeMs) return;
@@ -73,6 +132,24 @@ export function createMateMotion(
   }
 
   return {
+    setLinkLook(next: LinkLook) {
+      if (look === next) return;
+      const wasBase = state === baseState;
+      look = next;
+      baseState = linkLooks[look].pose;
+      if ((wasBase && state !== baseState) || (state === 'blink' && baseState !== 'standing')) {
+        show(baseState);
+      } else {
+        if (state === 'error' && (paused || reducedMotion)) drawStillError();
+        drawHead();
+      }
+    },
+    setActivity(next: MateActivity) {
+      if (activity === next) return;
+      activity = next;
+      if (gesture === 'dragging') drawHead();
+      else show(activity ?? (heldActive ? 'active' : baseState), !activity);
+    },
     recordInput() {
       if (paused) return;
       lastInput = performance.now();
@@ -80,8 +157,8 @@ export function createMateMotion(
       inputTimer = setTimeout(() => {
         inputTimer = undefined;
         if (gesture !== 'none') return;
-        if (state === 'sleep') show(reducedMotion ? (hovered ? 'hover' : 'standing') : 'wake');
-        if (state === 'blink') show('standing');
+        if (state === 'sleep') show(reducedMotion ? (hovered ? 'hover' : baseState) : 'wake');
+        if (state === 'blink') show(baseState);
       }, 0);
     },
     setInteraction(nextHover: boolean, nextGesture: Gesture, dropped = false) {
@@ -91,26 +168,32 @@ export function createMateMotion(
       if (paused) return;
       if (gesture === 'dragging') {
         if (state !== 'dragging') show('dragging');
+      } else if (activity) {
+        if (state !== activity) show(activity);
+      } else if (heldActive && state === 'dragging') {
+        show('active', true);
       } else if (state === 'active') {
         return;
       } else if (state === 'sleep') {
         if ((hovered && gesture === 'none') || (wasPressed && gesture === 'none')) {
-          show(reducedMotion ? (hovered ? 'hover' : 'standing') : 'wake');
+          show(reducedMotion ? (hovered ? 'hover' : baseState) : 'wake');
         }
       } else if (state !== 'wake') {
-        const next = hovered ? 'hover' : 'standing';
+        const next = hovered ? 'hover' : baseState;
         if (state !== next || gesture === 'pressed' || wasPressed) show(next, dropped);
       }
     },
     press(hold: boolean) {
       heldActive = hold;
-      show('active');
+      if (state === 'error' && (paused || reducedMotion)) drawStillError();
+      if (!activity && gesture !== 'dragging') show('active');
     },
     release(nextHover: boolean) {
       heldActive = false;
       hovered = nextHover;
       lastInput = performance.now();
-      show(hovered ? 'hover' : 'standing', true);
+      if (state === 'error' && (paused || reducedMotion)) drawStillError();
+      if (!activity && gesture !== 'dragging') show(hovered ? 'hover' : baseState, true);
     },
     setPaused(next: boolean) {
       if (paused === next) return;
@@ -118,7 +201,9 @@ export function createMateMotion(
       lastInput = performance.now();
       hovered = false;
       gesture = 'none';
-      show(heldActive ? 'active' : state === 'sleep' ? 'sleep' : 'standing', true);
+      const nextState =
+        activity ?? (heldActive ? 'active' : state === 'sleep' ? 'sleep' : baseState);
+      show(nextState, activity === null);
     },
     setReducedMotion(next: boolean) {
       reducedMotion = next;
