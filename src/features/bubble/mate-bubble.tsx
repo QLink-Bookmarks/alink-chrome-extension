@@ -12,10 +12,13 @@ import { browser } from 'wxt/browser';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import type { mountMate } from '@/features/mate/mount-mate';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
+import { calculateLinerLayout } from '@/features/save/liner-layout';
 import type { SaveLinkRequest, SaveLinkResult, SavePageInfoResult } from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
 import saveCss from '@/features/save/save-form.css?inline';
 import { createSaveDraft, SaveForm, type SaveDraft } from '@/features/save/save-form';
+import linerCss from '@/features/save/saved-liner.css?inline';
+import { describeSavedLiner, SavedLiner, type SavedLinerFolder } from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { urlIndexLookup, type UrlIndexResult } from '@/features/url-index/messages';
@@ -85,8 +88,12 @@ function MateBubble({
   const [form, setForm] = useState<FormState>();
   const [optimisticSave, setOptimisticSave] = useState<{
     revision: number;
-    folderId: number | null;
+    primary: SavedLinerFolder;
+    othersCount: number;
   }>();
+  const [announcement, setAnnouncement] = useState<{ revision: number; text: string }>();
+  const { body } = mate;
+  const [available, setAvailable] = useState(() => !body.parentElement?.hidden);
   const [pending, setPending] = useState<{ revision: number; kind: SaveLinkRequest['kind'] }>();
   const saving = useRef(false);
   const [seenAuth, setSeenAuth] = useState(page.authRevision);
@@ -94,20 +101,28 @@ function MateBubble({
   const scrollArea = useRef<HTMLDivElement>(null);
   const tail = useRef<HTMLSpanElement>(null);
   const arrange = useRef<() => void>(undefined);
+  const liner = useRef<HTMLDivElement>(null);
+  const arrangeLiner = useRef<() => void>(undefined);
+  const restoreSavedFocus = useRef(false);
   const keyboardFocus = useRef(false);
   const keyboardOpened = useRef(false);
   const titleId = useId();
   const descriptionId = useId();
+  const linerDescriptionId = useId();
   const opened = phase === 'open';
   const failed = status === 'checking' && !!checkFailed && !retrying;
   const checking = status === 'checking' && !failed;
   const optimistic = optimisticSave?.revision === page.revision ? optimisticSave : undefined;
-  const saved = page.result.status === 'saved' || optimistic !== undefined;
+  const savedLink =
+    page.result.status === 'saved'
+      ? { primary: page.result.primary, othersCount: page.result.others.length }
+      : optimistic;
+  const saved = savedLink !== undefined;
+  const hasLiner = status === 'signed-in' && saved;
   const formPanel = status === 'signed-in' && panel === 'save';
   const cannotSave = status === 'signed-in' && panel === 'cannot-save';
   const options = useSaveOptionsQuery(opened && formPanel, page.authRevision);
   const { mutateAsync: save } = useSaveLinkMutation();
-  const { body } = mate;
   const shadow = root.getRootNode() as ShadowRoot;
   const autoClosing =
     (status === 'signed-in' && panel === 'auth') ||
@@ -130,12 +145,43 @@ function MateBubble({
     if (status === 'signed-in' && saved) {
       body.removeAttribute('aria-haspopup');
       body.removeAttribute('aria-expanded');
+      body.setAttribute('aria-describedby', linerDescriptionId);
     } else {
       body.setAttribute('aria-haspopup', 'dialog');
       body.setAttribute('aria-expanded', String(opened));
+      body.removeAttribute('aria-describedby');
     }
     body.setAttribute('tabindex', opened ? '-1' : '0');
-  }, [body, opened, saved, status]);
+    if (restoreSavedFocus.current) {
+      restoreSavedFocus.current = false;
+      focus(body, keyboardOpened.current);
+    }
+  }, [body, linerDescriptionId, opened, saved, status]);
+
+  useLayoutEffect(() => {
+    const element = liner.current;
+    if (!hasLiner || !element) return;
+    const place = () => {
+      const layout = calculateLinerLayout(mate.getAnchor(), element.getBoundingClientRect());
+      element.style.left = `${layout.x}px`;
+      element.style.top = `${layout.y}px`;
+      element.dataset.side = layout.side;
+    };
+    arrangeLiner.current = place;
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(element);
+    return () => {
+      arrangeLiner.current = undefined;
+      resize.disconnect();
+    };
+  }, [hasLiner, mate]);
+
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = window.setTimeout(() => setAnnouncement(undefined), 1000);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
 
   useLayoutEffect(() => {
     if (phase === 'closing' && autoClosing) {
@@ -146,7 +192,7 @@ function MateBubble({
   }, [autoClosing, body, formPanel, mate, phase, shadow]);
 
   useLayoutEffect(() => {
-    if (optimistic) mate.setLinkLook(optimistic.folderId === null ? 'no-folder' : 'folder');
+    if (optimistic) mate.setLinkLook(optimistic.primary.folderId === null ? 'no-folder' : 'folder');
   }, [mate, optimistic, page]);
 
   useLayoutEffect(() => {
@@ -202,9 +248,12 @@ function MateBubble({
       },
       onPlacement(nextCharacter) {
         setCharacter(nextCharacter);
+        if (body.parentElement?.dataset.state !== 'dragging') setAvailable(true);
         arrange.current?.();
+        arrangeLiner.current?.();
       },
       onUnavailable() {
+        setAvailable(false);
         if (!opened) return;
         mate.releasePressPose();
         setPhase('closed');
@@ -322,9 +371,13 @@ function MateBubble({
         result = latest.status === 'saved' ? latest : (current ?? latest);
       }
       if (result.status === 'saved') {
-        if (dialog.current?.contains(shadow.activeElement)) focus(body, keyboardOpened.current);
+        restoreSavedFocus.current = !!dialog.current?.contains(shadow.activeElement);
         mate.setLinkLook(result.primary.folderId === null ? 'no-folder' : 'folder');
-        setOptimisticSave({ revision: attempt.revision, folderId: result.primary.folderId });
+        setOptimisticSave({
+          revision: attempt.revision,
+          primary: result.primary,
+          othersCount: result.others.length,
+        });
         setForm((current) => current && { ...current, revision: -1 });
         mate.releasePressPose();
         setPhase('closing');
@@ -338,11 +391,27 @@ function MateBubble({
       const samePage = currentPage.revision === attempt.revision;
       if (reply?.status === 'saved') {
         if (samePage) {
+          const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
+          const indexedFolder =
+            currentPage.result.status === 'saved'
+              ? [currentPage.result.primary, ...currentPage.result.others].find(
+                  ({ folderId }) => folderId === reply.folderId,
+                )
+              : undefined;
+          const primary = indexedFolder ?? {
+            folderId: reply.folderId,
+            name: folder?.name ?? null,
+            emoji: folder?.emoji ?? null,
+            isShared: false,
+          };
           if (currentPage.result.status !== 'saved') {
             mate.setLinkLook(reply.folderId === null ? 'no-folder' : 'folder');
-            setOptimisticSave({ revision: attempt.revision, folderId: reply.folderId });
+            setOptimisticSave({ revision: attempt.revision, primary, othersCount: 0 });
           }
-          if (dialog.current?.contains(shadow.activeElement)) focus(body, keyboardOpened.current);
+          restoreSavedFocus.current = !!dialog.current?.contains(shadow.activeElement);
+          if (!restoreSavedFocus.current) {
+            setAnnouncement({ revision: attempt.revision, text: describeSavedLiner(primary) });
+          }
           setForm((current) => current && { ...current, revision: -1 });
           mate.releasePressPose();
           setPhase((current) => (current === 'open' ? 'closing' : current));
@@ -392,6 +461,19 @@ function MateBubble({
 
   return (
     <ThemeProvider root={root} accent={mateAccent(character)}>
+      {status === 'signed-in' && savedLink && (
+        <SavedLiner
+          ref={liner}
+          surface="mate"
+          folder={savedLink.primary}
+          othersCount={savedLink.othersCount}
+          descriptionId={linerDescriptionId}
+          shown={phase === 'closed' && available}
+        />
+      )}
+      <span className="saved-liner-description" role="status" aria-atomic="true">
+        {status === 'signed-in' && announcement?.revision === page.revision && announcement.text}
+      </span>
       {phase !== 'closed' && (
         <div
           ref={dialog}
@@ -450,7 +532,7 @@ function MateBubble({
 
 export function mountMateBubble(container: HTMLElement, mate: Mate, character: string) {
   const style = document.createElement('style');
-  style.textContent = panelCss + bubbleCss + saveCss;
+  style.textContent = panelCss + bubbleCss + saveCss + linerCss;
   const root = document.createElement('div');
   container.append(style, root);
   const inputEvents = new AbortController();
