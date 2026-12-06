@@ -54,6 +54,7 @@ export default defineContentScript({
         bubbleLink.current = bubble;
         return {
           ...mate,
+          bubble,
           dispose() {
             bubble.dispose();
             mate.dispose();
@@ -99,15 +100,18 @@ export default defineContentScript({
       } else {
         mate.setLinkLook(result?.status ?? 'unknown');
       }
+      mate.bubble.handleLinkResult(result ?? { status: 'unknown' });
     }
 
     function handleUrlChange() {
       const nextUrl = location.href;
       if (pageUrl === nextUrl) return;
-      if (normalizeUrl(pageUrl) !== normalizeUrl(nextUrl)) {
+      const sameLink = normalizeUrl(pageUrl) === normalizeUrl(nextUrl);
+      if (!sameLink) {
         ui.mounted?.value?.setLinkLook('unknown');
       }
       pageUrl = nextUrl;
+      ui.mounted?.value?.bubble.handlePageChange(nextUrl, sameLink);
       void refreshLinkLook();
     }
 
@@ -183,7 +187,10 @@ export default defineContentScript({
       }
       if (sender.tab) return;
       if (message.type === 'auth/changed' || message.type === urlIndexChanged) {
-        if (message.type === 'auth/changed') ui.mounted?.value?.setLinkLook('unknown');
+        if (message.type === 'auth/changed') {
+          ui.mounted?.value?.setLinkLook('unknown');
+          ui.mounted?.value?.bubble.handleAuthChange();
+        }
         void refreshLinkLook();
         return;
       }

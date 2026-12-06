@@ -22,7 +22,7 @@
   border-radius: inherit;
 }
 
-.mate-bubble[data-keyboard='true'] button:focus {
+.mate-bubble[data-keyboard='true'] :is(button, input, textarea):focus {
   @apply ring-[3px] ring-ring;
 }
 
