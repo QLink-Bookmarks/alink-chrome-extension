@@ -1,0 +1,508 @@
+import type { BrowserContext, Locator, Page } from '@playwright/test';
+import type { MatePosition } from '../../src/features/mate/position';
+import {
+  dialog,
+  expect,
+  login,
+  mate,
+  mockOrigin,
+  stage,
+  test,
+  worker,
+} from './support/bubble-fixture';
+
+declare const chrome: typeof import('wxt/browser').browser;
+
+const fixture = `${mockOrigin}/fixture/page/save`;
+const saveFailure = '저장에 실패했어요. 잠시 후 다시 시도해주세요';
+const unknownStatus = '저장 여부를 확인하고 있어요';
+const titleInput = (page: Page) => dialog(page).getByRole('textbox', { name: '제목' });
+const saveButton = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
+const aiButton = (page: Page) => dialog(page).getByRole('button', { name: 'AI 정리', exact: true });
+const folderButton = (page: Page) => dialog(page).getByRole('button', { name: /^폴더,/ });
+const providerButton = (page: Page) => dialog(page).getByRole('button', { name: /^AI 제공자,/ });
+const head = (page: Page) => stage(page).locator('[data-mate-head]');
+const memoButton = (page: Page) => dialog(page).getByRole('button', { name: /^메모·액션/ });
+const owned = [
+  { id: 3, name: '레시피', emoji: '🍳', isShared: false, ownerId: 'A' },
+  { id: 2, name: '공유 레시피', emoji: '📚', isShared: true, ownerId: 'A' },
+  { id: 1, name: '다른 사람의 레시피', emoji: null, isShared: true, ownerId: 'B' },
+];
+const providers = ['CLAUDE', 'OPENAI', 'GEMINI', 'MISTRAL', 'DEEPSEEK'].map(
+  (providerType, index) => ({
+    providerType,
+    providerId: index + 1,
+    models: [{ id: index + 5, model: providerType, priority: 1, userProviderId: index + 10 }],
+  }),
+);
+
+test.use({ trace: 'off' });
+
+async function signIn(context: BrowserContext, extensionId: string, account = 'A') {
+  const auth = await context.newPage();
+  await auth.goto(`${mockOrigin}/fixture/login?account=${account}`);
+  await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
+  await auth.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
+  await expect(auth.getByRole('status')).toHaveText('로그인됨');
+  return auth;
+}
+
+async function openForm(page: Page, url = fixture) {
+  await page.goto(url);
+  await page.bringToFront();
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await mate(page).click();
+  await expect(saveButton(page)).toBeEnabled();
+}
+
+test('opens with the page title and default folder, and supports the form keyboard order', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [], folders: owned });
+  mockApi.providerModels.set('A', providers);
+  await signIn(context, extensionId);
+  await page.route(fixture, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>Tab title</title><meta property="og:title" content="  OG   title  "><main>Link fixture</main>',
+    }),
+  );
+  await page.goto(fixture);
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await mate(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toHaveAccessibleName('localhost');
+  await expect(titleInput(page)).toHaveValue('OG title');
+  await expect(titleInput(page)).toBeFocused();
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await expect(stage(page)).toHaveAttribute('data-state', 'active');
+  await expect(stage(page).locator('[style*="selection-"]')).toHaveCount(0);
+  await expect(saveButton(page)).toBeEnabled();
+  await expect(aiButton(page)).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(folderButton(page)).toBeFocused();
+  await expect(folderButton(page)).toHaveAccessibleName('폴더, 미분류');
+  await page.keyboard.press('ArrowDown');
+  const folderList = dialog(page).getByRole('listbox');
+  await expect(folderList.getByRole('option')).toHaveText(['미분류', '레시피', '공유 레시피']);
+  await expect(folderList.getByRole('option', { name: '미분류' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(folderList).toHaveCount(0);
+  await expect(folderButton(page)).toBeFocused();
+  const toggle = dialog(page).getByRole('switch', { name: '액션 자동 추가' });
+  for (const target of [
+    memoButton(page),
+    providerButton(page),
+    toggle,
+    saveButton(page),
+    aiButton(page),
+    titleInput(page),
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+  }
+  await expect(toggle).not.toBeChecked();
+  await expect(providerButton(page)).toHaveText('Claude');
+  await providerButton(page).click();
+  const providerList = dialog(page).getByRole('listbox');
+  await expect(providerList).toBeFocused();
+  const listBox = (await providerList.boundingBox())!;
+  expect(listBox.y + listBox.height).toBeLessThan((await providerButton(page).boundingBox())!.y);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(providerButton(page)).toHaveText('OpenAI');
+  await providerButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(providerList).toHaveCount(0);
+  await expect(dialog(page)).toBeVisible();
+  await expect(providerButton(page)).toBeFocused();
+  await dialog(page).getByText('액션 자동 추가').click();
+  await expect(toggle).toBeChecked();
+  await expect(dialog(page)).toContainText('AI 정리는 요약·태그·폴더를 AI가 정해요');
+  await expect(dialog(page)).not.toContainText('미분류면');
+  await titleInput(page).fill('   ');
+  await expect(titleInput(page)).toHaveAccessibleDescription('제목을 입력해주세요');
+  await expect(titleInput(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(aiButton(page)).toBeDisabled();
+  await titleInput(page).fill('고친 제목');
+  await expect(dialog(page).getByText('제목을 입력해주세요')).toHaveCount(0);
+  await expect(saveButton(page)).toBeEnabled();
+  expect(mockApi.saveRequests.map(({ path, body, query }) => ({ path, body, query }))).toEqual([
+    { path: '/api/ai/providers/models', body: undefined, query: { isMine: 'true' } },
+  ]);
+  expect(mockApi.indexRequests.every(({ query }) => !('url' in query) && !('title' in query))).toBe(
+    true,
+  );
+  await folderButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mate(page)).toBeFocused();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('shows loading, retries a failed options request and supports empty options', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const response = Promise.withResolvers<number>();
+  mockApi.saveBehavior.beforeResponse = () => response.promise;
+  await signIn(context, extensionId);
+  try {
+    await page.goto(fixture);
+    await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+    await mate(page).click();
+    await expect(titleInput(page)).toHaveValue('Link fixture');
+    await expect(dialog(page).locator('.save-folder-skeleton')).toBeVisible();
+    await expect(providerButton(page)).toHaveText('불러오는 중');
+    await expect(providerButton(page)).toHaveCSS('opacity', '1');
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(aiButton(page)).toBeDisabled();
+    await titleInput(page).fill('고친 제목');
+    await memoButton(page).click();
+    await dialog(page).getByRole('textbox', { name: '메모' }).fill('메모 내용');
+    response.resolve(500);
+    await expect(dialog(page).getByText('폴더를 불러오지 못했어요')).toBeVisible();
+    await expect(dialog(page).getByRole('group', { name: 'AI 정리 옵션' })).toHaveCount(0);
+    await expect(saveButton(page)).toBeDisabled();
+    const retry = dialog(page).getByRole('button', { name: '다시 시도' });
+    await expect(retry).toBeEnabled();
+    await expect(retry).toHaveCSS('border-top-width', '0px');
+    mockApi.saveBehavior.beforeResponse = undefined;
+    await retry.click();
+    await expect(saveButton(page)).toBeEnabled();
+    await expect(aiButton(page)).toHaveCount(0);
+    await expect(dialog(page)).not.toContainText('AI 정리는 요약·태그·폴더를 AI가 정해요');
+    await folderButton(page).click();
+    await expect(dialog(page).getByRole('listbox').getByRole('option')).toHaveText(['미분류']);
+    await page.keyboard.press('Escape');
+    await expect(titleInput(page)).toHaveValue('고친 제목');
+    await expect(dialog(page).getByRole('textbox', { name: '메모' })).toHaveValue('메모 내용');
+  } finally {
+    response.resolve(500);
+  }
+});
+
+test('keeps the focused button and draft through failure, prevents duplicate saves and closes on success', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [], folders: owned });
+  mockApi.providerModels.set('A', providers);
+  const first = Promise.withResolvers<number>();
+  const second = Promise.withResolvers<void>();
+  let attempts = 0;
+  mockApi.saveBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links'
+      ? ++attempts === 1
+        ? first.promise
+        : second.promise
+      : Promise.resolve();
+  await signIn(context, extensionId);
+  try {
+    await page.setViewportSize({ width: 950, height: 480 });
+    await openForm(page);
+    await titleInput(page).fill('저장할 제목');
+    await folderButton(page).click();
+    await dialog(page).getByRole('option', { name: '레시피', exact: true }).click();
+    await expect(memoButton(page)).toHaveText(/선택/);
+    await memoButton(page).click();
+    const memo = dialog(page).getByRole('textbox', { name: '메모' });
+    await memo.fill('여섯 줄보다 긴 메모\n'.repeat(30));
+    await dialog(page).getByRole('textbox', { name: '액션', exact: true }).fill('재료 준비');
+    await memoButton(page).click();
+    await expect(memoButton(page)).toHaveText(/메모 · 액션 1개/);
+    await memoButton(page).click();
+    await saveButton(page).focus();
+    await page.keyboard.press('Enter');
+    const busy = dialog(page).getByRole('button', { name: '저장하는 중' });
+    await expect(busy).toBeFocused();
+    await expect(busy).toHaveAttribute('aria-busy', 'true');
+    await expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await expect(busy.locator('svg')).toHaveCSS('animation-name', 'save-spin');
+    for (const target of [
+      titleInput(page),
+      folderButton(page),
+      memoButton(page),
+      memo,
+      providerButton(page),
+      dialog(page).getByRole('switch'),
+      aiButton(page),
+    ]) {
+      await expect(target).toBeDisabled();
+    }
+    await page.keyboard.press('Tab');
+    await expect(busy).toBeFocused();
+    await busy.dispatchEvent('click');
+    await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
+    first.resolve(500);
+    await expect(dialog(page).getByRole('alert')).toHaveText(saveFailure);
+    await expect(dialog(page).getByRole('alert')).toBeInViewport();
+    await expect(saveButton(page)).toBeFocused();
+    await expect(head(page)).toHaveCSS('background-image', /error/);
+    await expect(titleInput(page)).toHaveValue('저장할 제목');
+    await expect(memo).toHaveValue('여섯 줄보다 긴 메모\n'.repeat(30));
+    await page.keyboard.press('Enter');
+    await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+    await expect(busy).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(busy).toBeFocused();
+    await expect(titleInput(page)).toHaveValue('저장할 제목');
+    await expect(memo).toBeDisabled();
+    await page.keyboard.press('Escape');
+    const outside = page.getByRole('textbox', { name: 'Text' });
+    await outside.focus();
+    await expect.poll(() => attempts).toBe(2);
+    second.resolve();
+    await expect(head(page)).toHaveCSS('background-image', /folder-check/);
+    await expect(stage(page)).toHaveAttribute('data-state', 'archived_folder');
+    await expect(outside).toBeFocused();
+    await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+    await mate(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    const writes = mockApi.saveRequests.filter(({ body }) => !!body);
+    expect(writes).toHaveLength(2);
+    expect(writes.at(-1)?.body).toMatchObject({
+      url: fixture,
+      title: '저장할 제목',
+      folderId: 3,
+      tags: [],
+      todos: [{ title: '재료 준비' }],
+      thumbnailUrl: null,
+      faviconUrl: null,
+    });
+  } finally {
+    first.resolve(500);
+    second.resolve();
+  }
+});
+
+test('sends the chosen AI provider and user fields, restores keyboard focus and updates another tab', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.providerModels.set('A', providers);
+  await signIn(context, extensionId);
+  const other = await context.newPage();
+  await other.goto(fixture);
+  await expect(head(other)).toHaveCSS('background-image', /bookmark-plus/);
+  await page.goto(fixture);
+  await page.bringToFront();
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await mate(page).focus();
+  await page.keyboard.press('Space');
+  await expect(titleInput(page)).toBeFocused();
+  await titleInput(page).fill('');
+  await page.keyboard.insertText('가'.repeat(301));
+  await expect(titleInput(page)).toHaveValue('가'.repeat(300));
+  await memoButton(page).click();
+  const memo = dialog(page).getByRole('textbox', { name: '메모' });
+  const action = dialog(page).getByRole('textbox', { name: '액션', exact: true });
+  await memo.fill('기억할 이야기\n'.repeat(12));
+  await expect(memo).toHaveCSS('height', '136px');
+  expect(await memo.evaluate((element) => element.scrollHeight)).toBeGreaterThan(136);
+  await action.focus();
+  await page.keyboard.insertText('나'.repeat(51));
+  await expect(action).toHaveValue('나'.repeat(50));
+  await page.keyboard.press('Enter');
+  expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+  await providerButton(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(providerButton(page)).toHaveText('OpenAI');
+  const toggle = dialog(page).getByRole('switch');
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Space');
+  await aiButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(mate(page)).toBeFocused();
+  await expect(mate(page)).toHaveCSS('outline-width', '2px');
+  await expect(head(page)).toHaveCSS('background-image', /check\.png/);
+  await expect(head(other)).toHaveCSS('background-image', /check\.png/);
+  const writes = mockApi.saveRequests.filter(({ body }) => !!body);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    method: 'PUT',
+    path: '/api/links/ai',
+    body: {
+      url: fixture,
+      title: '가'.repeat(300),
+      folderId: null,
+      memo: '기억할 이야기\n'.repeat(12).trim(),
+      todos: [{ title: '나'.repeat(50) }],
+      userProviderId: 11,
+      modelId: 6,
+      generateTodo: true,
+      thumbnailUrl: null,
+      faviconUrl: null,
+    },
+  });
+});
+
+test('clears drafts on same-document navigation and switches the open form to login on expiry', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const auth = await signIn(context, extensionId);
+  await openForm(page);
+  await titleInput(page).fill('이 주소에서 바꾼 제목');
+  await page.keyboard.press('Escape');
+  await mate(page).click();
+  await expect(titleInput(page)).toHaveValue('이 주소에서 바꾼 제목');
+  await page.evaluate(() => history.pushState({}, '', '?next=1'));
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  await mate(page).click();
+  await expect(titleInput(page)).toHaveValue('Link fixture');
+  mockApi.behavior.refresh = 'expired';
+  mockApi.saveBehavior.beforeResponse = async (url) =>
+    url.pathname === '/api/links' ? 401 : undefined;
+  await saveButton(page).click();
+  await expect(login(page)).toBeVisible();
+  await expect(head(page)).toBeHidden();
+  await expect(stage(page)).not.toHaveAttribute('data-state', 'saving');
+  await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
+});
+
+test('closes a pristine form when a pending index finds a saved URL and keeps a draft until submission', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const index = Promise.withResolvers<void>();
+  mockApi.indexBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links' ? index.promise : Promise.resolve();
+  mockApi.indexDatasets.set('A', {
+    links: [
+      {
+        id: 1,
+        url: fixture,
+        createdAt: '2026-01-01T00:00:00Z',
+        folderId: null,
+        folderName: null,
+        folderEmoji: null,
+        todoCounts: { open: 0 },
+      },
+    ],
+    folders: [],
+  });
+  await signIn(context, extensionId);
+  try {
+    const pristine = await context.newPage();
+    for (const tab of [pristine, page]) {
+      await tab.goto(fixture);
+      await tab.bringToFront();
+      await expect(head(tab)).toBeHidden();
+      await mate(tab).click();
+      await expect(dialog(tab)).toContainText(unknownStatus);
+      await expect(saveButton(tab)).toBeEnabled();
+    }
+    await titleInput(page).fill('고쳐 둔 제목');
+    index.resolve();
+    await expect(dialog(pristine)).toHaveCount(0);
+    await expect(titleInput(page)).toHaveValue('고쳐 둔 제목');
+    await expect(dialog(page)).not.toContainText(unknownStatus);
+    await saveButton(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+  } finally {
+    index.resolve();
+  }
+});
+
+async function bounds(locator: Locator) {
+  return (await locator.boundingBox())!;
+}
+
+test('keeps long lists and the sticky footer inside both sizes and all four edges', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const name = '긴 폴더 이름 '.repeat(20).trim();
+  mockApi.indexDatasets.set('A', {
+    links: [],
+    folders: Array.from({ length: 15 }, (_, index) => ({
+      id: index + 1,
+      name: index === 0 ? name : `폴더 ${index}`,
+      emoji: null,
+      isShared: false,
+    })),
+  });
+  mockApi.providerModels.set('A', providers);
+  await signIn(context, extensionId);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1024, height: 520 });
+  await openForm(page);
+  await titleInput(page).fill('긴 제목 '.repeat(60));
+  const background = await worker(context);
+  const footer = dialog(page).locator('.save-footer');
+  for (const size of [32, 64]) {
+    await background.evaluate(
+      (value) => chrome.storage.sync.set({ 'settings.mate.size': value }),
+      size,
+    );
+    await expect(mate(page)).toHaveCSS('width', `${size}px`);
+    for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
+      const position = { edge, anchor: 'start', px: 190, v: 1 } satisfies MatePosition;
+      await background.evaluate(
+        (value) => chrome.storage.local.set({ 'mate.position': value }),
+        position,
+      );
+      await expect(dialog(page)).toHaveAttribute('data-side', edge);
+      await folderButton(page).click();
+      const list = dialog(page).getByRole('listbox');
+      await expect(list).toBeVisible();
+      await expect(list).toHaveCSS('max-height', '224px');
+      await expect
+        .poll(
+          async () =>
+            (await bounds(footer)).y - ((await bounds(list)).y + (await bounds(list)).height),
+        )
+        .toBeGreaterThanOrEqual(7);
+      await list.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(list.getByRole('option').last()).toBeInViewport();
+      await page.keyboard.press('Escape');
+      await memoButton(page).click();
+      await dialog(page).getByRole('textbox', { name: '메모' }).fill('메모\n'.repeat(15));
+      await expect.poll(async () => (await bounds(dialog(page))).height).toBe(480);
+      await expect(aiButton(page)).toBeInViewport();
+      await providerButton(page).click();
+      await expect(list).toBeVisible();
+      await expect
+        .poll(async () => (await bounds(list)).y - (await bounds(dialog(page))).y)
+        .toBeGreaterThanOrEqual(0);
+      await list.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(list.getByRole('option').last()).toBeInViewport();
+      await page.keyboard.press('Escape');
+      await memoButton(page).click();
+    }
+  }
+});
