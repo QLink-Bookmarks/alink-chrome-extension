@@ -498,16 +498,31 @@ test.describe('saved link confirmation', () => {
   test('waits in a hidden tab and starts a full timer after returning', async ({
     page,
     context,
+    extensionId,
   }) => {
+    const cdp = await context.newCDPSession(page);
+    let extensionWorld: number | undefined;
+    cdp.on('Runtime.executionContextCreated', ({ context }) => {
+      if (context.origin === `chrome-extension://${extensionId}`) extensionWorld = context.id;
+    });
+    await cdp.send('Runtime.enable');
+    expect(extensionWorld).toBeDefined();
+    async function setHidden(hidden: boolean) {
+      await cdp.send('Runtime.evaluate', {
+        contextId: extensionWorld,
+        expression: `Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));`,
+      });
+    }
     const other = await context.newPage();
     await page.bringToFront();
     await openCursorLink(page);
     await expect(confirmation(page)).toBeVisible();
     await other.bringToFront();
-    await expect.poll(() => page.evaluate(() => document.hidden)).toBe(true);
+    await setHidden(true);
     await page.waitForTimeout(5200);
     await expect(confirmation(page)).toBeVisible();
     await page.bringToFront();
+    await setHidden(false);
     const started = performance.now();
     await expect(confirmation(page)).toHaveCount(0, { timeout: 6500 });
     expect(performance.now() - started).toBeGreaterThanOrEqual(4500);
@@ -612,11 +627,11 @@ test.describe('saved link confirmation', () => {
         await expect(card).toHaveCSS('border-top-width', '1px');
         await expect(card).toHaveCSS('box-shadow', 'none');
         await expect(confirmSave(page)).toHaveCSS('box-shadow', 'none');
-        const fill = await root.evaluate(
+        const fill = await confirmSave(page).evaluate(
           (element, token) => {
             const swatch = document.createElement('span');
             swatch.style.color = `hsl(var(${token}))`;
-            element.append(swatch);
+            element.after(swatch);
             const color = getComputedStyle(swatch).color;
             swatch.remove();
             return color;
