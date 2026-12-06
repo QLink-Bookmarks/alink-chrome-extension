@@ -15,6 +15,7 @@
 - Shadow 내부의 `keydown`, `keyup`, `keypress`는 경계 밖으로 버블링되지 않는다. 페이지가 `document`나 `window`의 캡처 단계에서 등록한 리스너에는 이벤트가 도착한다. 저장 폼의 제목·메모·액션을 입력할 때 발생하는 키 입력, 입력 및 조합 이벤트에도 이 캡처 단계의 한계가 적용된다.
 - `window`의 키 리스너는 두 가지로 제한한다. 활동 감지 리스너는 캡처 단계에서 입력 시각을 기록한다. 메이트가 잠들었거나 깜박일 때만 기상 또는 깜박임 중단을 한 번 예약한다. Esc 리스너는 메이트를 끄는 중에만 등록하고 끌기를 취소한다. 두 리스너 모두 passive이며 페이지의 기본 동작과 이벤트 전파를 막지 않는다.
 - 말풍선이 열린 동안에만 `document`의 캡처 단계 `pointerdown`에서 `composedPath()`로 바깥 누름을 확인한다. `document`의 `visibilitychange`와 `window`의 `focus`는 로그인 상태를 다시 묻는 신호로 사용한다. 닫을 때 세 리스너를 해제한다.
+- 링크 대상 추적은 `document`의 캡처 단계에 passive `pointerover`, `pointerout`, `contextmenu`만 등록한다. 신뢰된 이벤트의 `composedPath()`에서 가장 가까운 `a[href]` 또는 `area[href]`를 찾고, 포인터가 문서를 벗어나면 커서 대상을 비운다. 커서 대상을 읽을 때는 문서에 남아 있고 `:hover` 상태인지 다시 확인한다. 우클릭 때 기억한 주소가 크롬이 넘긴 주소와 같을 때만 기억한 링크 정보를 사용한다. 리스너는 기본 동작과 전파를 막지 않으며, 추적이 끝나면 `AbortSignal`로 해제한다. 추적한 정보는 content 안에만 둔다.
 - Content script는 메이트 설정을 `storage.sync.onChanged`로 구독한다. 열린 탭의 메이트 위치는 background의 `mate/position-changed` 메시지로 맞춘다. `storage.local`의 변경 구독은 background에 둔다.
 
 ## 확인
