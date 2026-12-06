@@ -1,10 +1,21 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'postcss';
 import ts from 'typescript';
 import { listMateBundleFiles } from './sync-mates';
 
-const allowedPermissions = ['storage'];
+const allowedPermissions = ['storage', 'contextMenus'];
+const allowedCommands = {
+  'save-page': {
+    suggested_key: { default: 'Alt+Shift+S', mac: 'Alt+Shift+S' },
+    description: '현재 페이지 저장',
+  },
+  'save-link-under-cursor': {
+    suggested_key: { default: 'Alt+Shift+L', mac: 'Alt+Shift+L' },
+    description: '커서 아래 링크 저장',
+  },
+};
 const allowedHostPermissions = ['https://api.archivelink.app/*'];
 const allowedMatches = ['<all_urls>'];
 const allowedWebResources = [
@@ -32,6 +43,7 @@ const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'productio
 interface StoreManifest {
   manifest_version?: number;
   permissions?: string[];
+  commands?: unknown;
   host_permissions?: string[];
   web_accessible_resources?: {
     resources?: string[];
@@ -74,6 +86,9 @@ export async function checkBundle(root: string, fallbackCss: string, mateFiles?:
   if (manifest.manifest_version !== 3) errors.push('The manifest must use version 3.');
   if (JSON.stringify(manifest.permissions) !== JSON.stringify(allowedPermissions)) {
     errors.push(`permissions must be exactly ${JSON.stringify(allowedPermissions)}.`);
+  }
+  if (!isDeepStrictEqual(manifest.commands, allowedCommands)) {
+    errors.push(`commands must be exactly ${JSON.stringify(allowedCommands)}.`);
   }
   if (JSON.stringify(manifest.host_permissions) !== JSON.stringify(allowedHostPermissions)) {
     errors.push(`host_permissions must be exactly ${JSON.stringify(allowedHostPermissions)}.`);

@@ -8,7 +8,17 @@ import { checkBundle } from './check-bundle';
 let root: string;
 const manifest = {
   manifest_version: 3,
-  permissions: ['storage'],
+  permissions: ['storage', 'contextMenus'],
+  commands: {
+    'save-page': {
+      suggested_key: { default: 'Alt+Shift+S', mac: 'Alt+Shift+S' },
+      description: '현재 페이지 저장',
+    },
+    'save-link-under-cursor': {
+      suggested_key: { default: 'Alt+Shift+L', mac: 'Alt+Shift+L' },
+      description: '커서 아래 링크 저장',
+    },
+  },
   host_permissions: ['https://api.archivelink.app/*'],
   web_accessible_resources: [
     {
@@ -52,7 +62,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-test('accepts the expected store permissions and fallback properties', async () => {
+test('accepts the expected store permissions, commands and fallback properties', async () => {
   await writeFile(
     join(root, 'app.css'),
     '@property --tw-ring-shadow { syntax: "*"; inherits: false; }',
@@ -63,11 +73,46 @@ test('accepts the expected store permissions and fallback properties', async () 
 test('rejects an extra permission', async () => {
   await writeFile(
     join(root, 'manifest.json'),
-    JSON.stringify({ ...manifest, permissions: ['storage', 'tabs'] }),
+    JSON.stringify({ ...manifest, permissions: [...manifest.permissions, 'tabs'] }),
   );
   await expect(checkBundle(root, fallback)).rejects.toThrow(
-    'permissions must be exactly ["storage"]',
+    'permissions must be exactly ["storage","contextMenus"]',
   );
+});
+
+test.each([
+  ['a missing command', { 'save-page': manifest.commands['save-page'] }],
+  ['an action command', { ...manifest.commands, _execute_action: {} }],
+  [
+    'a different default key',
+    {
+      ...manifest.commands,
+      'save-page': {
+        ...manifest.commands['save-page'],
+        suggested_key: { ...manifest.commands['save-page'].suggested_key, default: 'Alt+Shift+P' },
+      },
+    },
+  ],
+  [
+    'a different Mac key',
+    {
+      ...manifest.commands,
+      'save-link-under-cursor': {
+        ...manifest.commands['save-link-under-cursor'],
+        suggested_key: { default: 'Alt+Shift+L', mac: 'Alt+Shift+K' },
+      },
+    },
+  ],
+  [
+    'a different description',
+    {
+      ...manifest.commands,
+      'save-page': { ...manifest.commands['save-page'], description: '' },
+    },
+  ],
+])('rejects %s', async (_name, commands) => {
+  await writeFile(join(root, 'manifest.json'), JSON.stringify({ ...manifest, commands }));
+  await expect(checkBundle(root, fallback)).rejects.toThrow('commands must be exactly');
 });
 
 test.each([
