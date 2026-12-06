@@ -15,6 +15,7 @@ import {
   webOrigin,
   worker,
 } from './support/bubble-fixture';
+import { mockSaveProviders } from './support/mock-api';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -313,6 +314,48 @@ test('saves below the hidden notice, keeps input through failure and focuses one
     expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
     expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
   ]);
+});
+
+test('fits the provider picker in the 320px popup in both themes', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.providerModels.set('A', mockSaveProviders);
+  await signIn(context, extensionId);
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  await popup.setViewportSize({ width: 320, height: 480 });
+  const trigger = popup.getByRole('button', { name: /^AI 제공자,/ });
+  await expect(trigger).toHaveText('Claude기본');
+  await trigger.click();
+  const panel = popup.locator('.save-provider-list');
+  const list = panel.getByRole('listbox');
+  await expect(list).toBeFocused();
+  const openai = list.getByRole('option', { name: 'OpenAI' });
+  const lightLogo = openai.locator('[data-provider-logo="openai"] > svg').first();
+  const darkLogo = openai.locator('[data-provider-logo="openai"] > svg').last();
+  for (const theme of ['light', 'dark'] as const) {
+    await popup.emulateMedia({ colorScheme: theme });
+    await expect(popup.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(theme === 'light' ? lightLogo : darkLogo).toBeVisible();
+    await expect(theme === 'light' ? darkLogo : lightLogo).toBeHidden();
+    await expect(
+      list.getByRole('option', { name: 'Gemini' }).locator('radialGradient'),
+    ).toHaveCount(1);
+    await expect(panel.getByText('Gemini · gemini-2.5-flash')).toBeInViewport();
+    const bounds = (await panel.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    expect(bounds.y + bounds.height).toBeLessThan((await trigger.boundingBox())!.y);
+  }
+  await openai.click();
+  await expect(trigger).toHaveText('OpenAI');
+  await expect(trigger).toBeFocused();
+  await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
 });
 
 test('shows one saved line with the shared folder and other count in every theme', async ({

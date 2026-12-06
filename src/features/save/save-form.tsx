@@ -18,6 +18,7 @@ import {
   type SavePageInfoResult,
   type SaveProvider,
 } from './messages';
+import { ProviderLogo } from './provider-logo';
 import type { useSaveOptionsQuery } from './use-save-options-query';
 
 export interface SaveDraft {
@@ -67,9 +68,11 @@ interface ProviderPickerProps {
 function ProviderPicker({ providers, selected, loading, disabled, onChange }: ProviderPickerProps) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listId = useId();
   const triggerId = useId();
+  const noticeId = useId();
   const [active, setActive] = useState<number | null>(null);
   const open = active !== null && providers.length > 0 && !disabled && !loading;
   const selectedIndex = Math.max(
@@ -83,10 +86,10 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
   }, [open]);
 
   useEffect(() => {
-    if (!open || !list.current || active === null) return;
-    const element = list.current;
-    const option = element.children[active];
-    if (!option) return;
+    if (!open || active === null) return;
+    const element = popover.current;
+    const option = list.current?.children[active];
+    if (!element || !option) return;
     const bounds = element.getBoundingClientRect();
     const row = option.getBoundingClientRect();
     if (row.bottom > bounds.bottom) element.scrollTop += row.bottom - bounds.bottom;
@@ -158,36 +161,58 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
         onClick={() => (open ? handleClose() : setActive(selectedIndex))}
       >
         {loading && <LoaderCircle className="save-spinner" aria-hidden />}
-        <span>{name}</span>
+        {!loading && selected && <ProviderLogo kind={selected.kind} />}
+        <span className="save-provider-name">{name}</span>
+        {!loading && selected && selected === providers[0] && (
+          <span className="save-provider-default">기본</span>
+        )}
         {!loading && <ChevronDown aria-hidden />}
       </Button>
       {open && (
-        <ul
-          ref={list}
-          className="save-provider-list"
-          id={listId}
-          role="listbox"
-          tabIndex={-1}
-          aria-labelledby={triggerId}
-          aria-activedescendant={`${listId}-${active}`}
-        >
-          {providers.map((provider, index) => (
-            <li
-              key={provider.key}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={provider === selected}
-              data-active={index === active}
-              onClick={() => {
-                onChange(provider);
-                handleClose();
-              }}
-            >
-              <span>{provider.label}</span>
-              {provider === selected && <Check aria-hidden />}
-            </li>
-          ))}
-        </ul>
+        <div ref={popover} className="save-provider-list">
+          <ul
+            ref={list}
+            className="save-provider-options"
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-labelledby={triggerId}
+            aria-describedby={noticeId}
+            aria-activedescendant={`${listId}-${active}`}
+          >
+            {providers.map((provider, index) => (
+              <li
+                key={provider.key}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={provider === selected}
+                data-active={index === active}
+                onClick={() => {
+                  onChange(provider);
+                  handleClose();
+                }}
+              >
+                <ProviderLogo kind={provider.kind} />
+                <span className="save-provider-name">{provider.label}</span>
+                {index === 0 && <span className="save-provider-default">기본</span>}
+                {provider === selected && <Check className="save-provider-check" aria-hidden />}
+              </li>
+            ))}
+          </ul>
+          <div className="save-provider-notice">
+            <p id={noticeId}>
+              제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.
+            </p>
+            {providers.map(
+              ({ key, label, models }) =>
+                models.length > 0 && (
+                  <p key={key}>
+                    {label} · {models.join(', ')}
+                  </p>
+                ),
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
