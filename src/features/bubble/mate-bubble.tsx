@@ -105,7 +105,7 @@ function MateBubble({
   const saved = page.result.status === 'saved' || optimistic !== undefined;
   const formPanel = status === 'signed-in' && panel === 'save';
   const cannotSave = status === 'signed-in' && panel === 'cannot-save';
-  const options = useSaveOptionsQuery(opened && formPanel);
+  const options = useSaveOptionsQuery(opened && formPanel, page.authRevision);
   const { mutateAsync: save } = useSaveLinkMutation();
   const { body } = mate;
   const shadow = root.getRootNode() as ShadowRoot;

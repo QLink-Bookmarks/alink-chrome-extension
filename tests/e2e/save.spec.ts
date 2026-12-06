@@ -386,6 +386,55 @@ test('clears drafts on same-document navigation and switches the open form to lo
   await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
 });
 
+test('keeps the previous account’s folders, providers and draft out of a new session', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', {
+    links: [],
+    folders: [{ id: 1, name: '이전 계정 폴더', emoji: null, isShared: false }],
+  });
+  mockApi.indexDatasets.set('B', {
+    links: [],
+    folders: [{ id: 2, name: '새 계정 폴더', emoji: null, isShared: false }],
+  });
+  mockApi.providerModels.set('A', providers);
+  const auth = await signIn(context, extensionId);
+  await openForm(page);
+  await providerButton(page).click();
+  await expect(dialog(page).getByRole('option', { name: 'Claude' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await folderButton(page).click();
+  await expect(dialog(page).getByRole('option', { name: '이전 계정 폴더' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await titleInput(page).fill('이전 계정 제목');
+  const web = await context.newPage();
+  await web.goto(`${mockOrigin}/fixture/logout`);
+  await auth.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
+  await expect(login(page)).toBeVisible();
+  await signIn(context, extensionId, 'B');
+  await expect(dialog(page)).toHaveCount(0);
+  await page.bringToFront();
+  const response = Promise.withResolvers<void>();
+  mockApi.saveBehavior.beforeResponse = () => response.promise;
+  try {
+    await mate(page).click();
+    await expect(titleInput(page)).toHaveValue('Link fixture');
+    await expect(dialog(page).locator('.save-folder-skeleton')).toBeVisible();
+    await expect(providerButton(page)).toHaveText('불러오는 중');
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(dialog(page)).not.toContainText(/Claude|이전 계정/);
+    response.resolve();
+    await folderButton(page).click();
+    await expect(dialog(page).getByRole('option')).toHaveText(['미분류', '새 계정 폴더']);
+    await expect(aiButton(page)).toHaveCount(0);
+  } finally {
+    response.resolve();
+  }
+});
+
 test('closes a pristine form when a pending index finds a saved URL and keeps a draft until submission', async ({
   context,
   extensionId,

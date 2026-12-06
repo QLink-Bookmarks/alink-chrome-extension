@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { requestSaveOptions } from './client/save-client';
 
-export function useSaveOptionsQuery(enabled: boolean) {
+export function useSaveOptionsQuery(enabled: boolean, authRevision = 0) {
   return useQuery({
-    queryKey: ['save', 'options'],
+    queryKey: ['save', 'options', authRevision],
     enabled,
     retry: false,
     refetchOnWindowFocus: false,
