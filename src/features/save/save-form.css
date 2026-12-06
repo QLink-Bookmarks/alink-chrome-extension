@@ -23,10 +23,6 @@
   white-space: nowrap;
 }
 
-.mate-bubble:has(.save-form-link-header) {
-  box-shadow: none;
-}
-
 .save-form-link-header {
   display: flex;
   align-items: center;

@@ -83,6 +83,7 @@ test('opens the page form by shortcut, restores page focus and keeps mate focus 
   await outside(page).focus();
   await pageShortcut(page);
   await expect(dialog(page)).toHaveAccessibleName('localhost');
+  await expect(dialog(page)).toHaveCSS('box-shadow', 'none');
   await expect(dialog(page)).toHaveAttribute('data-keyboard', 'true');
   await expect(title(page)).toHaveValue('Entry fixture');
   await expect(title(page)).toBeFocused();
