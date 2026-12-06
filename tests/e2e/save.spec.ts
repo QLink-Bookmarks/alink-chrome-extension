@@ -372,6 +372,7 @@ test('clears drafts on same-document navigation and switches the open form to lo
   await expect(titleInput(page)).toHaveValue('이 주소에서 바꾼 제목');
   await page.evaluate(() => history.pushState({}, '', '?next=1'));
   await expect(dialog(page)).toHaveCount(0);
+  await page.mouse.move(150, 100);
   await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await mate(page).click();
   await expect(titleInput(page)).toHaveValue('Link fixture');
@@ -429,6 +430,149 @@ test('closes a pristine form when a pending index finds a saved URL and keeps a 
     expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
   } finally {
     index.resolve();
+  }
+});
+
+test('checks the local index again before submitting an unknown URL', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const index = Promise.withResolvers<void>();
+  mockApi.indexBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links' ? index.promise : Promise.resolve();
+  mockApi.indexDatasets.set('A', {
+    links: [
+      {
+        id: 1,
+        url: fixture,
+        createdAt: '2026-01-01T00:00:00Z',
+        folderId: null,
+        folderName: null,
+        folderEmoji: null,
+        todoCounts: { open: 0 },
+      },
+    ],
+    folders: [],
+  });
+  const auth = await signIn(context, extensionId);
+  try {
+    await page.goto(fixture);
+    await page.bringToFront();
+    await expect(head(page)).toBeHidden();
+    await mate(page).click();
+    await expect(dialog(page)).toContainText(unknownStatus);
+    await expect(saveButton(page)).toBeEnabled();
+    const cdp = await context.newCDPSession(page);
+    let world: number | undefined;
+    cdp.on('Runtime.executionContextCreated', ({ context }) => {
+      if (context.origin === `chrome-extension://${extensionId}`) world = context.id;
+    });
+    await cdp.send('Runtime.enable');
+    expect(world).toBeDefined();
+    await cdp.send('Runtime.evaluate', {
+      contextId: world,
+      expression: `
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (message, ...args) => {
+        if (message.type !== 'url-index/lookup') return send(message, ...args);
+        chrome.runtime.sendMessage = send;
+        globalThis.heldSaveIndexLookup = true;
+        return new Promise(() => {});
+      };
+    `,
+    });
+    index.resolve();
+    await expect
+      .poll(() =>
+        auth.evaluate(
+          (url) => chrome.runtime.sendMessage({ type: 'url-index/lookup', url }),
+          fixture,
+        ),
+      )
+      .toMatchObject({ status: 'saved' });
+    await expect
+      .poll(
+        async () =>
+          (
+            await cdp.send('Runtime.evaluate', {
+              contextId: world,
+              expression: 'globalThis.heldSaveIndexLookup',
+            })
+          ).result.value,
+      )
+      .toBe(true);
+    await expect(dialog(page)).toContainText(unknownStatus);
+    await saveButton(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await page.mouse.move(150, 100);
+    await expect(head(page)).toHaveCSS('background-image', /check\.png/);
+    expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+    await cdp.detach();
+  } finally {
+    index.resolve();
+  }
+});
+
+test('uses all three accents in both themes and keeps save feedback still with reduced motion', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const rejected = Promise.withResolvers<number>();
+  const accepted = Promise.withResolvers<void>();
+  let attempts = 0;
+  mockApi.saveBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links'
+      ? ++attempts === 1
+        ? rejected.promise
+        : accepted.promise
+      : Promise.resolve();
+  await signIn(context, extensionId);
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+    await openForm(page);
+    await expect(titleInput(page)).toHaveCSS('box-shadow', /0px 0px 0px 0px/);
+    const background = await worker(context);
+    for (const [character, accent] of [
+      ['a-pink', 'pink'],
+      ['a-gray', 'gray'],
+      ['a-blue', 'blue'],
+    ]) {
+      await background.evaluate(
+        (value) => chrome.storage.sync.set({ 'settings.mate.character': value }),
+        character,
+      );
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        const root = page.locator(`[data-accent="${accent}"][data-theme="${theme}"]`);
+        await expect(root.locator('.save-form')).toBeVisible();
+        const solid = await saveButton(page).evaluate((button) => {
+          const style = getComputedStyle(button);
+          return { color: style.color, background: style.backgroundColor };
+        });
+        expect(solid.color).not.toBe(solid.background);
+        await expect(folderButton(page)).toHaveCSS('border-top-width', '1px');
+      }
+    }
+    await saveButton(page).click();
+    const busy = dialog(page).getByRole('button', { name: '저장하는 중' });
+    await expect(busy.locator('svg')).toHaveCSS('animation-name', 'none');
+    await expect(stage(page)).toHaveAttribute('data-state', 'saving');
+    await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
+    rejected.resolve(500);
+    await expect(dialog(page).getByRole('alert')).toHaveText(saveFailure);
+    await expect(head(page)).toHaveCSS('background-image', /error/);
+    await expect(stage(page)).toHaveAttribute('data-state', 'active');
+    await saveButton(page).click();
+    accepted.resolve();
+    await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
+    await expect(head(page)).toHaveCSS('background-image', /check\.png/);
+  } finally {
+    rejected.resolve(500);
+    accepted.resolve();
   }
 });
 

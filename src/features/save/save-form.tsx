@@ -71,7 +71,11 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
   const listId = useId();
   const triggerId = useId();
   const [active, setActive] = useState<number | null>(null);
-  const open = active !== null && !disabled && !loading;
+  const open = active !== null && providers.length > 0 && !disabled && !loading;
+  const selectedIndex = Math.max(
+    0,
+    providers.findIndex((provider) => provider === selected),
+  );
   const name = loading ? '불러오는 중' : selected?.label;
 
   useLayoutEffect(() => {
@@ -121,7 +125,7 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
       const step = key === 'ArrowDown' ? 1 : -1;
       setActive(
         active === null
-          ? Math.max(0, providers.indexOf(selected!))
+          ? selectedIndex
           : Math.max(0, Math.min(active + step, providers.length - 1)),
       );
     } else if (open && key === 'Escape') {
@@ -151,9 +155,7 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
         aria-controls={open ? listId : undefined}
         disabled={loading || disabled}
         data-loading={loading}
-        onClick={() =>
-          open ? handleClose() : setActive(Math.max(0, providers.indexOf(selected!)))
-        }
+        onClick={() => (open ? handleClose() : setActive(selectedIndex))}
       >
         {loading && <LoaderCircle className="save-spinner" aria-hidden />}
         <span>{name}</span>

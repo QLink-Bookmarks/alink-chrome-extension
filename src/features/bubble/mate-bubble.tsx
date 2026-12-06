@@ -114,6 +114,7 @@ function MateBubble({
     (formPanel && form && (form.revision !== page.revision || (saved && !form.edited && !pending)));
 
   if (opened && autoClosing) setPhase('closing');
+  if (phase === 'closed' && form && form.revision !== page.revision) setForm(undefined);
   if (seenAuth !== page.authRevision) {
     setSeenAuth(page.authRevision);
     setForm(undefined);
@@ -293,12 +294,9 @@ function MateBubble({
   useLayoutEffect(() => {
     if (phase !== 'closing') return;
     const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 80;
-    const timer = window.setTimeout(() => {
-      setPhase('closed');
-      setForm((current) => (current?.revision === getPage().revision ? current : undefined));
-    }, delay);
+    const timer = window.setTimeout(() => setPhase('closed'), delay);
     return () => window.clearTimeout(timer);
-  }, [getPage, phase]);
+  }, [phase]);
 
   async function handleSave(request: SaveLinkRequest) {
     const attempt = getPage();
@@ -313,7 +311,6 @@ function MateBubble({
     setPending({ revision: attempt.revision, kind: request.kind });
     setForm({ ...form, failed: false });
 
-    let started = false;
     try {
       let result = attempt.result;
       if (result.status === 'unknown') {
@@ -334,7 +331,6 @@ function MateBubble({
         return;
       }
 
-      started = true;
       mate.setActivity('saving');
       const reply: SaveLinkResult = await save(request).catch(() => ({ status: 'failed' }));
       const currentPage = getPage();
@@ -361,7 +357,6 @@ function MateBubble({
         mate.setActivity('error');
       }
     } finally {
-      if (started && getPage().authRevision !== attempt.authRevision) mate.setActivity(null);
       saving.current = false;
       setPending(undefined);
     }
@@ -514,6 +509,9 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
         revision: page.revision + 1,
         authRevision: page.authRevision + 1,
       }),
-    dispose: () => app.unmount(),
+    dispose() {
+      app.unmount();
+      page = { ...page, revision: page.revision + 1, authRevision: page.authRevision + 1 };
+    },
   };
 }

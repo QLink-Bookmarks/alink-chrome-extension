@@ -35,8 +35,14 @@
   min-width: 0;
 }
 
-.mate-bubble[data-keyboard='false'] .save-form :is(input, textarea):focus:not(:focus-visible) {
-  @apply focus:border-input focus:ring-0;
+.mate-bubble[data-keyboard='false'] .save-form :is(input, textarea):focus {
+  @apply ring-0;
+}
+
+.mate-bubble[data-keyboard='false']
+  .save-form
+  :is(input, textarea):focus:not([aria-invalid='true']) {
+  @apply border-input;
 }
 
 .save-label {
