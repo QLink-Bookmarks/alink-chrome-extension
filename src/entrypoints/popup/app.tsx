@@ -1,12 +1,35 @@
-import { useEffect, useState } from 'react';
-import { browser } from 'wxt/browser';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { browser, type Browser } from 'wxt/browser';
+import { subscribeToAuthView } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import { AuthPanel } from '@/features/bubble/auth-panel';
 import { mateAccent } from '@/features/bubble/mate-accent';
 import { matePing, type MatePingResponse } from '@/features/bubble/mate-ping';
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
+import { CannotSavePanel } from '@/features/save/cannot-save-panel';
+import { requestPageInfo } from '@/features/save/client/save-client';
+import type { SaveLinkRequest, SavePageInfoResult } from '@/features/save/messages';
+import { createSaveDraft, SaveForm, type SaveDraft } from '@/features/save/save-form';
+import { SavedLiner, type SavedLinerFolder } from '@/features/save/saved-liner';
+import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
+import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
+import {
+  urlIndexChanged,
+  urlIndexLookup,
+  type UrlIndexResult,
+} from '@/features/url-index/messages';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
+import '@/features/save/save-form.css';
+import '@/features/save/saved-liner.css';
 
 const characterKey = 'settings.mate.character';
 const notices = {
@@ -15,8 +38,7 @@ const notices = {
 };
 type Notice = keyof typeof notices;
 
-async function checkMate(): Promise<Notice | undefined> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | undefined> {
   if (tab?.id === undefined) return;
   let timer: number | undefined;
   try {
@@ -57,9 +79,215 @@ function Portrait({ assets }: { assets: MateAssets | undefined }) {
   );
 }
 
+async function lookupPage(url: string): Promise<UrlIndexResult> {
+  const result: UrlIndexResult | undefined = await browser.runtime
+    .sendMessage({ type: urlIndexLookup, url })
+    .catch(() => undefined);
+  return result ?? { status: 'unknown' };
+}
+
+interface SavePanelProps {
+  tabId: number | null;
+  authRevision: number;
+  hidden: boolean;
+  portrait: ReactNode;
+  popup: RefObject<HTMLElement | null>;
+  onSignedOut: () => void;
+}
+
+function SavePanel({ tabId, authRevision, hidden, portrait, popup, onSignedOut }: SavePanelProps) {
+  const [page, setPage] = useState<SavePageInfoResult | null>();
+  const [lookup, setLookup] = useState<UrlIndexResult>();
+  const [draft, setDraft] = useState<SaveDraft>();
+  const [pending, setPending] = useState<SaveLinkRequest['kind']>();
+  const [failed, setFailed] = useState(false);
+  const [savedFolder, setSavedFolder] = useState<SavedLinerFolder>();
+  const currentLookup = useRef<UrlIndexResult>(undefined);
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  const savedLine = useRef<HTMLDivElement>(null);
+  const formScroll = useRef<HTMLDivElement>(null);
+  const indexed = lookup?.status === 'saved' && !pending ? lookup : undefined;
+  const folder = savedFolder ?? indexed?.primary;
+  const screen = savedFolder
+    ? 'success'
+    : indexed
+      ? 'saved'
+      : page === null
+        ? 'unavailable'
+        : page && lookup && draft
+          ? 'form'
+          : 'loading';
+  const options = useSaveOptionsQuery(screen === 'form', authRevision);
+  const { mutateAsync } = useSaveLinkMutation();
+
+  useEffect(() => {
+    let active = true;
+    let revision = 0;
+    let url: string | undefined;
+
+    async function refreshLookup(pageUrl: string) {
+      const request = ++revision;
+      const result = await lookupPage(pageUrl);
+      if (active && request === revision) {
+        currentLookup.current = result;
+        setLookup(result);
+      }
+    }
+
+    const handleMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (
+      message,
+      sender,
+    ) => {
+      if (
+        sender.id === browser.runtime.id &&
+        !sender.tab &&
+        message?.type === urlIndexChanged &&
+        url
+      ) {
+        void refreshLookup(url);
+      }
+    };
+    browser.runtime.onMessage.addListener(handleMessage);
+    const info = tabId === null ? Promise.resolve(undefined) : requestPageInfo(tabId);
+    void info.then((result) => {
+      if (!active) return;
+      setPage(result ?? null);
+      if (!result) return;
+      url = result.url;
+      setDraft(createSaveDraft(result.title));
+      void refreshLookup(url);
+    });
+
+    return () => {
+      active = false;
+      browser.runtime.onMessage.removeListener(handleMessage);
+    };
+  }, [tabId]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (screen === 'form') {
+      const focusOptions = { preventScroll: true, focusVisible: false };
+      formScroll.current?.querySelector<HTMLElement>('[data-save-title]')?.focus(focusOptions);
+    } else if (screen === 'success') {
+      savedLine.current?.focus({ preventScroll: true });
+    } else if (screen !== 'loading') {
+      popup.current?.focus({ preventScroll: true });
+    }
+  }, [popup, screen]);
+
+  async function handleSave(request: SaveLinkRequest) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setPending(request.kind);
+    setFailed(false);
+
+    try {
+      const initial = currentLookup.current;
+      const result = initial?.status === 'unknown' ? await lookupPage(request.url) : initial;
+      if (!mounted.current) return;
+      const previous = currentLookup.current;
+      const existing = previous?.status === 'saved' ? previous : result;
+      if (existing?.status === 'saved') {
+        currentLookup.current = existing;
+        setLookup(existing);
+        return;
+      }
+
+      const reply = await mutateAsync(request);
+      if (!mounted.current) return;
+      if (reply?.status === 'saved') {
+        const selected = options.data?.folders.find(({ id }) => id === reply.folderId);
+        setDraft(undefined);
+        setSavedFolder({
+          folderId: reply.folderId,
+          name: selected?.name ?? null,
+          emoji: selected?.emoji ?? null,
+          isShared: false,
+        });
+      } else if (reply?.status === 'signed-out') {
+        onSignedOut();
+      } else {
+        setFailed(true);
+      }
+    } catch {
+      if (mounted.current) setFailed(true);
+    } finally {
+      submitting.current = false;
+      if (mounted.current) setPending(undefined);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab') return;
+    const targets = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
+      ),
+    ];
+    const target = event.target as HTMLElement;
+    const listTrigger = target.matches('[role="listbox"]')
+      ? document.getElementById(target.getAttribute('aria-labelledby') ?? '')
+      : null;
+    const index = targets.indexOf(listTrigger ?? target);
+    const next = event.shiftKey ? index - 1 : index + 1;
+    if (!listTrigger && next >= 0 && next < targets.length) return;
+    event.preventDefault();
+    (targets[next] ?? (event.shiftKey ? targets.at(-1) : targets[0]))?.focus();
+  }
+
+  if (page === null) return <CannotSavePanel portrait={portrait} />;
+  if (folder) {
+    return (
+      <div className="popup-saved">
+        {portrait}
+        <SavedLiner
+          ref={savedLine}
+          surface="popup"
+          folder={folder}
+          othersCount={savedFolder ? 0 : indexed?.others.length}
+          tabIndex={savedFolder ? -1 : undefined}
+        />
+      </div>
+    );
+  }
+  if (!page || !draft || !lookup) return null;
+  return (
+    <>
+      {hidden && <div className="popup-notice">{notices.hidden}</div>}
+      <div ref={formScroll} className="popup-save-scroll" onKeyDown={handleKeyDown}>
+        <SaveForm
+          page={page}
+          draft={draft}
+          options={options}
+          unknown={lookup.status === 'unknown'}
+          saving={pending}
+          failed={failed}
+          portrait={portrait}
+          onDraftChange={(next) => {
+            setDraft(next);
+            setFailed(false);
+          }}
+          onSubmit={(request) => void handleSave(request)}
+        />
+      </div>
+    </>
+  );
+}
+
 function Popup() {
   const { status, checkFailed, recheck } = useAuthState();
   const [notice, setNotice] = useState<Notice>();
+  const [tabId, setTabId] = useState<number | null>();
+  const [authRevision, setAuthRevision] = useState(0);
+  const popup = useRef<HTMLElement>(null);
   const [character, setCharacter] = useState(
     () => readMateSettings(undefined, undefined, undefined).character,
   );
@@ -86,14 +314,24 @@ function Popup() {
         }
       })
       .catch(() => undefined);
-    void checkMate()
-      .then((next) => {
+    const unsubscribe = subscribeToAuthView(({ status }) => {
+      if (status === 'signed-in') setAuthRevision((revision) => revision + 1);
+    });
+    void browser.tabs
+      .query({ active: true, currentWindow: true })
+      .then(async ([tab]) => {
+        if (!active) return;
+        setTabId(tab?.id ?? null);
+        const next = await checkMate(tab);
         if (active) setNotice(next);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setTabId(null);
+      });
     void recheck().catch(() => undefined);
     return () => {
       active = false;
+      unsubscribe();
       browser.storage.sync.onChanged.removeListener(handleChange);
     };
   }, [recheck]);
@@ -110,16 +348,37 @@ function Popup() {
     };
   }, [character]);
 
+  const portrait = <Portrait assets={assets?.manifest.id === character ? assets : undefined} />;
   return (
     <ThemeProvider accent={mateAccent(character)}>
-      <main className="toolbar-popup">
-        {notice && <div className="popup-notice">{notices[notice]}</div>}
-        <AuthPanel
-          status={status}
-          checkFailed={checkFailed}
-          portrait={<Portrait assets={assets?.manifest.id === character ? assets : undefined} />}
-          surface="popup"
-        />
+      <main
+        ref={popup}
+        className="toolbar-popup"
+        tabIndex={status === 'signed-in' ? -1 : undefined}
+      >
+        {status === 'signed-in' ? (
+          tabId !== undefined && (
+            <SavePanel
+              key={authRevision}
+              tabId={tabId}
+              authRevision={authRevision}
+              hidden={notice === 'hidden'}
+              portrait={portrait}
+              popup={popup}
+              onSignedOut={() => void recheck().catch(() => undefined)}
+            />
+          )
+        ) : (
+          <>
+            {notice && <div className="popup-notice">{notices[notice]}</div>}
+            <AuthPanel
+              status={status}
+              checkFailed={checkFailed}
+              portrait={portrait}
+              surface="popup"
+            />
+          </>
+        )}
       </main>
     </ThemeProvider>
   );
