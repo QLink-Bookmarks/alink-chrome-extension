@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { Link, Users } from 'lucide-react';
 import type { Ref } from 'react';
 import type { SavedFolder } from '@/features/url-index/messages';
 
@@ -13,7 +13,7 @@ interface SavedLinerProps {
 
 type MateLinerProps = SavedLinerProps & {
   surface: 'mate';
-  descriptionId: string;
+  link?: { title: string };
   shown: boolean;
 };
 
@@ -24,26 +24,44 @@ export function describeSavedLiner({ name, isShared }: SavedLinerFolder, othersC
   return `저장됨, ${folder}${othersCount ? `, 외 ${othersCount}개` : ''}`;
 }
 
+export const describeLinkSavedLiner = (title: string, folder: SavedLinerFolder) =>
+  `링크 ${title} 저장됨, ${folder.name ?? '미분류'}`;
+
+export function shortenLinkTitle(title: string) {
+  const trimmed = title.trim();
+  const graphemes = Array.from(
+    new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(trimmed),
+    ({ segment }) => segment,
+  );
+  return graphemes.length > 10 ? `${graphemes.slice(0, 10).join('')}...` : trimmed;
+}
+
 export function SavedLiner(props: MateLinerProps | PopupLinerProps) {
   const { folder, othersCount = 0, surface, ref, tabIndex } = props;
+  const link = surface === 'mate' ? props.link : undefined;
   const content = (
     <>
+      {link && (
+        <>
+          <Link className="saved-liner-link-icon" size={12} aria-hidden="true" />
+          <span className="saved-liner-link-title">링크({shortenLinkTitle(link.title)})</span>
+        </>
+      )}
       <strong>저장됨</strong>
       <span className="saved-liner-separator">·</span>
       <span className="saved-liner-emoji">
         {folder.emoji ?? (folder.folderId === null ? '🗂️' : '📁')}
       </span>
-      {folder.isShared && <Users className="saved-liner-shared" size={12} />}
+      {!link && folder.isShared && <Users className="saved-liner-shared" size={12} />}
       <span className="saved-liner-name">{folder.name ?? '미분류'}</span>
-      {othersCount > 0 && <span className="saved-liner-more">외 {othersCount}개</span>}
+      {!link && othersCount > 0 && <span className="saved-liner-more">외 {othersCount}개</span>}
     </>
   );
-  const description = describeSavedLiner(folder, othersCount);
 
   if (surface === 'popup') {
     return (
       <div ref={ref} className="saved-liner" data-surface="popup" tabIndex={tabIndex}>
-        <span className="saved-liner-description">{description}</span>
+        <span className="saved-liner-description">{describeSavedLiner(folder, othersCount)}</span>
         <span className="saved-liner-content" aria-hidden="true">
           {content}
         </span>
@@ -52,19 +70,15 @@ export function SavedLiner(props: MateLinerProps | PopupLinerProps) {
   }
 
   return (
-    <>
-      <span id={props.descriptionId} hidden>
-        {description}
-      </span>
-      <div
-        ref={ref}
-        className="saved-liner saved-liner-content"
-        data-surface="mate"
-        data-shown={props.shown}
-        aria-hidden="true"
-      >
-        {content}
-      </div>
-    </>
+    <div
+      ref={ref}
+      className="saved-liner saved-liner-content"
+      data-surface="mate"
+      data-link={link ? true : undefined}
+      data-shown={props.shown}
+      aria-hidden="true"
+    >
+      {content}
+    </div>
   );
 }

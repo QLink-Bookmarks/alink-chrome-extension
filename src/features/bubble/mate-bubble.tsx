@@ -21,7 +21,12 @@ import { readPageInfo } from '@/features/save/page-info';
 import saveCss from '@/features/save/save-form.css?inline';
 import { createSaveDraft, SaveForm, type SaveDraft } from '@/features/save/save-form';
 import linerCss from '@/features/save/saved-liner.css?inline';
-import { describeSavedLiner, SavedLiner, type SavedLinerFolder } from '@/features/save/saved-liner';
+import {
+  describeLinkSavedLiner,
+  describeSavedLiner,
+  SavedLiner,
+  type SavedLinerFolder,
+} from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { urlIndexLookup, type UrlIndexResult } from '@/features/url-index/messages';
@@ -43,7 +48,8 @@ type Entry =
   | { kind: 'page' | 'same-page'; input: Input }
   | { kind: 'link'; input: Input; target: SavePageInfoResult; result: UrlIndexResult };
 
-const linkSavedAnnouncement = (title: string, folder: string) => `링크 ${title} 저장됨, ${folder}`;
+const linkLinerDurationMs = 5000;
+const linkLinerFadeMs = 120;
 
 interface PageSnapshot {
   url: string;
@@ -130,6 +136,13 @@ function MateBubble({
     primary: SavedLinerFolder;
     othersCount: number;
   }>();
+  const [linkLiner, setLinkLiner] = useState<{
+    revision: number;
+    title: string;
+    folder: SavedLinerFolder;
+    expiresAt: number;
+    fading?: boolean;
+  }>();
   const [announcement, setAnnouncement] = useState<{ revision: number; text: string }>();
   const { body } = mate;
   const [available, setAvailable] = useState(() => !body.parentElement?.hidden);
@@ -165,7 +178,9 @@ function MateBubble({
       ? { primary: page.result.primary, othersCount: page.result.others.length }
       : optimistic;
   const saved = savedLink !== undefined;
-  const hasLiner = status === 'signed-in' && saved;
+  const linerFolder =
+    status === 'signed-in' ? (linkLiner?.folder ?? savedLink?.primary) : undefined;
+  const linerKind = linerFolder && (linkLiner ? 'link' : 'page');
   const formPanel = status === 'signed-in' && panel === 'save';
   const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
   const cannotSave = status === 'signed-in' && panel === 'cannot-save';
@@ -245,6 +260,9 @@ function MateBubble({
   }
   if (optimisticSave && (!optimistic || page.result.status === 'saved'))
     setOptimisticSave(undefined);
+  if (linkLiner && (linkLiner.revision !== page.revision || status !== 'signed-in')) {
+    setLinkLiner(undefined);
+  }
   if (opened && status !== 'signed-in' && panel !== 'auth') {
     setPanel('auth');
     setPageForm(undefined);
@@ -270,7 +288,7 @@ function MateBubble({
 
   useLayoutEffect(() => {
     const element = liner.current;
-    if (!hasLiner || !element) return;
+    if (!linerKind || !element) return;
     const place = () => {
       const layout = calculateLinerLayout(mate.getAnchor(), element.getBoundingClientRect());
       element.style.left = `${layout.x}px`;
@@ -285,7 +303,19 @@ function MateBubble({
       arrangeLiner.current = undefined;
       resize.disconnect();
     };
-  }, [hasLiner, mate]);
+  }, [linerKind, mate]);
+
+  useEffect(() => {
+    if (!linkLiner) return;
+    const delay = linkLiner.fading
+      ? linkLinerFadeMs
+      : Math.max(0, linkLiner.expiresAt - Date.now());
+    const timer = window.setTimeout(() => {
+      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setLinkLiner(linkLiner.fading || reduceMotion ? undefined : { ...linkLiner, fading: true });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [linkLiner]);
 
   useEffect(() => {
     if (!announcement) return;
@@ -320,6 +350,7 @@ function MateBubble({
 
     function open(input: Input, opener: 'mate' | 'entry') {
       if (opened) return;
+      setLinkLiner(undefined);
       const active = document.activeElement;
       const previous = active === shadow.host ? shadow.activeElement : active;
       if (opener === 'mate') openedFrom.current = { kind: 'mate' };
@@ -589,6 +620,12 @@ function MateBubble({
       if (reply?.status === 'saved') {
         if (samePage) {
           const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
+          const selectedFolder = {
+            folderId: reply.folderId,
+            name: folder?.name ?? null,
+            emoji: folder?.emoji ?? null,
+            isShared: false,
+          };
           returnEntryFocus();
           if (formKind === 'link') {
             if (
@@ -597,9 +634,15 @@ function MateBubble({
             ) {
               focus(body, keyboardOpened.current);
             }
+            setLinkLiner({
+              revision: attempt.revision,
+              title: request.title,
+              folder: selectedFolder,
+              expiresAt: Date.now() + linkLinerDurationMs,
+            });
             setAnnouncement({
               revision: attempt.revision,
-              text: linkSavedAnnouncement(request.title, folder?.name ?? '미분류'),
+              text: describeLinkSavedLiner(request.title, selectedFolder),
             });
           } else {
             const indexedFolder =
@@ -608,12 +651,7 @@ function MateBubble({
                     ({ folderId }) => folderId === reply.folderId,
                   )
                 : undefined;
-            const primary = indexedFolder ?? {
-              folderId: reply.folderId,
-              name: folder?.name ?? null,
-              emoji: folder?.emoji ?? null,
-              isShared: false,
-            };
+            const primary = indexedFolder ?? selectedFolder;
             if (currentPage.result.status !== 'saved') {
               mate.setLinkLook(reply.folderId === null ? 'no-folder' : 'folder');
               setOptimisticSave({ revision: attempt.revision, primary, othersCount: 0 });
@@ -690,13 +728,19 @@ function MateBubble({
   return (
     <ThemeProvider root={root} accent={mateAccent(character)}>
       {status === 'signed-in' && savedLink && (
+        <span id={linerDescriptionId} hidden>
+          {describeSavedLiner(savedLink.primary, savedLink.othersCount)}
+        </span>
+      )}
+      {linerFolder && (
         <SavedLiner
+          key={linerKind}
           ref={liner}
           surface="mate"
-          folder={savedLink.primary}
-          othersCount={savedLink.othersCount}
-          descriptionId={linerDescriptionId}
-          shown={phase === 'closed' && available}
+          folder={linerFolder}
+          othersCount={savedLink?.othersCount}
+          link={linkLiner}
+          shown={phase === 'closed' && available && !linkLiner?.fading}
         />
       )}
       <span className="saved-liner-description" role="status" aria-atomic="true">

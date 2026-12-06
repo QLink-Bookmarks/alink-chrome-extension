@@ -36,6 +36,22 @@
   visibility: visible;
 }
 
+.saved-liner[data-link] {
+  max-width: min(300px, calc(100% - 16px));
+}
+
+.saved-liner[data-link] .saved-liner-name {
+  min-width: calc-size(max-content, min(size, 72px));
+}
+
+.saved-liner :is(.saved-liner-link-title, .saved-liner-link-icon) {
+  flex: none;
+}
+
+.saved-liner-link-icon {
+  color: hsl(var(--muted-foreground));
+}
+
 @starting-style {
   .saved-liner[data-shown='true'] {
     opacity: 0;
