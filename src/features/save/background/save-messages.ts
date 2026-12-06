@@ -1,0 +1,77 @@
+import {
+  assertAuthSession,
+  getAuthState,
+  getAuthView,
+} from '@/features/auth/background/auth-session';
+import { registerMessageHandler } from '@/features/auth/background/router';
+import { refreshLink } from '@/features/url-index/background/url-index';
+import { AuthRequiredError } from '@/lib/api/api-error';
+import { isHttpUrl } from '@/lib/url/normalize-url';
+import {
+  saveLink,
+  saveOptions,
+  type SaveLinkRequest,
+  type SaveLinkResult,
+  type SaveOptionsResult,
+} from '../messages';
+import { createSavedLink, getSaveFolders, getSaveProviders } from './save-api';
+
+function isSaveLinkRequest(
+  input: Record<string, unknown>,
+): input is Record<string, unknown> & SaveLinkRequest {
+  const { type, kind, url, title, folderId, memo, actionTitle, provider, generateTodo } = input;
+  if (
+    type !== saveLink ||
+    (kind !== 'save' && kind !== 'ai') ||
+    typeof url !== 'string' ||
+    !isHttpUrl(url) ||
+    !URL.canParse(url) ||
+    typeof title !== 'string' ||
+    !title.trim() ||
+    title.trim().length > 300 ||
+    (folderId !== null && !Number.isSafeInteger(folderId)) ||
+    typeof memo !== 'string' ||
+    typeof actionTitle !== 'string' ||
+    actionTitle.length > 50 ||
+    (generateTodo !== undefined && typeof generateTodo !== 'boolean')
+  )
+    return false;
+  if (provider === undefined) return kind === 'save';
+  return (
+    provider !== null &&
+    typeof provider === 'object' &&
+    'userProviderId' in provider &&
+    Number.isSafeInteger(provider.userProviderId) &&
+    'modelId' in provider &&
+    Number.isSafeInteger(provider.modelId)
+  );
+}
+
+export function registerSaveMessages(): void {
+  registerMessageHandler(saveOptions, async (): Promise<SaveOptionsResult> => {
+    try {
+      const { session } = await getAuthView();
+      const auth = await getAuthState();
+      if (auth.status !== 'signed-in') return { status: 'failed' };
+      const [folders, providers] = await Promise.all([
+        getSaveFolders(auth.userId),
+        getSaveProviders(),
+      ]);
+      assertAuthSession(session);
+      return { status: 'ready', folders, providers };
+    } catch {
+      return { status: 'failed' };
+    }
+  });
+
+  registerMessageHandler(saveLink, async (input): Promise<SaveLinkResult> => {
+    if (!isSaveLinkRequest(input)) return { status: 'failed' };
+    try {
+      const { id } = await createSavedLink(input);
+      void refreshLink(id).catch(() => undefined);
+      return { status: 'saved', folderId: input.folderId };
+    } catch (error) {
+      return { status: error instanceof AuthRequiredError ? 'signed-out' : 'failed' };
+    }
+  });
+}

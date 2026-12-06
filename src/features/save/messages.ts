@@ -1,0 +1,49 @@
+export const saveOptions = 'save/options';
+export const saveLink = 'save/link';
+export const savePageInfo = 'save/page-info';
+
+export interface SaveFolder {
+  id: number;
+  name: string;
+  emoji: string | null;
+}
+
+interface SaveProviderIds {
+  userProviderId: number;
+  modelId: number;
+}
+
+export interface SaveProvider extends SaveProviderIds {
+  key: string;
+  label: string;
+}
+
+export interface SaveOptionsRequest {
+  type: typeof saveOptions;
+}
+
+export type SaveOptionsResult =
+  { status: 'ready'; folders: SaveFolder[]; providers: SaveProvider[] } | { status: 'failed' };
+
+export type SaveLinkRequest = {
+  type: typeof saveLink;
+  url: string;
+  title: string;
+  folderId: number | null;
+  memo: string;
+  actionTitle: string;
+  generateTodo?: boolean;
+} & ({ kind: 'save'; provider?: SaveProviderIds } | { kind: 'ai'; provider: SaveProviderIds });
+
+export type SaveLinkResult =
+  { status: 'saved'; folderId: number | null } | { status: 'failed' } | { status: 'signed-out' };
+
+export interface SavePageInfoRequest {
+  type: typeof savePageInfo;
+}
+
+export interface SavePageInfoResult {
+  url: string;
+  title: string;
+  hostname: string;
+}

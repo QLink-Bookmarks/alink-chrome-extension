@@ -39,7 +39,19 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
 type MockLink = ListedLink & { detail?: LinkDetail; publicOnly?: boolean };
 interface IndexDataset {
   links: MockLink[];
-  folders: ListedFolder[];
+  folders: (ListedFolder & { ownerId?: number | string })[];
+}
+
+interface MockProviderModels {
+  providerId: number;
+  providerType: string;
+  models: { id: number; model: string; priority: number; userProviderId: number | null }[];
+}
+
+interface MockSaveBody extends Record<string, unknown> {
+  url: string;
+  folderId: number | null;
+  todos: { title: string }[] | null;
 }
 
 export async function startMockApi() {
@@ -50,6 +62,12 @@ export async function startMockApi() {
   const versionBehavior: { beforeResponse?: () => Promise<number | 'disconnect' | void> } = {};
   const indexDatasets = new Map<string, IndexDataset>();
   const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
+  const providerModels = new Map<string, MockProviderModels[]>();
+  const saveRequests: (RecordedRequest & {
+    query: Record<string, string>;
+    body?: MockSaveBody;
+  })[] = [];
+  const saveBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
   const grace = new Map<string, number>();
   const accessTokens = new Map<string, string>();
   const behavior = {
@@ -79,7 +97,7 @@ export async function startMockApi() {
         'Access-Control-Allow-Headers',
         'Alink-Requester, csrf_token, Authorization, Content-Type',
       );
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
     }
     if (req.method === 'OPTIONS') {
       res.writeHead(204).end();
@@ -128,7 +146,7 @@ export async function startMockApi() {
       csrf,
       fromExtension: origin === extensionOrigin,
     };
-    const indexEndpoint = /^\/api\/(links|folders)(?:\/\d+)?$/.test(path);
+    const indexEndpoint = req.method === 'GET' && /^\/api\/(links|folders)(?:\/\d+)?$/.test(path);
     const versionEndpoint = path === '/api/links/version';
     if (!indexEndpoint && !versionEndpoint) requests.push(recordedRequest);
 
@@ -199,6 +217,51 @@ export async function startMockApi() {
       return succeed({});
     }
 
+    const createLink = path === '/api/links' && req.method === 'POST';
+    const organizeLink = path === '/api/links/ai' && req.method === 'PUT';
+    const listProviders = path === '/api/ai/providers/models' && req.method === 'GET';
+    if (createLink || organizeLink || listProviders) {
+      let body: MockSaveBody | undefined;
+      if (!listProviders) {
+        try {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk);
+          body = JSON.parse(Buffer.concat(chunks).toString());
+          if (!body || typeof body.url !== 'string') return fail(400, 'INVALID_BODY');
+        } catch {
+          return fail(400, 'INVALID_BODY');
+        }
+      }
+      saveRequests.push({ ...recordedRequest, query: Object.fromEntries(url.searchParams), body });
+      const viewer = authorization && accessTokens.get(authorization);
+      if (!viewer) return fail(401, 'AUTH_401_0001');
+      const status = await saveBehavior.beforeResponse?.(url);
+      if (res.destroyed) return;
+      if (status === 401) return fail(status, 'AUTH_401_0001');
+      if (status) return fail(status, 'SERVER_ERROR');
+      if (!body) return succeed(providerModels.get(viewer) ?? []);
+
+      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
+      const { url: savedUrl, folderId, todos } = body;
+      const folder = dataset.folders.find(({ id }) => id === folderId);
+      const id = dataset.links.reduce((latest, { id }) => Math.max(latest, id), 0) + 1;
+      const link = {
+        id,
+        url: savedUrl,
+        folderId,
+        folderName: folder?.name ?? null,
+        folderEmoji: folder?.emoji ?? null,
+        createdAt: new Date().toISOString(),
+        todoCounts: { open: todos?.length ?? 0 },
+      };
+      dataset.links.unshift({
+        ...link,
+        detail: { ...link, isOwner: true, todos: todos?.map(() => ({ completedAt: null })) ?? [] },
+      });
+      indexDatasets.set(viewer, dataset);
+      return succeed({ id }, createLink ? 201 : 200);
+    }
+
     if (indexEndpoint || versionEndpoint) {
       if (versionEndpoint) {
         versionRequests.push({
@@ -252,7 +315,10 @@ export async function startMockApi() {
               }),
             ),
           );
-        if (path === '/api/folders') return scroll(dataset.folders);
+        if (path === '/api/folders')
+          return scroll(
+            dataset.folders.map((folder) => ({ ...folder, ownerId: folder.ownerId ?? viewer })),
+          );
         const id = Number(path.split('/').at(-1));
         if (path.startsWith('/api/folders/'))
           return dataset.folders.find((folder) => folder.id === id);
@@ -283,6 +349,9 @@ export async function startMockApi() {
     versionBehavior,
     indexDatasets,
     indexBehavior,
+    providerModels,
+    saveRequests,
+    saveBehavior,
     behavior,
     get revision() {
       return revision;
