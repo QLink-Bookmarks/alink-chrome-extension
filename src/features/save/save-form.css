@@ -24,7 +24,7 @@
 }
 
 .mate-bubble:has(.save-form-link-header) {
-  @apply shadow-none;
+  box-shadow: none;
 }
 
 .save-form-link-header {

@@ -153,17 +153,25 @@ function MateBubble({
       (form.revision !== page.revision ||
         (formKind === 'page' && saved && !form.edited && !pending)));
 
-  const returnEntryFocus = useCallback(() => {
-    const opener = openedFrom.current;
-    if (opener.kind !== 'entry' || !dialog.current?.contains(shadow.activeElement)) return;
-    const previous = opener.previous;
-    if (
-      (previous instanceof HTMLElement || previous instanceof SVGElement) &&
-      document.contains(previous)
-    ) {
-      previous.focus({ preventScroll: true });
-    }
-  }, [shadow]);
+  const returnEntryFocus = useCallback(
+    (afterPointerDown = false) => {
+      const opener = openedFrom.current;
+      if (opener.kind !== 'entry' || !dialog.current?.contains(shadow.activeElement)) return;
+      const previous = opener.previous;
+      if (!(previous instanceof HTMLElement || previous instanceof SVGElement)) return;
+      const restore = () => {
+        if (document.contains(previous)) previous.focus({ preventScroll: true });
+      };
+      if (afterPointerDown) {
+        window.setTimeout(() => {
+          if (document.activeElement === document.body) restore();
+        }, 0);
+      } else {
+        restore();
+      }
+    },
+    [shadow],
+  );
 
   if (opened && autoClosing) setPhase('closing');
   if (phase === 'closed') {
@@ -460,7 +468,7 @@ function MateBubble({
         element.querySelector('.save-provider-picker [aria-expanded="true"]')
       )
         return;
-      returnEntryFocus();
+      returnEntryFocus(true);
       mate.releasePressPose();
       setPhase('closing');
     }

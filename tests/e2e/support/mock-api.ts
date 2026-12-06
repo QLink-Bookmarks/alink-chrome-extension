@@ -170,7 +170,9 @@ export async function startMockApi() {
           : path === '/fixture/links/frame'
             ? '<title>Link frame</title><a href="/fixture/links/frame-target">Frame link text</a>'
             : '<title>Link destination</title><main>Link destination</main>';
-      res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<!doctype html>${body}`);
+      res
+        .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        .end(`<!doctype html>${body}`);
       return;
     }
     if (path === '/fixture/login' || path === '/fixture/logout') {
