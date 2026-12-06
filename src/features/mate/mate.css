@@ -5,14 +5,20 @@
 }
 
 [data-mate-body],
-[data-mate-rays] {
+[data-mate-rays],
+[data-mate-head] {
   position: absolute;
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
 
-[data-mate-rays] {
+[data-mate-rays],
+[data-mate-head] {
   pointer-events: none;
+}
+
+[data-mate-head] {
+  background-size: 100% 100%;
 }
 
 [data-mate-body] {

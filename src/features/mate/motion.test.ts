@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import sprite from '../../../public/mates/characters/a-pink/32/manifest.json';
 import { readMateManifest } from '@/lib/mates/manifest';
-import { createMateMotion } from './motion';
+import { createMateMotion, selectHeadImage } from './motion';
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
 afterEach(() => vi.useRealTimers());
@@ -15,7 +15,7 @@ test('uses the supplied frame sequence, durations, blink interval and sleep thre
   });
   manifest.animations.sleep!.idleThresholdMs = 300;
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render);
+  const motion = createMateMotion(manifest, false, render, vi.fn());
   motion.setPaused(false);
   vi.advanceTimersByTime(99);
   expect(render).toHaveBeenLastCalledWith('standing', 0);
@@ -33,7 +33,7 @@ test('uses the supplied frame sequence, durations, blink interval and sleep thre
 test('sprite changes and blink frames do not reset the idle deadline', () => {
   const manifest = readMateManifest(sprite, 'a-pink', 32);
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render);
+  const motion = createMateMotion(manifest, false, render, vi.fn());
   motion.setPaused(false);
   vi.advanceTimersByTime(119_000);
   motion.setManifest(readMateManifest(sprite, 'a-pink', 32));
@@ -45,7 +45,7 @@ test('sprite changes and blink frames do not reset the idle deadline', () => {
 test('going straight from a sleeping press to a drag skips waking', () => {
   const manifest = readMateManifest(sprite, 'a-pink', 32);
   const render = vi.fn();
-  const motion = createMateMotion(manifest, false, render);
+  const motion = createMateMotion(manifest, false, render, vi.fn());
   motion.setPaused(false);
   vi.advanceTimersByTime(121_000);
   motion.setInteraction(true, 'pressed');
@@ -55,5 +55,105 @@ test('going straight from a sleeping press to a drag skips waking', () => {
   motion.setInteraction(false, 'dragging');
   expect(render).toHaveBeenLastCalledWith('dragging', 27);
   expect(render.mock.calls.some(([state]) => state === 'wake')).toBe(false);
+  motion.dispose();
+});
+
+test('selects exactly one head image in priority order', () => {
+  expect(selectHeadImage('unknown', null, false)).toBeNull();
+  expect(selectHeadImage('not-saved', null, false)).toBe('bookmark-plus');
+  expect(selectHeadImage('no-folder', null, false)).toBe('check');
+  expect(selectHeadImage('folder', null, false)).toBe('folder-check');
+  expect(selectHeadImage('folder', null, true)).toBe('hover-rays');
+  expect(selectHeadImage('folder', 'saving', true)).toBe('saving-chain');
+  expect(selectHeadImage('folder', 'error', true)).toBe('error');
+  expect(selectHeadImage('folder', 'archive_success', false)).toBe('folder-check');
+});
+
+test('plays saving over active, retains the chain during drag, and returns from error to active', () => {
+  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const saving = manifest.animations.saving!;
+  const error = manifest.animations.error!;
+  const render = vi.fn();
+  const head = vi.fn();
+  const motion = createMateMotion(manifest, false, render, head);
+  motion.setPaused(false);
+  motion.setLinkLook('not-saved');
+  motion.setInteraction(true, 'none');
+  expect(head).toHaveBeenLastCalledWith('hover-rays');
+  motion.press(true);
+  expect(head).toHaveBeenLastCalledWith('bookmark-plus');
+  motion.setActivity('saving');
+  expect(render).toHaveBeenLastCalledWith('saving', saving.frames[0]);
+  expect(head).toHaveBeenLastCalledWith('saving-chain');
+  vi.advanceTimersByTime(saving.durationsMs[0]!);
+  expect(render).toHaveBeenLastCalledWith('saving', saving.frames[1]);
+  vi.advanceTimersByTime(saving.durationsMs.slice(1).reduce((sum, ms) => sum + ms, 0));
+  expect(render).toHaveBeenLastCalledWith('saving', saving.frames[0]);
+  motion.setInteraction(false, 'dragging');
+  expect(render).toHaveBeenLastCalledWith('dragging', manifest.animations.dragging!.frames[0]);
+  expect(head).toHaveBeenLastCalledWith('saving-chain');
+  motion.setInteraction(true, 'none');
+  expect(render).toHaveBeenLastCalledWith('saving', saving.frames[0]);
+  motion.setActivity('error');
+  expect(render).toHaveBeenLastCalledWith('error', error.frames[0]);
+  expect(head).toHaveBeenLastCalledWith('error');
+  vi.advanceTimersByTime(error.durationsMs.reduce((sum, ms) => sum + ms, 0));
+  expect(render).toHaveBeenLastCalledWith('active', manifest.animations.active!.frames.at(-1));
+  expect(head).toHaveBeenLastCalledWith('bookmark-plus');
+  motion.release(false);
+  expect(render).toHaveBeenLastCalledWith('standing', manifest.animations.standing!.frames[0]);
+  motion.dispose();
+});
+
+test('shows the new badge at the start of success and finishes in the latest saved pose', () => {
+  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const success = manifest.animations.archive_success!;
+  const render = vi.fn();
+  const head = vi.fn();
+  const motion = createMateMotion(manifest, false, render, head);
+  motion.setPaused(false);
+  motion.setActivity('saving');
+  motion.setLinkLook('folder');
+  expect(head).toHaveBeenLastCalledWith('saving-chain');
+  motion.setActivity('archive_success');
+  expect(render).toHaveBeenLastCalledWith('archive_success', success.frames[0]);
+  expect(head).toHaveBeenLastCalledWith('folder-check');
+  vi.advanceTimersByTime(success.durationsMs[0]!);
+  motion.setLinkLook('no-folder');
+  expect(head).toHaveBeenLastCalledWith('check');
+  vi.advanceTimersByTime(success.durationsMs.slice(1).reduce((sum, ms) => sum + ms, 0));
+  expect(render).toHaveBeenLastCalledWith(
+    'archived_no_folder',
+    manifest.animations.archived_no_folder!.frames[0],
+  );
+  motion.dispose();
+});
+
+test('uses static saving and success poses and times the error badge in reduced motion', () => {
+  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const render = vi.fn();
+  const head = vi.fn();
+  const motion = createMateMotion(manifest, true, render, head);
+  motion.setPaused(false);
+  motion.setActivity('saving');
+  vi.advanceTimersByTime(1_000);
+  expect(render).toHaveBeenLastCalledWith('saving', manifest.animations.saving!.frames[0]);
+  expect(head).toHaveBeenLastCalledWith('saving-chain');
+  motion.setLinkLook('folder');
+  motion.setActivity('archive_success');
+  const saved = manifest.animations.archived_folder!.frames[0];
+  expect(render).toHaveBeenLastCalledWith('archived_folder', saved);
+  expect(head).toHaveBeenLastCalledWith('folder-check');
+  expect(render.mock.calls.some(([state]) => state === 'archive_success')).toBe(false);
+  motion.setActivity('error');
+  expect(render).toHaveBeenLastCalledWith('archived_folder', saved);
+  expect(head).toHaveBeenLastCalledWith('error');
+  motion.press(true);
+  expect(render).toHaveBeenLastCalledWith('active', manifest.animations.active!.frames.at(-1));
+  const duration = manifest.animations.error!.durationsMs.reduce((sum, ms) => sum + ms, 0);
+  vi.advanceTimersByTime(duration - 1);
+  expect(head).toHaveBeenLastCalledWith('error');
+  vi.advanceTimersByTime(1);
+  expect(head).toHaveBeenLastCalledWith('folder-check');
   motion.dispose();
 });

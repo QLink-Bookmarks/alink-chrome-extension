@@ -12,6 +12,7 @@ import smallSprite from '../../public/mates/characters/a-pink/32/manifest.json' 
 import largeSprite from '../../public/mates/characters/a-pink/64/manifest.json' with { type: 'json' };
 import icons from '../../public/mates/icons/manifest.json' with { type: 'json' };
 import { expect, test } from './extension';
+import { mockOrigin, startMockApi } from './support/mock-api';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -21,6 +22,7 @@ const host = (page: Page) => page.locator('alink-mate');
 const stage = (page: Page) => host(page).locator('[data-mate-stage]');
 const mate = (page: Page) => host(page).getByRole('button', { name: '에이링크 메이트' });
 const rays = (page: Page) => host(page).locator('[data-mate-rays]');
+const head = (page: Page) => host(page).locator('[data-mate-head]');
 const presses = (page: Page) => host(page).locator('[data-mate-presses]');
 
 async function registerFixture(context: BrowserContext) {
@@ -107,6 +109,104 @@ async function watchStates(page: Page) {
   });
   return () => stage(page).evaluate((element) => Reflect.get(element, 'states') as string[]);
 }
+
+const savedLookTest = test.extend({ trace: 'off' });
+
+savedLookTest(
+  'tracks local saved looks and swaps the lifted badge for rays at both sizes and all rails',
+  async ({ page, context, extensionId }) => {
+    const mockApi = await startMockApi();
+    const index = Promise.withResolvers<void>();
+    mockApi.indexBehavior.beforeResponse = () => index.promise;
+    const folder = { id: 1, name: 'Folder', emoji: null, isShared: false };
+    mockApi.indexDatasets.set('A', {
+      folders: [folder],
+      links: [null, folder.id].map((folderId, i) => ({
+        id: i + 1,
+        url: `${fixture}/saved/${i + 1}`,
+        createdAt: '2026-01-01T00:00:00Z',
+        folderId,
+        folderName: null,
+        folderEmoji: null,
+        todoCounts: { open: 0 },
+      })),
+    });
+    try {
+      await openFixture(page, context);
+      const auth = await context.newPage();
+      await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
+      await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
+      await expect(head(page)).toBeHidden();
+      const login = await context.newPage();
+      await login.goto(`${mockOrigin}/fixture/login?account=A`);
+      await login.close();
+      await auth.bringToFront();
+      await auth.getByRole('button', { name: '지금 갱신' }).click();
+      await expect(auth.getByRole('status')).toHaveText('로그인됨');
+      await expect.poll(() => mockApi.indexRequests.length).toBeGreaterThan(0);
+      await expect(head(page)).toBeHidden();
+      await page.bringToFront();
+      index.resolve();
+      await expect(head(page)).toHaveCSS('background-image', /bookmark-plus\.png/);
+      await expect(stage(page)).toHaveAttribute('data-state', 'standing');
+      const requests = mockApi.requests.length;
+
+      await page.evaluate(() => history.pushState(null, '', '/saved/1'));
+      await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
+      await expect(head(page)).toHaveCSS('background-image', /\/check\.png/);
+      await page.evaluate(() => history.replaceState(null, '', '/saved/2'));
+      await expect(stage(page)).toHaveAttribute('data-state', 'archived_folder');
+      await expect(head(page)).toHaveCSS('background-image', /folder-check\.png/);
+      const states = await watchStates(page);
+      await page.evaluate(() => history.replaceState(null, '', '#section'));
+      await expect(head(page)).toHaveCSS('background-image', /folder-check\.png/);
+      expect(await states()).not.toContain('standing');
+
+      const worker = context.serviceWorkers()[0]!;
+      for (const size of [32, 64]) {
+        const scale = size / 32;
+        const stageSize = 48 * scale;
+        await writeSetting(worker, 'sync', { 'settings.mate.size': size });
+        await expect(stage(page)).toHaveCSS('width', `${stageSize}px`);
+        for (const [edge, x, y] of [
+          ['left', 8, 8],
+          ['right', 1000 - stageSize - 8, 8],
+          ['top', 8, 8],
+          ['bottom', 8, 700 - stageSize - 8],
+        ] as const) {
+          await writeSetting(worker, 'local', {
+            'mate.position': { edge, anchor: 'start', px: 8, v: 1 },
+          });
+          await expect(stage(page)).toHaveCSS('left', `${x}px`);
+          await expect(stage(page)).toHaveCSS('top', `${y}px`);
+          const slot = { x: x + 12 * scale, width: 12 * scale, height: 12 * scale };
+          expect(await head(page).boundingBox()).toEqual({ ...slot, y: y + 4 * scale });
+          await expect(rays(page)).toBeHidden();
+          await mate(page).hover();
+          await expect(head(page)).toBeHidden();
+          expect(await rays(page).boundingBox()).toEqual({ ...slot, y: y + 7 * scale });
+          await page.mouse.move(500, 350);
+          await expect(rays(page)).toBeHidden();
+          await expect(head(page)).toHaveCSS(
+            'background-image',
+            new RegExp(`for-${size}/folder-check\\.png`),
+          );
+        }
+      }
+
+      await page.evaluate(() => history.back());
+      await expect(head(page)).toHaveCSS('background-image', /bookmark-plus\.png/);
+      expect(mockApi.requests).toHaveLength(requests);
+      await auth.bringToFront();
+      await auth.getByRole('button', { name: '로그아웃' }).click();
+      await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
+      await expect(head(page)).toBeHidden();
+    } finally {
+      index.resolve();
+      await mockApi.close();
+    }
+  },
+);
 
 test('starts standing at the right rail and only the body receives pointer input', async ({
   page,

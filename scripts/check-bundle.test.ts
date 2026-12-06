@@ -17,10 +17,20 @@ const manifest = {
         'mates/icons/for-32/hover-rays-blue.png',
         'mates/icons/for-32/hover-rays-gray.png',
         'mates/icons/for-32/hover-rays-pink.png',
+        'mates/icons/for-32/bookmark-plus.png',
+        'mates/icons/for-32/check.png',
+        'mates/icons/for-32/folder-check.png',
+        'mates/icons/for-32/saving-chain.png',
+        'mates/icons/for-32/error.png',
         'mates/characters/*/64/atlas.png',
         'mates/icons/for-64/hover-rays-blue.png',
         'mates/icons/for-64/hover-rays-gray.png',
         'mates/icons/for-64/hover-rays-pink.png',
+        'mates/icons/for-64/bookmark-plus.png',
+        'mates/icons/for-64/check.png',
+        'mates/icons/for-64/folder-check.png',
+        'mates/icons/for-64/saving-chain.png',
+        'mates/icons/for-64/error.png',
       ],
       matches: ['<all_urls>'],
       use_dynamic_url: true,
@@ -60,19 +70,21 @@ test('rejects an extra permission', async () => {
   );
 });
 
-test('rejects exposing the mate manifests', async () => {
+test.each([
+  'mates/catalog.json',
+  'mates/icons/for-32/dots-pink.png',
+  'mates/icons/for-64/selection-blue.png',
+])('rejects exposing %s', async (resource) => {
   const [entry] = manifest.web_accessible_resources;
   await writeFile(
     join(root, 'manifest.json'),
     JSON.stringify({
       ...manifest,
-      web_accessible_resources: [
-        { ...entry, resources: [...entry!.resources, 'mates/catalog.json'] },
-      ],
+      web_accessible_resources: [{ ...entry, resources: [...entry!.resources, resource] }],
     }),
   );
   await expect(checkBundle(root, fallback)).rejects.toThrow(
-    'Expected only mate atlas and hover rays',
+    'Expected only mate atlas, hover rays and head badge resources',
   );
 });
 

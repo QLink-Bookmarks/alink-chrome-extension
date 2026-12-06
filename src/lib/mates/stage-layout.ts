@@ -14,7 +14,13 @@ export function readStageLayouts(manifest: unknown) {
       width,
       height,
     ];
-    return { stageSize, rects: { ...rects, hoverRays } };
+    const headBadge: typeof rects.body = [
+      hoverRays[0],
+      hoverRays[1] - (3 * size) / 32,
+      width,
+      height,
+    ];
+    return { stageSize, rects: { ...rects, hoverRays, headBadge } };
   }
 
   return { 32: layout(32), 64: layout(64) };

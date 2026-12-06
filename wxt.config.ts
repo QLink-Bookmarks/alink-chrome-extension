@@ -26,6 +26,9 @@ export default defineConfig({
           ...['blue', 'gray', 'pink'].map(
             (accent) => `mates/icons/for-${size}/hover-rays-${accent}.png`,
           ),
+          ...['bookmark-plus', 'check', 'folder-check', 'saving-chain', 'error'].map(
+            (badge) => `mates/icons/for-${size}/${badge}.png`,
+          ),
         ]),
         matches: ['<all_urls>'],
         use_dynamic_url: true,
