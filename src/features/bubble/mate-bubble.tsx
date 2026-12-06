@@ -453,6 +453,21 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
   style.textContent = panelCss + bubbleCss + saveCss;
   const root = document.createElement('div');
   container.append(style, root);
+  const inputEvents = new AbortController();
+  for (const type of [
+    'beforeinput',
+    'input',
+    'textInput',
+    'compositionstart',
+    'compositionupdate',
+    'compositionend',
+    'select',
+    'selectionchange',
+  ]) {
+    container.addEventListener(type, (event) => event.stopPropagation(), {
+      signal: inputEvents.signal,
+    });
+  }
   let handlers: BubbleHandlers | undefined;
   let page: PageSnapshot = {
     url: location.href,
@@ -510,6 +525,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
         authRevision: page.authRevision + 1,
       }),
     dispose() {
+      inputEvents.abort();
       app.unmount();
       page = { ...page, revision: page.revision + 1, authRevision: page.authRevision + 1 };
     },

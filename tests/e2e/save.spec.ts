@@ -435,6 +435,58 @@ test('keeps the previous account’s folders, providers and draft out of a new s
   }
 });
 
+test('keeps title, memo and action input events inside the bubble during Korean composition', async ({
+  context,
+  extensionId,
+  page,
+}) => {
+  await signIn(context, extensionId);
+  await openForm(page);
+  await memoButton(page).click();
+  await page.evaluate(() => {
+    const types = [
+      'beforeinput',
+      'input',
+      'textInput',
+      'compositionstart',
+      'compositionupdate',
+      'compositionend',
+      'select',
+      'selectionchange',
+    ];
+    for (const target of [document, window]) {
+      for (const type of types) {
+        target.addEventListener(type, (event) => {
+          if (event.target === document) return;
+          document.body.dataset.bubbledInput = `${document.body.dataset.bubbledInput ?? ''} ${type}`;
+        });
+      }
+    }
+  });
+  const cdp = await context.newCDPSession(page);
+  const memo = dialog(page).getByRole('textbox', { name: '메모' });
+  const action = dialog(page).getByRole('textbox', { name: '액션', exact: true });
+  for (const field of [titleInput(page), memo, action]) {
+    await field.fill('');
+    await field.pressSequentially('Test ');
+    for (const text of ['ㅎ', '하', '한']) {
+      await cdp.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    }
+    await cdp.send('Input.insertText', { text: '한' });
+    await expect(field).toHaveValue('Test 한');
+    await field.press('ControlOrMeta+a');
+  }
+  await expect(page.locator('body')).not.toHaveAttribute('data-bubbled-input');
+  await page.keyboard.press('Escape');
+  await page.getByRole('textbox', { name: 'Text' }).pressSequentially('X');
+  await expect(page.locator('body')).toHaveAttribute('data-bubbled-input', /beforeinput.*input/);
+  await cdp.detach();
+});
+
 test('closes a pristine form when a pending index finds a saved URL and keeps a draft until submission', async ({
   context,
   extensionId,
