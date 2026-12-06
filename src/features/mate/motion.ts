@@ -30,11 +30,13 @@ export function selectHeadImage(look: LinkLook, activity: MateActivity, showHove
   return linkLooks[look].badge;
 }
 
+export type HeadImage = ReturnType<typeof selectHeadImage>;
+
 export function createMateMotion(
   manifest: MateManifest,
   reducedMotion: boolean,
   render: (state: MotionState, frame: number) => void,
-  renderHead: (image: ReturnType<typeof selectHeadImage>) => void,
+  renderHead: (image: HeadImage) => void,
 ) {
   let look: LinkLook = 'unknown';
   let baseState: BaseState = linkLooks[look].pose;

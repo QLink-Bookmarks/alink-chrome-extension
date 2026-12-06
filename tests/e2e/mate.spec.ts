@@ -155,6 +155,10 @@ savedLookTest(
       await page.evaluate(() => history.replaceState(null, '', '/saved/2'));
       await expect(stage(page)).toHaveAttribute('data-state', 'archived_folder');
       await expect(head(page)).toHaveCSS('background-image', /folder-check\.png/);
+      const states = await watchStates(page);
+      await page.evaluate(() => history.replaceState(null, '', '#section'));
+      await expect(head(page)).toHaveCSS('background-image', /folder-check\.png/);
+      expect(await states()).not.toContain('standing');
 
       const worker = context.serviceWorkers()[0]!;
       for (const size of [32, 64]) {

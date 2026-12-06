@@ -1,6 +1,6 @@
 import type { MateAssets } from './assets';
 import mateCss from './mate.css?inline';
-import { createMateMotion, type selectHeadImage } from './motion';
+import { createMateMotion, type HeadImage } from './motion';
 import {
   clampDrag,
   closestPosition,
@@ -83,7 +83,7 @@ export function mountMate(
   let gesture: AbortController | undefined;
   let hovered = false;
   let placed = { x: 0, y: 0 };
-  let headImage: ReturnType<typeof selectHeadImage> = null;
+  let headImage: HeadImage = null;
   const motion = createMateMotion(
     assets.manifest,
     reducedMotion.matches,

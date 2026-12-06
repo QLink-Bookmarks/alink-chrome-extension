@@ -17,7 +17,7 @@ import {
 } from '@/features/url-index/messages';
 import { isRecord } from '@/lib/mates/manifest';
 import { createAlinkShadowRoot } from '@/lib/shadow-root';
-import { isHttpUrl } from '@/lib/url/normalize-url';
+import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 
 const settingKeys = [
   'settings.mate.character',
@@ -102,9 +102,12 @@ export default defineContentScript({
     }
 
     function handleUrlChange() {
-      if (pageUrl === location.href) return;
-      pageUrl = location.href;
-      ui.mounted?.value?.setLinkLook('unknown');
+      const nextUrl = location.href;
+      if (pageUrl === nextUrl) return;
+      if (normalizeUrl(pageUrl) !== normalizeUrl(nextUrl)) {
+        ui.mounted?.value?.setLinkLook('unknown');
+      }
+      pageUrl = nextUrl;
       void refreshLinkLook();
     }
 
