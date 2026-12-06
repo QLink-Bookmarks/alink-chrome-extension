@@ -199,19 +199,9 @@ function ProviderPicker({ providers, selected, loading, disabled, onChange }: Pr
               </li>
             ))}
           </ul>
-          <div className="save-provider-notice">
-            <p id={noticeId}>
-              제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.
-            </p>
-            {providers.map(
-              ({ key, label, models }) =>
-                models.length > 0 && (
-                  <p key={key}>
-                    {label} · {models.join(', ')}
-                  </p>
-                ),
-            )}
-          </div>
+          <p id={noticeId} className="save-provider-notice">
+            제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.
+          </p>
         </div>
       )}
     </div>

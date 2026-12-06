@@ -58,7 +58,6 @@ it('fetches save options without passing page data to either server request', as
       key: 'CLAUDE',
       label: 'Claude',
       kind: 'claude',
-      models: ['claude-sonnet'],
       userProviderId: 4,
       modelId: 5,
     },

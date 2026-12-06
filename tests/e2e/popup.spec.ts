@@ -334,6 +334,9 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   const panel = popup.locator('.save-provider-list');
   const list = panel.getByRole('listbox');
   await expect(list).toBeFocused();
+  await expect(panel.locator('p')).toHaveText([
+    '제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.',
+  ]);
   const openai = list.getByRole('option', { name: 'OpenAI' });
   const lightLogo = openai.locator('[data-provider-logo="openai"] > svg').first();
   const darkLogo = openai.locator('[data-provider-logo="openai"] > svg').last();
@@ -345,7 +348,7 @@ test('fits the provider picker in the 320px popup in both themes', async ({
     await expect(
       list.getByRole('option', { name: 'Gemini' }).locator('radialGradient'),
     ).toHaveCount(1);
-    await expect(panel.getByText('Gemini · gemini-2.5-flash')).toBeInViewport();
+    await expect(panel.locator('.save-provider-notice')).toBeInViewport();
     const bounds = (await panel.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.y).toBeGreaterThanOrEqual(0);

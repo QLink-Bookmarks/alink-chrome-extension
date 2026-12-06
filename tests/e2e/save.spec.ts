@@ -32,7 +32,7 @@ const owned = [
 const longProviders = ['MISTRAL', 'DEEPSEEK'].map((providerType, index) => ({
   providerType,
   providerId: index + 4,
-  models: [{ id: index + 8, model: providerType, priority: 1, userProviderId: index + 13 }],
+  models: [{ id: index + 8, priority: 1, userProviderId: index + 13 }],
 }));
 
 test.use({ trace: 'off' });
@@ -122,11 +122,8 @@ test('opens with the page title and default folder, and supports the form keyboa
   await expect(defaultOption).toHaveAttribute('aria-selected', 'true');
   await expect(defaultOption).toHaveCSS('height', '48px');
   await expect(defaultOption.locator('.save-provider-check')).toHaveCSS('width', '18px');
-  await expect(popover.locator('.save-provider-notice p')).toHaveText([
+  await expect(popover.locator('p')).toHaveText([
     '제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.',
-    'Claude · claude-sonnet-4-6, claude-haiku-4-5',
-    'OpenAI · gpt-5-mini',
-    'Gemini · gemini-2.5-flash',
   ]);
   await expect(providerList.locator('.save-provider-notice')).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
@@ -772,7 +769,8 @@ test('keeps long lists and the sticky footer inside both sizes and all four edge
       await popover.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
-      await expect(popover.getByText('DEEPSEEK · DEEPSEEK')).toBeInViewport();
+      await expect(popover.getByRole('option').last()).toBeInViewport();
+      await expect(popover.locator('.save-provider-notice')).toBeInViewport();
       await page.keyboard.press('Escape');
       await memoButton(page).click();
     }

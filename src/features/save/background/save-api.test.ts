@@ -32,28 +32,28 @@ it('reads every folder page and returns only owned folders in server order', asy
   ]);
 });
 
-it('lists models in priority order and uses the first registered model for saving', async () => {
+it('uses the lowest-priority registered model for each provider and preserves provider order', async () => {
   request.mockResolvedValue([
     {
       providerType: 'GEMINI',
       models: [
-        { id: 10, model: 'gemini-flash-lite', priority: 3, userProviderId: 30 },
-        { id: 11, model: 'gemini-pro', priority: 1, userProviderId: null },
-        { id: 12, model: 'gemini-flash', priority: 2, userProviderId: 30 },
+        { id: 10, priority: 3, userProviderId: 30 },
+        { id: 11, priority: 1, userProviderId: null },
+        { id: 12, priority: 2, userProviderId: 30 },
       ],
     },
     {
       providerType: 'CLAUDE',
-      models: [{ id: 3, model: 'claude-sonnet', priority: 1, userProviderId: 40 }],
+      models: [{ id: 3, priority: 1, userProviderId: 40 }],
     },
     {
       providerType: 'OPENAI',
-      models: [{ id: 4, model: 'gpt-mini', priority: 1, userProviderId: 50 }],
+      models: [{ id: 4, priority: 1, userProviderId: 50 }],
     },
-    { providerType: 'OTHER', models: [{ id: 5, model: 'other', priority: 1, userProviderId: 60 }] },
+    { providerType: 'OTHER', models: [{ id: 5, priority: 1, userProviderId: 60 }] },
     {
       providerType: 'UNREGISTERED',
-      models: [{ id: 7, model: 'unregistered', priority: 1, userProviderId: null }],
+      models: [{ id: 7, priority: 1, userProviderId: null }],
     },
   ]);
 
@@ -62,7 +62,6 @@ it('lists models in priority order and uses the first registered model for savin
       key: 'GEMINI',
       label: 'Gemini',
       kind: 'gemini',
-      models: ['gemini-pro', 'gemini-flash', 'gemini-flash-lite'],
       userProviderId: 30,
       modelId: 12,
     },
@@ -70,7 +69,6 @@ it('lists models in priority order and uses the first registered model for savin
       key: 'CLAUDE',
       label: 'Claude',
       kind: 'claude',
-      models: ['claude-sonnet'],
       userProviderId: 40,
       modelId: 3,
     },
@@ -78,7 +76,6 @@ it('lists models in priority order and uses the first registered model for savin
       key: 'OPENAI',
       label: 'OpenAI',
       kind: 'openai',
-      models: ['gpt-mini'],
       userProviderId: 50,
       modelId: 4,
     },
@@ -86,7 +83,6 @@ it('lists models in priority order and uses the first registered model for savin
       key: 'OTHER',
       label: 'OTHER',
       kind: 'openai',
-      models: ['other'],
       userProviderId: 60,
       modelId: 5,
     },

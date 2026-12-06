@@ -333,8 +333,6 @@
 }
 
 .save-provider-notice {
-  display: grid;
-  gap: 4px;
   padding-inline: 4px;
   color: hsl(var(--muted-foreground));
   font-size: 12px;

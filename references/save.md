@@ -8,7 +8,7 @@
 
 저장 중에 폼을 닫아도 요청은 이어진다. 실패하면 입력을 유지해 다시 보낼 수 있다. 인증이 만료되면 로그인 안내로 돌아간다. 성공하면 입력을 비우고 말풍선을 닫는다. 팝업에는 저장됨을 표시한다.
 
-AI 제공사 목록은 위로 열리며 제공사 로고와 이름, 기본 제공사 태그, 선택 표시를 보여 준다. 현재 조회하는 응답에는 사용자 설정의 기본 제공사 정보가 없어, 사용 가능한 첫 제공사를 미리 선택하고 `기본`으로 표시한다. 안내에는 제공사별 모델을 우선순위대로 표시한다. 화살표로 이동하며 Enter 또는 Space로 선택한다. Esc는 목록을 닫고 트리거로 돌아가며 Tab은 다음 컨트롤로 이동한다.
+AI 제공사 목록은 위로 열리며 제공사 로고와 이름, 기본 제공사 태그, 선택 표시를 보여 준다. 현재 조회하는 응답에는 사용자 설정의 기본 제공사 정보가 없어, 사용 가능한 첫 제공사를 미리 선택하고 `기본`으로 표시한다. 목록 아래에는 서비스의 사용량 제한에 따라 모델을 순차적으로 선택한다는 안내를 표시한다. 화살표로 이동하며 Enter 또는 Space로 선택한다. Esc는 목록을 닫고 트리거로 돌아가며 Tab은 다음 컨트롤로 이동한다.
 
 ## 메시지
 
@@ -18,7 +18,7 @@ AI 제공사 목록은 위로 열리며 제공사 로고와 이름, 기본 제�
 | `save/link`      | content·popup → background | `type`, `kind`, `url`, `title`, `folderId`, `memo`, `actionTitle`, `provider?`, `generateTodo?` | `saved`와 `folderId`, `failed`, 또는 인증이 필요한 경우 `signed-out`                          |
 | `save/page-info` | popup → 활성 탭의 content  | `type`                                                                                          | `url`, `title`, `hostname`. 1초 안에 응답하지 않으면 팝업에 저장할 수 없는 페이지를 표시한다. |
 
-옵션의 폴더에는 `id`, `name`, `emoji`가 있다. 제공자에는 `key`, `label`, 로고를 고르는 `kind`, 우선순위로 정렬된 모델 이름 `models`, 저장에 쓸 `userProviderId`와 `modelId`가 있다. `save/link`의 `kind`는 `save` 또는 `ai`다. 미분류의 `folderId`는 `null`이다. `ai`는 `provider`의 `userProviderId`와 `modelId`가 필요하다. 응답과 콘솔에 서버 오류 본문, 오류 코드, 토큰 또는 계정 번호를 기록하지 않는다.
+옵션의 폴더에는 `id`, `name`, `emoji`가 있다. 제공자에는 `key`, `label`, 로고를 고르는 `kind`, 저장에 쓸 `userProviderId`와 `modelId`가 있다. `save/link`의 `kind`는 `save` 또는 `ai`다. 미분류의 `folderId`는 `null`이다. `ai`는 `provider`의 `userProviderId`와 `modelId`가 필요하다. 응답과 콘솔에 서버 오류 본문, 오류 코드, 토큰 또는 계정 번호를 기록하지 않는다.
 
 ## 서버 호출
 

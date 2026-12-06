@@ -9,7 +9,7 @@ interface FolderPage {
 
 interface ProviderModels {
   providerType: string;
-  models: { id: number; model: string; priority: number; userProviderId: number | null }[];
+  models: { id: number; priority: number; userProviderId: number | null }[];
 }
 
 const providerLabels = new Map([
@@ -44,15 +44,15 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
     query: { isMine: true },
   });
   return providers.flatMap(({ providerType, models }) => {
-    const ordered = [...models].sort((left, right) => left.priority - right.priority);
-    const model = ordered.find((entry) => entry.userProviderId != null);
+    const model = [...models]
+      .sort((left, right) => left.priority - right.priority)
+      .find((entry) => entry.userProviderId != null);
     if (model?.userProviderId == null) return [];
     return [
       {
         key: providerType,
         label: providerLabels.get(providerType) ?? providerType,
         kind: getProviderKind(providerType),
-        models: ordered.map((entry) => entry.model),
         userProviderId: model.userProviderId,
         modelId: model.id,
       },
