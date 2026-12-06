@@ -12,10 +12,20 @@ const allowedWebResources = [
   'mates/icons/for-32/hover-rays-blue.png',
   'mates/icons/for-32/hover-rays-gray.png',
   'mates/icons/for-32/hover-rays-pink.png',
+  'mates/icons/for-32/bookmark-plus.png',
+  'mates/icons/for-32/check.png',
+  'mates/icons/for-32/folder-check.png',
+  'mates/icons/for-32/saving-chain.png',
+  'mates/icons/for-32/error.png',
   'mates/characters/*/64/atlas.png',
   'mates/icons/for-64/hover-rays-blue.png',
   'mates/icons/for-64/hover-rays-gray.png',
   'mates/icons/for-64/hover-rays-pink.png',
+  'mates/icons/for-64/bookmark-plus.png',
+  'mates/icons/for-64/check.png',
+  'mates/icons/for-64/folder-check.png',
+  'mates/icons/for-64/saving-chain.png',
+  'mates/icons/for-64/error.png',
 ];
 const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'production']);
 
@@ -83,7 +93,9 @@ export async function checkBundle(root: string, fallbackCss: string, mateFiles?:
     JSON.stringify(webResources.matches) !== JSON.stringify(allowedMatches) ||
     webResources.use_dynamic_url !== true
   ) {
-    errors.push('Expected only mate atlas and hover rays resources, using dynamic URLs.');
+    errors.push(
+      'Expected only mate atlas, hover rays and head badge resources, using dynamic URLs.',
+    );
   }
 
   const [content] = manifest.content_scripts ?? [];

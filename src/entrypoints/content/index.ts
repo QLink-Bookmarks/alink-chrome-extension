@@ -10,8 +10,14 @@ import {
   readMatePosition,
   type MatePosition,
 } from '@/features/mate/position';
+import {
+  urlIndexChanged,
+  urlIndexLookup,
+  type UrlIndexResult,
+} from '@/features/url-index/messages';
 import { isRecord } from '@/lib/mates/manifest';
 import { createAlinkShadowRoot } from '@/lib/shadow-root';
+import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 
 const settingKeys = [
   'settings.mate.character',
@@ -69,6 +75,41 @@ export default defineContentScript({
     let latestStoredPosition = position;
     let positionChangedDuringMove = false;
     let ready = false;
+    let lookupRevision = 0;
+    let pageUrl = location.href;
+
+    async function refreshLinkLook() {
+      const request = ++lookupRevision;
+      const mate = ui.mounted?.value;
+      const url = location.href;
+      if (!mate || !isHttpUrl(url)) return;
+      const result: UrlIndexResult | undefined = await browser.runtime
+        .sendMessage({ type: urlIndexLookup, url })
+        .catch(() => undefined);
+      if (
+        ctx.isInvalid ||
+        request !== lookupRevision ||
+        url !== location.href ||
+        mate !== ui.mounted?.value
+      ) {
+        return;
+      }
+      if (result?.status === 'saved') {
+        mate.setLinkLook(result.primary.folderId === null ? 'no-folder' : 'folder');
+      } else {
+        mate.setLinkLook(result?.status ?? 'unknown');
+      }
+    }
+
+    function handleUrlChange() {
+      const nextUrl = location.href;
+      if (pageUrl === nextUrl) return;
+      if (normalizeUrl(pageUrl) !== normalizeUrl(nextUrl)) {
+        ui.mounted?.value?.setLinkLook('unknown');
+      }
+      pageUrl = nextUrl;
+      void refreshLinkLook();
+    }
 
     async function refreshMate() {
       const [character, size, visible] = settingKeys.map((key) => stored[key]);
@@ -89,7 +130,10 @@ export default defineContentScript({
         if (ctx.isInvalid || request !== revision) return;
         assets = next;
         if (ui.mounted) ui.mounted.value?.setAssets(next);
-        else ui.mount();
+        else {
+          ui.mount();
+          void refreshLinkLook();
+        }
       } catch {
         if (!ctx.isInvalid && request === revision)
           console.warn('ALink Mate: could not load sprite assets.');
@@ -137,7 +181,13 @@ export default defineContentScript({
         sendResponse(answer);
         return;
       }
-      if (sender.tab || message.type !== matePositionChanged) return;
+      if (sender.tab) return;
+      if (message.type === 'auth/changed' || message.type === urlIndexChanged) {
+        if (message.type === 'auth/changed') ui.mounted?.value?.setLinkLook('unknown');
+        void refreshLinkLook();
+        return;
+      }
+      if (message.type !== matePositionChanged) return;
       receivedPosition = true;
       latestStoredPosition = readMatePosition(message.position);
       if (pendingMoves) {
@@ -159,7 +209,10 @@ export default defineContentScript({
     };
     browser.storage.sync.onChanged.addListener(handleSettingsChange);
     browser.runtime.onMessage.addListener(handleMessage);
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    navigation?.addEventListener('currententrychange', handleUrlChange);
     ctx.onInvalidated(() => {
+      navigation?.removeEventListener('currententrychange', handleUrlChange);
       browser.storage.sync.onChanged.removeListener(handleSettingsChange);
       browser.runtime.onMessage.removeListener(handleMessage);
     });

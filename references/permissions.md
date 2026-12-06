@@ -10,10 +10,11 @@
 
 ## 웹에서 접근할 수 있는 리소스
 
-| 경로                                                                                                               | 용도             | 적용 페이지  | 동적 URL | 들어온 이슈 |
-| ------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------ | -------- | ----------- |
-| `mates/characters/*/32/atlas.png`, `mates/characters/*/64/atlas.png`                                               | 메이트 몸        | `<all_urls>` | 사용     | #5          |
-| `mates/icons/for-32/`, `mates/icons/for-64/`의 `hover-rays-blue.png`, `hover-rays-gray.png`, `hover-rays-pink.png` | 메이트 호버 광선 | `<all_urls>` | 사용     | #5          |
+| 경로                                                                                                               | 용도                | 적용 페이지  | 동적 URL | 들어온 이슈 |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------ | -------- | ----------- |
+| `mates/characters/*/32/atlas.png`, `mates/characters/*/64/atlas.png`                                               | 메이트 몸           | `<all_urls>` | 사용     | #5          |
+| `mates/icons/for-32/`, `mates/icons/for-64/`의 `hover-rays-blue.png`, `hover-rays-gray.png`, `hover-rays-pink.png` | 메이트 호버 광선    | `<all_urls>` | 사용     | #5          |
+| `mates/icons/for-{32,64}/{bookmark-plus,check,folder-check,saving-chain,error}.png`                                | 메이트 머리 위 배지 | `<all_urls>` | 사용     | #15         |
 
 Shadow 스타일과 스프라이트 manifest는 content script에 포함한다.
 
