@@ -333,13 +333,14 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   mockApi,
 }) => {
   mockApi.providerModels.set('A', mockSaveProviders);
+  mockApi.defaultProviderIds.set('A', 2);
   await signIn(context, extensionId);
   await page.goto(fixture);
   await page.bringToFront();
   const popup = await openPopup(context, extensionId);
   await popup.setViewportSize({ width: 320, height: 480 });
   const trigger = popup.getByRole('button', { name: /^AI 제공자,/ });
-  await expect(trigger).toHaveText('Claude기본');
+  await expect(trigger).toHaveText('OpenAI기본');
   await trigger.click();
   const panel = popup.locator('.save-provider-list');
   const list = panel.getByRole('listbox');
@@ -347,7 +348,9 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   await expect(panel.locator('p')).toHaveText([
     '제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.',
   ]);
-  const openai = list.getByRole('option', { name: 'OpenAI' });
+  const openai = list.getByRole('option', { name: /OpenAI/ });
+  await expect(list.getByRole('option')).toHaveText(['Claude', 'OpenAI기본', 'Gemini']);
+  await expect(openai).toHaveAttribute('aria-selected', 'true');
   const lightLogo = openai.locator('[data-provider-logo="openai"] > svg').first();
   const darkLogo = openai.locator('[data-provider-logo="openai"] > svg').last();
   for (const theme of ['light', 'dark'] as const) {
@@ -366,7 +369,7 @@ test('fits the provider picker in the 320px popup in both themes', async ({
     expect(bounds.y + bounds.height).toBeLessThan((await trigger.boundingBox())!.y);
   }
   await openai.click();
-  await expect(trigger).toHaveText('OpenAI');
+  await expect(trigger).toHaveText('OpenAI기본');
   await expect(trigger).toBeFocused();
   await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
 });
