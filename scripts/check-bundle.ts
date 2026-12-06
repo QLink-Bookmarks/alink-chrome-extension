@@ -2,14 +2,42 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { parse } from 'postcss';
 import ts from 'typescript';
+import { listMateBundleFiles } from './sync-mates';
 
 const allowedPermissions = ['storage'];
+const allowedHostPermissions = ['https://api.archivelink.app/*'];
 const allowedMatches = ['<all_urls>'];
+const allowedWebResources = [
+  'mates/characters/*/32/atlas.png',
+  'mates/icons/for-32/hover-rays-blue.png',
+  'mates/icons/for-32/hover-rays-gray.png',
+  'mates/icons/for-32/hover-rays-pink.png',
+  'mates/icons/for-32/bookmark-plus.png',
+  'mates/icons/for-32/check.png',
+  'mates/icons/for-32/folder-check.png',
+  'mates/icons/for-32/saving-chain.png',
+  'mates/icons/for-32/error.png',
+  'mates/characters/*/64/atlas.png',
+  'mates/icons/for-64/hover-rays-blue.png',
+  'mates/icons/for-64/hover-rays-gray.png',
+  'mates/icons/for-64/hover-rays-pink.png',
+  'mates/icons/for-64/bookmark-plus.png',
+  'mates/icons/for-64/check.png',
+  'mates/icons/for-64/folder-check.png',
+  'mates/icons/for-64/saving-chain.png',
+  'mates/icons/for-64/error.png',
+];
 const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'production']);
 
 interface StoreManifest {
   manifest_version?: number;
   permissions?: string[];
+  host_permissions?: string[];
+  web_accessible_resources?: {
+    resources?: string[];
+    matches?: string[];
+    use_dynamic_url?: boolean;
+  }[];
   content_scripts?: {
     matches?: string[];
     all_frames?: boolean;
@@ -40,20 +68,34 @@ function cssInScript(source: string) {
   return styles;
 }
 
-export async function checkBundle(root: string, fallbackCss: string) {
+export async function checkBundle(root: string, fallbackCss: string, mateFiles?: string[]) {
   const manifest: StoreManifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
   const errors: string[] = [];
   if (manifest.manifest_version !== 3) errors.push('The manifest must use version 3.');
   if (JSON.stringify(manifest.permissions) !== JSON.stringify(allowedPermissions)) {
     errors.push(`permissions must be exactly ${JSON.stringify(allowedPermissions)}.`);
   }
+  if (JSON.stringify(manifest.host_permissions) !== JSON.stringify(allowedHostPermissions)) {
+    errors.push(`host_permissions must be exactly ${JSON.stringify(allowedHostPermissions)}.`);
+  }
   for (const key of Object.keys(manifest)) {
-    if (
-      ['host_permissions', 'web_accessible_resources', 'content_security_policy'].includes(key) ||
-      key.startsWith('optional_')
-    ) {
+    if (key === 'content_security_policy' || key.startsWith('optional_')) {
       errors.push(`Unexpected manifest key ${key}.`);
     }
+  }
+
+  const [webResources] = manifest.web_accessible_resources ?? [];
+  if (
+    manifest.web_accessible_resources?.length !== 1 ||
+    !webResources ||
+    Object.keys(webResources).length !== 3 ||
+    JSON.stringify(webResources.resources) !== JSON.stringify(allowedWebResources) ||
+    JSON.stringify(webResources.matches) !== JSON.stringify(allowedMatches) ||
+    webResources.use_dynamic_url !== true
+  ) {
+    errors.push(
+      'Expected only mate atlas, hover rays and head badge resources, using dynamic URLs.',
+    );
   }
 
   const [content] = manifest.content_scripts ?? [];
@@ -72,6 +114,7 @@ export async function checkBundle(root: string, fallbackCss: string) {
   }
 
   const cssFiles = [];
+  const expectedMateFiles = new Set(mateFiles?.map((path) => `mates/${path}`));
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     const parts = join(entry.parentPath, entry.name)
       .slice(root.length + 1)
@@ -85,7 +128,13 @@ export async function checkBundle(root: string, fallbackCss: string) {
       errors.push(`Unexpected bundle path ${parts.join('/')}.`);
     }
     if (entry.isFile() && entry.name.endsWith('.css')) cssFiles.push(parts.join('/'));
+    if (mateFiles && parts[0] === 'mates' && !entry.isDirectory()) {
+      const path = parts.join('/');
+      if (!entry.isFile() || !expectedMateFiles.delete(path))
+        errors.push(`Unexpected mate file ${path}.`);
+    }
   }
+  for (const path of expectedMateFiles) errors.push(`Missing mate file ${path}.`);
 
   const properties = new Set<string>();
   parse(fallbackCss).walkDecls(/^--/, ({ prop }) => {
@@ -113,6 +162,7 @@ if (import.meta.main) {
     await checkBundle(
       resolve('.output/chrome-mv3-production'),
       await readFile('src/styles/shadow-properties.generated.css', 'utf8'),
+      await listMateBundleFiles('public/mates'),
     );
     console.log('Store manifest and bundle checks passed.');
   } catch (error) {

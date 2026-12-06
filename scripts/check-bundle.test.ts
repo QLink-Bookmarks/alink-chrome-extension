@@ -9,6 +9,33 @@ let root: string;
 const manifest = {
   manifest_version: 3,
   permissions: ['storage'],
+  host_permissions: ['https://api.archivelink.app/*'],
+  web_accessible_resources: [
+    {
+      resources: [
+        'mates/characters/*/32/atlas.png',
+        'mates/icons/for-32/hover-rays-blue.png',
+        'mates/icons/for-32/hover-rays-gray.png',
+        'mates/icons/for-32/hover-rays-pink.png',
+        'mates/icons/for-32/bookmark-plus.png',
+        'mates/icons/for-32/check.png',
+        'mates/icons/for-32/folder-check.png',
+        'mates/icons/for-32/saving-chain.png',
+        'mates/icons/for-32/error.png',
+        'mates/characters/*/64/atlas.png',
+        'mates/icons/for-64/hover-rays-blue.png',
+        'mates/icons/for-64/hover-rays-gray.png',
+        'mates/icons/for-64/hover-rays-pink.png',
+        'mates/icons/for-64/bookmark-plus.png',
+        'mates/icons/for-64/check.png',
+        'mates/icons/for-64/folder-check.png',
+        'mates/icons/for-64/saving-chain.png',
+        'mates/icons/for-64/error.png',
+      ],
+      matches: ['<all_urls>'],
+      use_dynamic_url: true,
+    },
+  ],
   content_scripts: [
     { matches: ['<all_urls>'], all_frames: false, run_at: 'document_idle', js: ['content.js'] },
   ],
@@ -40,6 +67,24 @@ test('rejects an extra permission', async () => {
   );
   await expect(checkBundle(root, fallback)).rejects.toThrow(
     'permissions must be exactly ["storage"]',
+  );
+});
+
+test.each([
+  'mates/catalog.json',
+  'mates/icons/for-32/dots-pink.png',
+  'mates/icons/for-64/selection-blue.png',
+])('rejects exposing %s', async (resource) => {
+  const [entry] = manifest.web_accessible_resources;
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({
+      ...manifest,
+      web_accessible_resources: [{ ...entry, resources: [...entry!.resources, resource] }],
+    }),
+  );
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    'Expected only mate atlas, hover rays and head badge resources',
   );
 });
 

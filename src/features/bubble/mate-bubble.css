@@ -1,0 +1,104 @@
+@reference '../../styles/shadow.css';
+
+.mate-bubble {
+  position: fixed;
+  pointer-events: auto;
+  color: hsl(var(--popover-foreground));
+  background: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  outline: none;
+  @apply shadow-qlink-card;
+  animation: mate-bubble-in 120ms ease-out;
+}
+
+.mate-bubble[data-phase='closing'] {
+  pointer-events: none;
+  animation: mate-bubble-out 80ms ease-in forwards;
+}
+
+.mate-bubble-scroll {
+  overflow: auto;
+  border-radius: inherit;
+}
+
+.mate-bubble[data-keyboard='true'] :is(button, input, textarea):focus {
+  @apply ring-[3px] ring-ring;
+}
+
+.mate-bubble-tail {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: hsl(var(--popover));
+  border: 0 solid hsl(var(--border));
+  transform: rotate(45deg);
+}
+
+.mate-bubble[data-side='left'] {
+  --mate-from-x: -4px;
+}
+
+.mate-bubble[data-side='right'] {
+  --mate-from-x: 4px;
+}
+
+.mate-bubble[data-side='top'] {
+  --mate-from-y: -4px;
+}
+
+.mate-bubble[data-side='bottom'] {
+  --mate-from-y: 4px;
+}
+
+.mate-bubble[data-side='left'] .mate-bubble-tail {
+  left: -7px;
+  top: calc(var(--tail-offset) - 7px);
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+
+.mate-bubble[data-side='right'] .mate-bubble-tail {
+  right: -7px;
+  top: calc(var(--tail-offset) - 7px);
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+
+.mate-bubble[data-side='top'] .mate-bubble-tail {
+  top: -7px;
+  left: calc(var(--tail-offset) - 7px);
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.mate-bubble[data-side='bottom'] .mate-bubble-tail {
+  bottom: -7px;
+  left: calc(var(--tail-offset) - 7px);
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+}
+
+@keyframes mate-bubble-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--mate-from-x, 0), var(--mate-from-y, 0));
+  }
+}
+
+@keyframes mate-bubble-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mate-bubble,
+  .mate-bubble[data-phase='closing'] {
+    animation: none;
+  }
+
+  .mate-bubble[data-phase='closing'] {
+    visibility: hidden;
+  }
+}

@@ -1,0 +1,22 @@
+.toolbar-popup {
+  width: 320px;
+  color: hsl(var(--popover-foreground));
+  background: hsl(var(--popover));
+}
+
+.popup-portrait {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-block: -6px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.popup-notice {
+  padding: 8px 16px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+  font-size: 13px;
+  line-height: 18px;
+}

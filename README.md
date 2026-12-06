@@ -13,6 +13,12 @@ bun run dev
 
 `bun run build`의 스토어용 출력은 `.output/chrome-mv3-production`에 있다.
 
+## 개발용 미리보기
+
+개발 또는 e2e 빌드를 올린 뒤 `chrome://extensions`에서 익스텐션 ID를 확인한다.
+`chrome-extension://<ID>/dev-preview.html`에서 기본 컴포넌트와 스프라이트를 보고,
+`chrome-extension://<ID>/dev-isolation.html`에서 페이지 스타일과 키 입력이 Shadow DOM과 어떻게 상호작용하는지 확인한다.
+
 ## 검사
 
 ```sh
@@ -42,3 +48,12 @@ bun run tokens:check
 ```
 
 로컬에서 `bun run tokens:check`로 생성 결과를 확인하고 생성된 토큰을 함께 커밋한다. Tailwind 버전을 올리면 `bun run shadow:generate`로 Shadow 스타일의 CSS 속성 초기값도 갱신한다.
+
+## 메이트 스프라이트
+
+```sh
+bun run sync-mates --package <패키지 폴더>
+```
+
+동기화한 `public/mates/`와 `references/mate-sprite/`를 함께 커밋한다. 파일 목록과 재생 규칙은 [메이트 상태](references/mate-states.md)를 따른다.
+동기화할 때 준(`jun`)과 민(`min`)의 표시 이름과 ID를 적용한다.
