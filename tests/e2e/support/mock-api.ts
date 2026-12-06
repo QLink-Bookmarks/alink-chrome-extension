@@ -138,6 +138,43 @@ export async function startMockApi() {
         );
       return;
     }
+    if (path.startsWith('/fixture/links/')) {
+      const article = new URL('/fixture/links/article', mockOrigin);
+      article.hostname = '127.0.0.1';
+      const body =
+        path === '/fixture/links/entries'
+          ? `<title>Entry fixture</title>
+            <input aria-label="Text"><main>
+              <p><a href="${article.href}" id="article">Winter <span>camping</span> checklist</a></p>
+              <p><a href="/fixture/links/other" id="other">${'긴 글자 '.repeat(65)}</a></p>
+              <p><a href="/fixture/links/image-target" id="image"><img width="20" height="20" alt="Image description" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></a></p>
+              <p><a href="" id="empty">Empty href</a></p>
+              <p><a href="#" id="hash">Hash only</a></p>
+              <p><a href="javascript:void(0)" id="javascript">JavaScript</a></p>
+              <p><a href="mailto:team@example.test" id="mailto">Mail</a></p>
+              <p><a href="tel:1234" id="tel">Phone</a></p>
+              <p><a href="?utm_source=fixture#section" id="same">Same page</a></p>
+              <p><a href="#section" id="fragment">Same document</a></p>
+              <iframe title="Link frame" src="/fixture/links/frame"></iframe>
+              <p id="section">Outside the links</p>
+            </main>
+            <script>
+              document.addEventListener('contextmenu', (event) => {
+                document.body.dataset.contextmenu = String(event.defaultPrevented);
+                event.preventDefault();
+              });
+              document.addEventListener('keydown', (event) => {
+                document.body.dataset.keydown = event.key + ':' + event.defaultPrevented;
+              });
+            </script>`
+          : path === '/fixture/links/frame'
+            ? '<title>Link frame</title><a href="/fixture/links/frame-target">Frame link text</a>'
+            : '<title>Link destination</title><main>Link destination</main>';
+      res
+        .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        .end(`<!doctype html>${body}`);
+      return;
+    }
     if (path === '/fixture/login' || path === '/fixture/logout') {
       grace.clear();
       if (path === '/fixture/login') {

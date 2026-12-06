@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -22,7 +23,7 @@ import { describeSavedLiner, SavedLiner, type SavedLinerFolder } from '@/feature
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { urlIndexLookup, type UrlIndexResult } from '@/features/url-index/messages';
-import { isHttpUrl } from '@/lib/url/normalize-url';
+import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
 import panelCss from './auth-panel.css?inline';
@@ -35,6 +36,12 @@ type Mate = ReturnType<typeof mountMate>;
 type Input = 'pointer' | 'keyboard';
 type Phase = 'closed' | 'open' | 'closing';
 type Panel = 'auth' | 'save' | 'cannot-save';
+type FormKind = 'page' | 'link';
+type Entry =
+  | { kind: 'page' | 'same-page'; input: Input }
+  | { kind: 'link'; input: Input; target: SavePageInfoResult; result: UrlIndexResult };
+
+const linkSavedAnnouncement = (title: string, folder: string) => `링크 ${title} 저장됨, ${folder}`;
 
 interface PageSnapshot {
   url: string;
@@ -44,7 +51,7 @@ interface PageSnapshot {
 }
 
 interface FormState {
-  page: SavePageInfoResult;
+  target: SavePageInfoResult;
   revision: number;
   draft: SaveDraft;
   edited: boolean;
@@ -53,6 +60,8 @@ interface FormState {
 
 interface BubbleHandlers {
   onPress: (input: Input) => void;
+  onEntry: (entry: Entry) => void;
+  canLookupEntry: () => boolean;
   onPlacement: (character: string) => void;
   onUnavailable: () => void;
 }
@@ -85,7 +94,13 @@ function MateBubble({
   const [phase, setPhase] = useState<Phase>('closed');
   const [panel, setPanel] = useState<Panel>('auth');
   const [retrying, setRetrying] = useState(false);
-  const [form, setForm] = useState<FormState>();
+  const [formKind, setFormKind] = useState<FormKind>('page');
+  const [pageForm, setPageForm] = useState<FormState>();
+  const [linkForm, setLinkForm] = useState<FormState>();
+  const [entryFocus, setEntryFocus] = useState(0);
+  const focusedEntry = useRef(0);
+  const form = formKind === 'page' ? pageForm : linkForm;
+  const setForm = formKind === 'page' ? setPageForm : setLinkForm;
   const [optimisticSave, setOptimisticSave] = useState<{
     revision: number;
     primary: SavedLinerFolder;
@@ -94,7 +109,11 @@ function MateBubble({
   const [announcement, setAnnouncement] = useState<{ revision: number; text: string }>();
   const { body } = mate;
   const [available, setAvailable] = useState(() => !body.parentElement?.hidden);
-  const [pending, setPending] = useState<{ revision: number; kind: SaveLinkRequest['kind'] }>();
+  const [pending, setPending] = useState<{
+    revision: number;
+    formKind: FormKind;
+    kind: SaveLinkRequest['kind'];
+  }>();
   const saving = useRef(false);
   const [seenAuth, setSeenAuth] = useState(page.authRevision);
   const dialog = useRef<HTMLDivElement>(null);
@@ -104,6 +123,9 @@ function MateBubble({
   const liner = useRef<HTMLDivElement>(null);
   const arrangeLiner = useRef<() => void>(undefined);
   const restoreSavedFocus = useRef(false);
+  const openedFrom = useRef<{ kind: 'mate' } | { kind: 'entry'; previous: Element | null }>({
+    kind: 'mate',
+  });
   const keyboardFocus = useRef(false);
   const keyboardOpened = useRef(false);
   const titleId = useId();
@@ -126,19 +148,49 @@ function MateBubble({
   const shadow = root.getRootNode() as ShadowRoot;
   const autoClosing =
     (status === 'signed-in' && panel === 'auth') ||
-    (formPanel && form && (form.revision !== page.revision || (saved && !form.edited && !pending)));
+    (formPanel &&
+      form &&
+      (form.revision !== page.revision ||
+        (formKind === 'page' && saved && !form.edited && !pending)));
+
+  const returnEntryFocus = useCallback(
+    (afterPointerDown = false) => {
+      const opener = openedFrom.current;
+      if (opener.kind !== 'entry' || !dialog.current?.contains(shadow.activeElement)) return;
+      const previous = opener.previous;
+      if (!(previous instanceof HTMLElement || previous instanceof SVGElement)) return;
+      const restore = () => {
+        if (previous.isConnected && previous.ownerDocument === document) {
+          previous.focus({ preventScroll: true });
+        }
+      };
+      if (afterPointerDown) {
+        window.setTimeout(() => {
+          if (document.activeElement === document.body) restore();
+        }, 0);
+      } else {
+        restore();
+      }
+    },
+    [shadow],
+  );
 
   if (opened && autoClosing) setPhase('closing');
-  if (phase === 'closed' && form && form.revision !== page.revision) setForm(undefined);
+  if (phase === 'closed') {
+    if (pageForm && pageForm.revision !== page.revision) setPageForm(undefined);
+    if (linkForm && linkForm.revision !== page.revision) setLinkForm(undefined);
+  }
   if (seenAuth !== page.authRevision) {
     setSeenAuth(page.authRevision);
-    setForm(undefined);
+    setPageForm(undefined);
+    setLinkForm(undefined);
   }
   if (optimisticSave && (!optimistic || page.result.status === 'saved'))
     setOptimisticSave(undefined);
   if (opened && status !== 'signed-in' && panel !== 'auth') {
     setPanel('auth');
-    setForm(undefined);
+    setPageForm(undefined);
+    setLinkForm(undefined);
   }
 
   useLayoutEffect(() => {
@@ -185,11 +237,12 @@ function MateBubble({
 
   useLayoutEffect(() => {
     if (phase === 'closing' && autoClosing) {
-      if (dialog.current?.contains(shadow.activeElement))
+      if (openedFrom.current.kind === 'entry') returnEntryFocus();
+      else if (dialog.current?.contains(shadow.activeElement))
         focus(body, formPanel && keyboardOpened.current);
       mate.releasePressPose();
     }
-  }, [autoClosing, body, formPanel, mate, phase, shadow]);
+  }, [autoClosing, body, formPanel, mate, phase, returnEntryFocus, shadow]);
 
   useLayoutEffect(() => {
     if (optimistic) mate.setLinkLook(optimistic.primary.folderId === null ? 'no-folder' : 'folder');
@@ -207,43 +260,105 @@ function MateBubble({
         .finally(() => setRetrying(false));
     }
 
+    function open(input: Input, opener: 'mate' | 'entry') {
+      if (opened) return;
+      const active = document.activeElement;
+      const previous = active === shadow.host ? shadow.activeElement : active;
+      if (opener === 'mate') openedFrom.current = { kind: 'mate' };
+      else if (phase !== 'closing' || !dialog.current?.contains(previous)) {
+        openedFrom.current = { kind: 'entry', previous };
+      }
+      mate.poseForPress(true);
+      keyboardFocus.current = input === 'keyboard';
+      keyboardOpened.current = keyboardFocus.current;
+      setPhase('open');
+    }
+
+    function close(input: Input) {
+      if (openedFrom.current.kind === 'entry') returnEntryFocus();
+      else focus(body, input === 'keyboard');
+      mate.releasePressPose();
+      setPhase('closing');
+    }
+
+    function showForm(kind: FormKind, target?: SavePageInfoResult) {
+      setPanel('save');
+      setFormKind(kind);
+      const current = kind === 'page' ? pageForm : linkForm;
+      const normalized = target && normalizeUrl(target.url);
+      if (
+        current?.revision === page.revision &&
+        (!target ||
+          current.target.url === target.url ||
+          (normalized && normalizeUrl(current.target.url) === normalized))
+      )
+        return;
+      const info = target ?? readPageInfo();
+      const setDraft = kind === 'page' ? setPageForm : setLinkForm;
+      setDraft({
+        target: info,
+        revision: page.revision,
+        draft: createSaveDraft(info.title),
+        edited: false,
+        failed: false,
+      });
+    }
+
+    function showPage(input: Input, opener: 'mate' | 'entry') {
+      if (status === 'signed-in' && pending?.revision === page.revision) {
+        open(input, opener);
+        setPanel('save');
+        setFormKind(pending.formKind);
+        return;
+      }
+      if (status === 'signed-in' && saved && isHttpUrl(location.href)) {
+        if (!opened) mate.poseForPress(false);
+        return;
+      }
+      open(input, opener);
+      if (status !== 'signed-in') {
+        setPanel('auth');
+        confirm();
+      } else if (!isHttpUrl(location.href)) {
+        setPanel('cannot-save');
+      } else {
+        showForm('page');
+      }
+    }
+
     return connect({
       onPress(input) {
         if (!opened) {
-          if (status === 'signed-in' && saved && isHttpUrl(location.href)) {
-            mate.poseForPress(false);
-            return;
-          }
-          mate.poseForPress(true);
-          keyboardFocus.current = input === 'keyboard';
-          keyboardOpened.current = keyboardFocus.current;
-          setPhase('open');
-          if (status !== 'signed-in') {
-            setPanel('auth');
-            confirm();
-          } else if (!isHttpUrl(location.href)) {
-            setPanel('cannot-save');
-          } else {
-            setPanel('save');
-            if (form?.revision !== page.revision) {
-              const current = readPageInfo();
-              setForm({
-                page: current,
-                revision: page.revision,
-                draft: createSaveDraft(current.title),
-                edited: false,
-                failed: false,
-              });
-            }
-          }
+          showPage(input, 'mate');
         } else if (failed) {
           keyboardFocus.current = input === 'keyboard';
           focus(dialog.current!, keyboardFocus.current);
           confirm();
         } else {
-          focus(body, input === 'keyboard');
-          mate.releasePressPose();
-          setPhase('closing');
+          close(input);
+        }
+      },
+      canLookupEntry: () => status === 'signed-in' && !saving.current,
+      onEntry(entry) {
+        const { input } = entry;
+        if (entry.kind === 'page' && opened) {
+          close(input);
+          return;
+        }
+        if (saving.current && status === 'signed-in') {
+          if (!opened && (entry.kind === 'page' || pending?.revision === page.revision))
+            showPage(input, 'entry');
+          return;
+        }
+        if (entry.kind === 'link' && status === 'signed-in') {
+          open(input, 'entry');
+          showForm('link', entry.target);
+        } else if (!opened || (entry.kind === 'same-page' && status === 'signed-in')) {
+          showPage(input, 'entry');
+        }
+        if (opened && status === 'signed-in' && (entry.kind === 'link' || !saved)) {
+          keyboardFocus.current = input === 'keyboard';
+          setEntryFocus((current) => current + 1);
         }
       },
       onPlacement(nextCharacter) {
@@ -255,11 +370,28 @@ function MateBubble({
       onUnavailable() {
         setAvailable(false);
         if (!opened) return;
+        returnEntryFocus();
         mate.releasePressPose();
         setPhase('closed');
       },
     });
-  }, [body, connect, failed, form, mate, opened, page.revision, recheck, saved, status]);
+  }, [
+    body,
+    connect,
+    failed,
+    linkForm,
+    mate,
+    opened,
+    page.revision,
+    pageForm,
+    pending,
+    phase,
+    recheck,
+    returnEntryFocus,
+    saved,
+    shadow,
+    status,
+  ]);
 
   useLayoutEffect(() => {
     if (!opened) return;
@@ -306,13 +438,21 @@ function MateBubble({
 
   useLayoutEffect(() => {
     const element = dialog.current;
-    if (!opened || !element || (shadow.activeElement && shadow.activeElement !== element)) return;
+    const refocus = entryFocus !== focusedEntry.current;
+    focusedEntry.current = entryFocus;
+    if (
+      !opened ||
+      !element ||
+      (!refocus && shadow.activeElement && shadow.activeElement !== element)
+    )
+      return;
     const target =
       element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
       element.querySelector('button') ??
       element;
+    if (refocus) element.dataset.keyboard = String(keyboardFocus.current);
     focus(target, keyboardFocus.current);
-  }, [checking, formPanel, opened, shadow]);
+  }, [checking, entryFocus, formPanel, opened, shadow]);
 
   useEffect(() => {
     if (!opened) return;
@@ -328,6 +468,7 @@ function MateBubble({
         element.querySelector('.save-provider-picker [aria-expanded="true"]')
       )
         return;
+      returnEntryFocus(true);
       mate.releasePressPose();
       setPhase('closing');
     }
@@ -338,7 +479,7 @@ function MateBubble({
     document.addEventListener('visibilitychange', handleReturn, { signal });
     window.addEventListener('focus', handleReturn, { signal });
     return () => listeners.abort();
-  }, [body, mate, opened, recheck, shadow]);
+  }, [body, mate, opened, recheck, returnEntryFocus, shadow]);
 
   useLayoutEffect(() => {
     if (phase !== 'closing') return;
@@ -353,16 +494,16 @@ function MateBubble({
       !form ||
       saving.current ||
       form.revision !== attempt.revision ||
-      request.url !== attempt.url
+      request.url !== (formKind === 'link' ? form.target.url : attempt.url)
     )
       return;
     saving.current = true;
-    setPending({ revision: attempt.revision, kind: request.kind });
+    setPending({ revision: attempt.revision, formKind, kind: request.kind });
     setForm({ ...form, failed: false });
 
     try {
       let result = attempt.result;
-      if (result.status === 'unknown') {
+      if (formKind === 'page' && result.status === 'unknown') {
         const current: UrlIndexResult | undefined = await browser.runtime
           .sendMessage({ type: urlIndexLookup, url: request.url })
           .catch(() => undefined);
@@ -370,8 +511,10 @@ function MateBubble({
         const latest = getPage().result;
         result = latest.status === 'saved' ? latest : (current ?? latest);
       }
-      if (result.status === 'saved') {
-        restoreSavedFocus.current = !!dialog.current?.contains(shadow.activeElement);
+      if (formKind === 'page' && result.status === 'saved') {
+        returnEntryFocus();
+        restoreSavedFocus.current =
+          openedFrom.current.kind === 'mate' && !!dialog.current?.contains(shadow.activeElement);
         mate.setLinkLook(result.primary.folderId === null ? 'no-folder' : 'folder');
         setOptimisticSave({
           revision: attempt.revision,
@@ -392,25 +535,41 @@ function MateBubble({
       if (reply?.status === 'saved') {
         if (samePage) {
           const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
-          const indexedFolder =
-            currentPage.result.status === 'saved'
-              ? [currentPage.result.primary, ...currentPage.result.others].find(
-                  ({ folderId }) => folderId === reply.folderId,
-                )
-              : undefined;
-          const primary = indexedFolder ?? {
-            folderId: reply.folderId,
-            name: folder?.name ?? null,
-            emoji: folder?.emoji ?? null,
-            isShared: false,
-          };
-          if (currentPage.result.status !== 'saved') {
-            mate.setLinkLook(reply.folderId === null ? 'no-folder' : 'folder');
-            setOptimisticSave({ revision: attempt.revision, primary, othersCount: 0 });
-          }
-          restoreSavedFocus.current = !!dialog.current?.contains(shadow.activeElement);
-          if (!restoreSavedFocus.current) {
-            setAnnouncement({ revision: attempt.revision, text: describeSavedLiner(primary) });
+          returnEntryFocus();
+          if (formKind === 'link') {
+            if (
+              openedFrom.current.kind === 'mate' &&
+              dialog.current?.contains(shadow.activeElement)
+            ) {
+              focus(body, keyboardOpened.current);
+            }
+            setAnnouncement({
+              revision: attempt.revision,
+              text: linkSavedAnnouncement(request.title, folder?.name ?? '미분류'),
+            });
+          } else {
+            const indexedFolder =
+              currentPage.result.status === 'saved'
+                ? [currentPage.result.primary, ...currentPage.result.others].find(
+                    ({ folderId }) => folderId === reply.folderId,
+                  )
+                : undefined;
+            const primary = indexedFolder ?? {
+              folderId: reply.folderId,
+              name: folder?.name ?? null,
+              emoji: folder?.emoji ?? null,
+              isShared: false,
+            };
+            if (currentPage.result.status !== 'saved') {
+              mate.setLinkLook(reply.folderId === null ? 'no-folder' : 'folder');
+              setOptimisticSave({ revision: attempt.revision, primary, othersCount: 0 });
+            }
+            restoreSavedFocus.current =
+              openedFrom.current.kind === 'mate' &&
+              !!dialog.current?.contains(shadow.activeElement);
+            if (!restoreSavedFocus.current) {
+              setAnnouncement({ revision: attempt.revision, text: describeSavedLiner(primary) });
+            }
           }
           setForm((current) => current && { ...current, revision: -1 });
           mate.releasePressPose();
@@ -433,7 +592,8 @@ function MateBubble({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
-      focus(body, true);
+      if (openedFrom.current.kind === 'entry') returnEntryFocus();
+      else focus(body, true);
       mate.releasePressPose();
       setPhase('closing');
     } else if (event.key === 'Tab') {
@@ -498,11 +658,17 @@ function MateBubble({
             <div>
               {formPanel && form ? (
                 <SaveForm
-                  page={form.page}
+                  key={form.target.url}
+                  page={form.target}
+                  target={formKind}
                   draft={form.draft}
                   options={options}
                   unknown={page.result.status === 'unknown' && !optimistic}
-                  saving={pending?.revision === form.revision ? pending.kind : undefined}
+                  saving={
+                    pending?.revision === form.revision && pending.formKind === formKind
+                      ? pending.kind
+                      : undefined
+                  }
                   submitBlocked={!!pending}
                   failed={form.failed}
                   titleId={titleId}
@@ -589,6 +755,8 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
   );
   return {
     handlePress: (input: Input) => handlers?.onPress(input),
+    handleEntry: (entry: Entry) => handlers?.onEntry(entry),
+    canLookupEntry: () => handlers?.canLookupEntry(),
     handlePlacement: (nextCharacter: string) => handlers?.onPlacement(nextCharacter),
     handleUnavailable: () => handlers?.onUnavailable(),
     handleLinkResult: (result: UrlIndexResult) => updatePage({ ...page, result }),

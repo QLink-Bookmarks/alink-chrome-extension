@@ -23,6 +23,22 @@
   white-space: nowrap;
 }
 
+.save-form-link-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.save-form-link-header svg {
+  flex: none;
+}
+
+.save-form-link-label {
+  @apply sr-only;
+}
+
 .cannot-save-panel {
   padding: 16px;
   font-size: 14px;

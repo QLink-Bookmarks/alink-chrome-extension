@@ -10,7 +10,8 @@ import {
   readMatePosition,
   type MatePosition,
 } from '@/features/mate/position';
-import { savePageInfo } from '@/features/save/messages';
+import { resolveLinkTarget, trackLinkTargets } from '@/features/save/link-target';
+import { saveEntry, savePageInfo, type SaveEntryMessage } from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
 import {
   urlIndexChanged,
@@ -68,6 +69,7 @@ export default defineContentScript({
       },
     });
     if (ctx.isInvalid) return;
+    const linkTargets = trackLinkTargets(ctx.signal);
 
     const stored: Record<string, unknown> = {};
     let position = readMatePosition(undefined);
@@ -79,7 +81,53 @@ export default defineContentScript({
     let positionChangedDuringMove = false;
     let ready = false;
     let lookupRevision = 0;
+    let entryRevision = 0;
     let pageUrl = location.href;
+
+    async function handleSaveEntry(message: SaveEntryMessage) {
+      const mate = ui.mounted?.value;
+      const stage = mate?.body.parentElement;
+      if (!mate || !stage || stage.hidden || stage.dataset.state === 'dragging') return;
+      const revision = ++entryRevision;
+      if (message.entry === 'page') {
+        mate.bubble.handleEntry({ kind: 'page', input: 'keyboard' });
+        return;
+      }
+
+      const input = message.entry === 'menu-link' ? 'pointer' : 'keyboard';
+      const candidate =
+        message.entry === 'menu-link'
+          ? linkTargets.readMenuLink(message.url)
+          : linkTargets.readHoveredLink();
+      const url = location.href;
+      const target = candidate && resolveLinkTarget(candidate, url);
+      if (!target) return;
+      if (target.kind === 'page') {
+        mate.bubble.handleEntry({ kind: 'same-page', input });
+        return;
+      }
+
+      const result: UrlIndexResult | undefined = mate.bubble.canLookupEntry()
+        ? await browser.runtime
+            .sendMessage({ type: urlIndexLookup, url: target.url })
+            .catch(() => undefined)
+        : undefined;
+      if (
+        ctx.isInvalid ||
+        revision !== entryRevision ||
+        url !== location.href ||
+        mate !== ui.mounted?.value ||
+        stage.hidden ||
+        stage.dataset.state === 'dragging'
+      )
+        return;
+      mate.bubble.handleEntry({
+        kind: 'link',
+        input,
+        target,
+        result: result ?? { status: 'unknown' },
+      });
+    }
 
     async function refreshLinkLook() {
       const request = ++lookupRevision;
@@ -188,6 +236,14 @@ export default defineContentScript({
         return;
       }
       if (sender.tab) return;
+      if (message.type === saveEntry) {
+        if (message.entry === 'page' || message.entry === 'cursor-link') {
+          void handleSaveEntry({ type: saveEntry, entry: message.entry });
+        } else if (message.entry === 'menu-link' && typeof message.url === 'string') {
+          void handleSaveEntry({ type: saveEntry, entry: 'menu-link', url: message.url });
+        }
+        return;
+      }
       if (message.type === savePageInfo) {
         if (isHttpUrl(location.href) && document.contentType !== 'application/pdf') {
           sendResponse(readPageInfo());
@@ -196,6 +252,7 @@ export default defineContentScript({
       }
       if (message.type === 'auth/changed' || message.type === urlIndexChanged) {
         if (message.type === 'auth/changed') {
+          entryRevision++;
           ui.mounted?.value?.setLinkLook('unknown');
           ui.mounted?.value?.bubble.handleAuthChange();
         }
