@@ -90,6 +90,11 @@ test('opens the page form by shortcut, restores page focus and keeps mate focus 
   await expect(dialog(page)).toHaveCount(0);
   await expect(outside(page)).toBeFocused();
   await mate(page).focus();
+  await pageShortcut(page);
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(mate(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(title(page)).toBeFocused();
   await page.keyboard.press('Escape');

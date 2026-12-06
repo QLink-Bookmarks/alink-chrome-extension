@@ -160,7 +160,9 @@ function MateBubble({
       const previous = opener.previous;
       if (!(previous instanceof HTMLElement || previous instanceof SVGElement)) return;
       const restore = () => {
-        if (document.contains(previous)) previous.focus({ preventScroll: true });
+        if (previous.isConnected && previous.ownerDocument === document) {
+          previous.focus({ preventScroll: true });
+        }
       };
       if (afterPointerDown) {
         window.setTimeout(() => {
@@ -265,7 +267,7 @@ function MateBubble({
       else if (phase !== 'closing' || previous !== shadow.host) {
         openedFrom.current = {
           kind: 'entry',
-          previous: previous === shadow.host ? null : previous,
+          previous: previous === shadow.host ? shadow.activeElement : previous,
         };
       }
       mate.poseForPress(true);
@@ -537,6 +539,12 @@ function MateBubble({
           const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
           returnEntryFocus();
           if (formKind === 'link') {
+            if (
+              openedFrom.current.kind === 'mate' &&
+              dialog.current?.contains(shadow.activeElement)
+            ) {
+              focus(body, keyboardOpened.current);
+            }
             setAnnouncement({
               revision: attempt.revision,
               text: linkSavedAnnouncement(request.title, folder?.name ?? '미분류'),
