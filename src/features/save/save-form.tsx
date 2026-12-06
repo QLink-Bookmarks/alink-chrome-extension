@@ -476,7 +476,7 @@ export function SaveForm({
             return (
               <Button
                 key={kind}
-                className={kind === 'save' && hasAi ? 'save-subtle' : 'save-solid'}
+                className={kind === 'save' && hasAi ? 'save-subtle' : undefined}
                 aria-busy={busy || undefined}
                 aria-disabled={busy || undefined}
                 disabled={!busy && !canSubmit}

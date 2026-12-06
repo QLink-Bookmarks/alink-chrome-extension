@@ -3,11 +3,13 @@ import type { MatePosition } from '../../src/features/mate/position';
 import {
   dialog,
   expect,
+  expectSaveInputFocus,
   login,
   mate,
   mockOrigin,
   stage,
   test,
+  themeColor,
   worker,
 } from './support/bubble-fixture';
 import { mockSaveProviders } from './support/mock-api';
@@ -76,7 +78,7 @@ test('opens with the page title and default folder, and supports the form keyboa
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toHaveAccessibleName('localhost');
   await expect(titleInput(page)).toHaveValue('OG title');
-  await expect(titleInput(page)).toBeFocused();
+  await expectSaveInputFocus(titleInput(page));
   await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await expect(stage(page)).toHaveAttribute('data-state', 'active');
   await expect(stage(page).locator('[style*="selection-"]')).toHaveCount(0);
@@ -84,7 +86,7 @@ test('opens with the page title and default folder, and supports the form keyboa
   await expect(aiButton(page)).toBeEnabled();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(folderButton(page)).toBeFocused();
+  await expectSaveInputFocus(folderButton(page));
   await expect(folderButton(page)).toHaveAccessibleName('폴더, 미분류');
   await page.keyboard.press('ArrowDown');
   const folderList = dialog(page).getByRole('listbox');
@@ -109,6 +111,13 @@ test('opens with the page title and default folder, and supports the form keyboa
     await expect(target).toBeFocused();
   }
   await expect(toggle).not.toBeChecked();
+  await memoButton(page).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
+  await expectSaveInputFocus(dialog(page).getByRole('textbox', { name: '메모' }));
+  await page.keyboard.press('Tab');
+  await expectSaveInputFocus(dialog(page).getByRole('textbox', { name: '액션' }));
+  await memoButton(page).click();
   await expect(providerButton(page)).toHaveText('Claude기본');
   await expect(providerButton(page).locator('[data-provider-logo="claude"] svg')).toBeVisible();
   await providerButton(page).click();
@@ -681,11 +690,9 @@ test('uses all three accents in both themes and keeps save feedback still with r
         await page.emulateMedia({ colorScheme: theme });
         const root = page.locator(`[data-accent="${accent}"][data-theme="${theme}"]`);
         await expect(root.locator('.save-form')).toBeVisible();
-        const solid = await saveButton(page).evaluate((button) => {
-          const style = getComputedStyle(button);
-          return { color: style.color, background: style.backgroundColor };
-        });
-        expect(solid.color).not.toBe(solid.background);
+        const filled = aiButton(page);
+        await expect(filled).toHaveCSS('background-color', await themeColor(filled, '--primary'));
+        await expect(filled).toHaveCSS('color', await themeColor(filled, '--primary-foreground'));
         await expect(folderButton(page)).toHaveCSS('border-top-width', '1px');
       }
     }

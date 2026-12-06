@@ -21,7 +21,8 @@
   border-radius: inherit;
 }
 
-.mate-bubble[data-keyboard='true'] :is(button, input, textarea):focus {
+.mate-bubble[data-keyboard='true']
+  button:focus:not(:where(.save-folder [aria-haspopup='listbox'])) {
   @apply ring-[3px] ring-ring;
 }
 

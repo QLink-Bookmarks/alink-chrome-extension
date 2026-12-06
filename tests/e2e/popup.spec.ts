@@ -3,6 +3,7 @@ import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import {
   checking,
   expect,
+  expectSaveInputFocus,
   failedTitle,
   login,
   mate,
@@ -11,6 +12,7 @@ import {
   openPage,
   popupUrl,
   test,
+  themeColor,
   title,
   webOrigin,
   worker,
@@ -262,20 +264,28 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   await expect(popup.locator('.popup-notice')).toHaveText('메이트가 숨겨져 있어요');
   await expect(popup.locator('.save-form-header .popup-portrait')).toHaveCSS('width', '32px');
   await expect(input(popup)).toHaveValue('OG popup title');
-  await expect(input(popup)).toBeFocused();
-  await expect(input(popup)).toHaveCSS('box-shadow', /0px 0px 0px 0px/);
+  await expectSaveInputFocus(input(popup));
+  const button = save(popup);
+  await expect(button).toHaveCSS('background-color', await themeColor(button, '--primary'));
+  await expect(button).toHaveCSS('color', await themeColor(button, '--primary-foreground'));
   expect(
     await input(popup).evaluate(
       (element: HTMLInputElement) => element.selectionStart === element.selectionEnd,
     ),
   ).toBe(true);
   await input(popup).press('Enter');
+  await popup.keyboard.press('Tab');
+  await expectSaveInputFocus(popup.getByRole('button', { name: '폴더, 미분류' }));
   await input(popup).fill('Edited popup title');
   await popup.getByRole('button', { name: '폴더, 미분류' }).click();
   await popup.getByRole('option', { name: folder.name }).click();
   await popup.getByRole('button', { name: /^메모·액션/ }).click();
+  const memo = popup.getByRole('textbox', { name: '메모' });
+  await memo.click();
+  await expectSaveInputFocus(memo);
   const action = popup.getByRole('textbox', { name: '액션' });
   await action.fill('Read again');
+  await expectSaveInputFocus(action);
   await action.press('Enter');
   expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
 

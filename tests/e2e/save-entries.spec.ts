@@ -3,11 +3,13 @@ import type { SaveEntryMessage } from '../../src/features/save/messages';
 import {
   dialog,
   expect,
+  expectSaveInputFocus,
   login,
   mate,
   mockOrigin,
   stage,
   test,
+  themeColor,
   worker,
 } from './support/bubble-fixture';
 import { mockSaveProviders } from './support/mock-api';
@@ -146,9 +148,8 @@ test('uses the hovered text, image URL and the matched context menu text with en
   await expect(icon).toHaveAttribute('aria-hidden', 'true');
   await expect(icon).toHaveCSS('width', '12px');
   await expect(title(page)).toHaveValue(articleTitle);
-  await expect(title(page)).toBeFocused();
+  await expectSaveInputFocus(title(page));
   await expect(dialog(page)).toHaveAttribute('data-keyboard', 'true');
-  const ring = await title(page).evaluate((element) => getComputedStyle(element).boxShadow);
   await page.keyboard.press('Escape');
   await expect(outside(page)).toBeFocused();
   await openCursorLink(page, '#image img');
@@ -161,9 +162,8 @@ test('uses the hovered text, image URL and the matched context menu text with en
   await outside(page).focus();
   await sendEntry(page, { type: 'save/entry', entry: 'menu-link', url: article.href });
   await expect(title(page)).toHaveValue(articleTitle);
-  await expect(title(page)).toBeFocused();
   await expect(dialog(page)).toHaveAttribute('data-keyboard', 'false');
-  await expect(title(page)).not.toHaveCSS('box-shadow', ring);
+  await expectSaveInputFocus(title(page));
   await page.locator('#section').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(outside(page)).toBeFocused();
@@ -464,10 +464,14 @@ test.describe('saved link confirmation', () => {
     }
 
     await openCursorLink(page);
+    const button = confirmSave(page);
+    const ring = await themeColor(button, '--ring');
     for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
       await page.keyboard.press(key);
-      await expect(confirmSave(page)).toBeFocused();
-      await expect(confirmSave(page)).not.toHaveCSS('box-shadow', 'none');
+      await expect(button).toBeFocused();
+      await expect
+        .poll(() => button.evaluate((element) => getComputedStyle(element).boxShadow))
+        .toContain(`${ring} 0px 0px 0px 3px`);
     }
     await page.keyboard.press('Space');
     await expect(title(page)).toBeFocused();
@@ -643,18 +647,9 @@ test.describe('saved link confirmation', () => {
         await expect(card).toHaveCSS('border-top-width', '1px');
         await expect(card).toHaveCSS('box-shadow', 'none');
         await expect(confirmSave(page)).toHaveCSS('box-shadow', 'none');
-        const fill = await confirmSave(page).evaluate(
-          (element, token) => {
-            const swatch = document.createElement('span');
-            swatch.style.color = `hsl(var(${token}))`;
-            element.after(swatch);
-            const color = getComputedStyle(swatch).color;
-            swatch.remove();
-            return color;
-          },
-          theme === 'light' ? '--accent-foreground' : '--primary',
-        );
-        await expect(confirmSave(page)).toHaveCSS('background-color', fill);
+        const button = confirmSave(page);
+        await expect(button).toHaveCSS('background-color', await themeColor(button, '--primary'));
+        await expect(button).toHaveCSS('color', await themeColor(button, '--primary-foreground'));
       }
     }
     await page.keyboard.press('Escape');

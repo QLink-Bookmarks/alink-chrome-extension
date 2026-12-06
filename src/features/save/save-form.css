@@ -51,16 +51,6 @@
   min-width: 0;
 }
 
-.mate-bubble[data-keyboard='false'] .save-form :is(input, textarea):focus {
-  @apply ring-0;
-}
-
-.mate-bubble[data-keyboard='false']
-  .save-form
-  :is(input, textarea):focus:not([aria-invalid='true']) {
-  @apply border-input;
-}
-
 .save-label {
   color: hsl(var(--muted-foreground));
   font-size: 12px;
@@ -424,10 +414,6 @@
 
 [data-theme='light'][data-accent='pink'] .save-buttons .save-subtle:not(:disabled) {
   color: #c20047;
-}
-
-[data-theme='light'] .save-buttons .save-solid:not(:disabled) {
-  background: hsl(var(--accent-foreground));
 }
 
 .save-buttons button:disabled {
