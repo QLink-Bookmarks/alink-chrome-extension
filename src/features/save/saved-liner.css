@@ -23,20 +23,62 @@
   background: hsl(var(--popover));
   font-size: 12px;
   line-height: 16px;
+  text-decoration: none;
+  cursor: pointer;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transition:
     opacity 120ms,
-    visibility 120ms;
+    max-width 120ms,
+    background-color 120ms;
 }
 
 .saved-liner[data-shown='true'] {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
-.saved-liner[data-link] {
+.saved-liner[data-surface='mate']:is(:hover, :active) {
+  background-color: hsl(var(--accent));
+}
+
+[data-theme='dark'] .saved-liner[data-surface='mate'] {
+  isolation: isolate;
+  background-color: hsl(var(--popover));
+}
+
+[data-theme='dark'] .saved-liner[data-surface='mate']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(hsl(var(--accent) / 0.5), hsl(var(--accent) / 0.5));
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+[data-theme='dark'] .saved-liner[data-surface='mate']:is(:hover, :active)::before {
+  opacity: 1;
+}
+
+.saved-liner[data-surface='mate']:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 0;
+}
+
+.saved-liner-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 2px;
+  border-radius: 50%;
+  background: hsl(var(--success-text));
+}
+
+.saved-liner[data-surface='mate'][data-link]:not([data-collapsing]) {
   max-width: min(300px, calc(100% - 16px));
 }
 
@@ -44,12 +86,25 @@
   min-width: calc-size(max-content, min(size, 72px));
 }
 
-.saved-liner :is(.saved-liner-link-title, .saved-liner-link-icon) {
+.saved-liner-link-title {
   flex: none;
+  max-width: calc-size(max-content, size);
+  overflow: hidden;
+  font-weight: 600;
+  transition:
+    max-width 120ms,
+    margin-inline-end 120ms,
+    opacity 120ms;
 }
 
-.saved-liner-link-icon {
-  color: hsl(var(--muted-foreground));
+.saved-liner[data-collapsing] .saved-liner-link-title {
+  max-width: calc-size(max-content, 0px);
+  margin-inline-end: -4px;
+  opacity: 0;
+}
+
+.saved-liner[data-leaving] {
+  opacity: 0;
 }
 
 @starting-style {
@@ -96,7 +151,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .saved-liner[data-surface='mate'] {
+  .saved-liner[data-surface='mate'],
+  [data-theme='dark'] .saved-liner[data-surface='mate']::before,
+  .saved-liner-link-title {
     transition: none;
   }
 }

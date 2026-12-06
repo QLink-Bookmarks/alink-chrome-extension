@@ -1,9 +1,8 @@
 import { browser } from 'wxt/browser';
+import { webOrigin } from '@/lib/web-origin';
 import { registerMessageHandler } from './router';
 
 const signInTabKey = 'auth.signInTabId';
-const webOrigin =
-  import.meta.env.MODE === 'production' ? 'https://archivelink.app' : 'https://dev.archivelink.app';
 let opening: Promise<void> | undefined;
 let tabState = Promise.resolve();
 

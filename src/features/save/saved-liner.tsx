@@ -1,23 +1,31 @@
-import { Link, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import type { Ref } from 'react';
 import type { SavedFolder } from '@/features/url-index/messages';
+import { linkDetailUrl } from '@/lib/web-origin';
 
-export type SavedLinerFolder = Pick<SavedFolder, 'folderId' | 'name' | 'emoji' | 'isShared'>;
+export type SavedLinerFolder = Pick<
+  SavedFolder,
+  'linkId' | 'folderId' | 'name' | 'emoji' | 'isShared'
+>;
 
 interface SavedLinerProps {
   folder: SavedLinerFolder;
   othersCount?: number;
-  ref?: Ref<HTMLDivElement>;
   tabIndex?: number;
 }
 
 type MateLinerProps = SavedLinerProps & {
   surface: 'mate';
+  ref?: Ref<HTMLAnchorElement>;
   link?: { title: string };
   shown: boolean;
+  collapsing?: boolean;
+  leaving?: boolean;
+  onOpen: (linkId: number) => void;
+  onInteraction?: (target: 'hovered' | 'focused', active: boolean) => void;
 };
 
-type PopupLinerProps = SavedLinerProps & { surface: 'popup' };
+type PopupLinerProps = SavedLinerProps & { surface: 'popup'; ref?: Ref<HTMLDivElement> };
 
 export function describeSavedLiner({ name, isShared }: SavedLinerFolder, othersCount = 0) {
   const folder = `${isShared ? '공유 폴더 ' : ''}${name ?? '미분류'}`;
@@ -37,18 +45,10 @@ export function shortenLinkTitle(title: string) {
 }
 
 export function SavedLiner(props: MateLinerProps | PopupLinerProps) {
-  const { folder, othersCount = 0, surface, ref, tabIndex } = props;
+  const { folder, othersCount = 0, surface, tabIndex, ref } = props;
   const link = surface === 'mate' ? props.link : undefined;
   const content = (
     <>
-      {link && (
-        <>
-          <Link className="saved-liner-link-icon" size={12} aria-hidden="true" />
-          <span className="saved-liner-link-title">링크({shortenLinkTitle(link.title)})</span>
-        </>
-      )}
-      <strong>저장됨</strong>
-      <span className="saved-liner-separator">·</span>
       <span className="saved-liner-emoji">
         {folder.emoji ?? (folder.folderId === null ? '🗂️' : '📁')}
       </span>
@@ -63,22 +63,53 @@ export function SavedLiner(props: MateLinerProps | PopupLinerProps) {
       <div ref={ref} className="saved-liner" data-surface="popup" tabIndex={tabIndex}>
         <span className="saved-liner-description">{describeSavedLiner(folder, othersCount)}</span>
         <span className="saved-liner-content" aria-hidden="true">
+          <strong>저장됨</strong>
+          <span className="saved-liner-separator">·</span>
           {content}
         </span>
       </div>
     );
   }
 
+  const { shown, collapsing, leaving, onOpen, onInteraction } = props;
   return (
-    <div
+    <a
       ref={ref}
       className="saved-liner saved-liner-content"
       data-surface="mate"
       data-link={link ? true : undefined}
-      data-shown={props.shown}
-      aria-hidden="true"
+      data-shown={shown}
+      data-collapsing={collapsing || undefined}
+      data-leaving={leaving || undefined}
+      href={linkDetailUrl(folder.linkId)}
+      target="_blank"
+      rel="noopener noreferrer"
+      inert={!shown}
+      tabIndex={tabIndex}
+      aria-label={
+        link ? describeLinkSavedLiner(link.title, folder) : describeSavedLiner(folder, othersCount)
+      }
+      onClick={(event) => {
+        if (
+          !event.isTrusted ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        onOpen(folder.linkId);
+      }}
+      onPointerEnter={() => onInteraction?.('hovered', true)}
+      onPointerLeave={() => onInteraction?.('hovered', false)}
+      onFocus={() => onInteraction?.('focused', true)}
+      onBlur={() => onInteraction?.('focused', false)}
     >
+      <span className="saved-liner-dot" aria-hidden="true" />
+      {link && <span className="saved-liner-link-title">{shortenLinkTitle(link.title)}</span>}
       {content}
-    </div>
+    </a>
   );
 }
