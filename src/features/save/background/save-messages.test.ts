@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiHttpError, ApiNetworkError, AuthRequiredError } from '@/lib/api/api-error';
-import { saveLink, saveOptions } from '../messages';
+import { webOrigin } from '@/lib/web-origin';
+import { saveLink, saveOpenLink, saveOptions } from '../messages';
 import { registerSaveMessages } from './save-messages';
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   folders: vi.fn(),
   providers: vi.fn(),
   save: vi.fn(),
+  createTab: vi.fn(),
 }));
+vi.mock('wxt/browser', () => ({ browser: { tabs: { create: mocks.createTab } } }));
 vi.mock('@/features/auth/background/auth-session', () => ({
   getAuthState: mocks.auth,
   getAuthView: mocks.view,
@@ -36,7 +39,12 @@ const draft = {
   actionTitle: '',
 };
 
-function handler(type: string): (input: Record<string, unknown>) => Promise<unknown> {
+function handler(
+  type: string,
+): (
+  input: Record<string, unknown>,
+  sender?: { tab?: { id: number; windowId: number; index: number } },
+) => Promise<unknown> | undefined {
   return mocks.register.mock.calls.find(([registered]) => registered === type)?.[1];
 }
 
@@ -48,6 +56,7 @@ beforeEach(() => {
   mocks.providers.mockResolvedValue([]);
   mocks.save.mockResolvedValue({ id: 24 });
   mocks.refresh.mockResolvedValue(undefined);
+  mocks.createTab.mockResolvedValue(undefined);
   registerSaveMessages();
 });
 
@@ -127,7 +136,7 @@ it.each([
   expect(mocks.refresh).not.toHaveBeenCalled();
 });
 
-it('returns the selected folder without waiting for the saved link to be indexed', async () => {
+it('returns the selected folder and link ID without waiting for indexing', async () => {
   mocks.refresh.mockReturnValue(new Promise(() => undefined));
   const input = {
     ...draft,
@@ -138,10 +147,39 @@ it('returns the selected folder without waiting for the saved link to be indexed
     provider: { userProviderId: 4, modelId: 5 },
   };
 
-  expect(await handler(saveLink)(input)).toEqual({ status: 'saved', folderId: 6 });
+  expect(await handler(saveLink)(input)).toEqual({ status: 'saved', folderId: 6, linkId: 24 });
   expect(mocks.save).toHaveBeenCalledExactlyOnceWith(input);
   expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(24);
 });
+
+it('returns the link ID for an ordinary save', async () => {
+  expect(await handler(saveLink)(draft)).toEqual({ status: 'saved', folderId: null, linkId: 24 });
+});
+
+const sender = { tab: { id: 27, windowId: 4, index: 6 } };
+
+it('opens the link detail beside the sending tab in its own window without a response', () => {
+  expect(handler(saveOpenLink)({ type: saveOpenLink, linkId: 12 }, sender)).toBeUndefined();
+  expect(mocks.createTab).toHaveBeenCalledExactlyOnceWith({
+    url: `${webOrigin}/links/12`,
+    windowId: 4,
+    index: 7,
+    openerTabId: 27,
+  });
+});
+
+it('ignores a sender without a tab', () => {
+  handler(saveOpenLink)({ type: saveOpenLink, linkId: 12 }, {});
+  expect(mocks.createTab).not.toHaveBeenCalled();
+});
+
+it.each([0, -12, 0.5, '12', 'https://example.com', undefined])(
+  'ignores the invalid open-link ID %s',
+  (linkId) => {
+    handler(saveOpenLink)({ type: saveOpenLink, linkId }, sender);
+    expect(mocks.createTab).not.toHaveBeenCalled();
+  },
+);
 
 it.each([
   [new AuthRequiredError(), 'signed-out'],
