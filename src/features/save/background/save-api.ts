@@ -38,9 +38,11 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
   });
   return providers.flatMap(({ providerType, models }) => {
     const model = models
-      .filter(({ userProviderId }) => userProviderId != null)
+      .filter(
+        (entry): entry is typeof entry & { userProviderId: number } => entry.userProviderId != null,
+      )
       .sort((left, right) => left.priority - right.priority)[0];
-    if (model?.userProviderId == null) return [];
+    if (!model) return [];
     return [
       {
         key: providerType,
