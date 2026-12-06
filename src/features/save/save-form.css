@@ -228,7 +228,6 @@
   background: hsl(var(--popover));
   padding: 8px;
   outline: none;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
 }
 
 .save-provider-list li {
