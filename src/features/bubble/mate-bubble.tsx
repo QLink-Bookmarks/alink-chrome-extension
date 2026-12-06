@@ -262,13 +262,11 @@ function MateBubble({
 
     function open(input: Input, opener: 'mate' | 'entry') {
       if (opened) return;
-      const previous = document.activeElement;
+      const active = document.activeElement;
+      const previous = active === shadow.host ? shadow.activeElement : active;
       if (opener === 'mate') openedFrom.current = { kind: 'mate' };
-      else if (phase !== 'closing' || previous !== shadow.host) {
-        openedFrom.current = {
-          kind: 'entry',
-          previous: previous === shadow.host ? shadow.activeElement : previous,
-        };
+      else if (phase !== 'closing' || !dialog.current?.contains(previous)) {
+        openedFrom.current = { kind: 'entry', previous };
       }
       mate.poseForPress(true);
       keyboardFocus.current = input === 'keyboard';
