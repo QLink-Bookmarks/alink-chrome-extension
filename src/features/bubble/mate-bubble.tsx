@@ -14,6 +14,8 @@ import { useAuthState } from '@/features/auth/client/use-auth-state';
 import type { mountMate } from '@/features/mate/mount-mate';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
 import { calculateLinerLayout } from '@/features/save/liner-layout';
+import confirmCss from '@/features/save/link-confirm-panel.css?inline';
+import { LinkConfirmPanel } from '@/features/save/link-confirm-panel';
 import type { SaveLinkRequest, SaveLinkResult, SavePageInfoResult } from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
 import saveCss from '@/features/save/save-form.css?inline';
@@ -35,7 +37,7 @@ import { mateAccent } from './mate-accent';
 type Mate = ReturnType<typeof mountMate>;
 type Input = 'pointer' | 'keyboard';
 type Phase = 'closed' | 'open' | 'closing';
-type Panel = 'auth' | 'save' | 'cannot-save';
+type Panel = 'auth' | 'save' | 'cannot-save' | 'confirm-link';
 type FormKind = 'page' | 'link';
 type Entry =
   | { kind: 'page' | 'same-page'; input: Input }
@@ -56,6 +58,13 @@ interface FormState {
   draft: SaveDraft;
   edited: boolean;
   failed: boolean;
+}
+
+interface LinkConfirmation {
+  target: SavePageInfoResult;
+  title: string;
+  result: Extract<UrlIndexResult, { status: 'saved' }>;
+  revision: number;
 }
 
 interface BubbleHandlers {
@@ -80,6 +89,20 @@ function focus(element: HTMLElement, visible: boolean) {
   element.focus(options);
 }
 
+function bubbleFocusTarget(element: HTMLElement) {
+  if (element.getAttribute('role') === 'alertdialog') return element;
+  return (
+    element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
+    element.querySelector('button') ??
+    element
+  );
+}
+
+function isSameLink(currentUrl: string, targetUrl: string) {
+  const normalized = normalizeUrl(targetUrl);
+  return currentUrl === targetUrl || (!!normalized && normalizeUrl(currentUrl) === normalized);
+}
+
 function MateBubble({
   root,
   mate,
@@ -97,6 +120,7 @@ function MateBubble({
   const [formKind, setFormKind] = useState<FormKind>('page');
   const [pageForm, setPageForm] = useState<FormState>();
   const [linkForm, setLinkForm] = useState<FormState>();
+  const [linkConfirmation, setLinkConfirmation] = useState<LinkConfirmation>();
   const [entryFocus, setEntryFocus] = useState(0);
   const focusedEntry = useRef(0);
   const form = formKind === 'page' ? pageForm : linkForm;
@@ -129,6 +153,7 @@ function MateBubble({
   const keyboardFocus = useRef(false);
   const keyboardOpened = useRef(false);
   const titleId = useId();
+  const linkTitleId = useId();
   const descriptionId = useId();
   const linerDescriptionId = useId();
   const opened = phase === 'open';
@@ -142,12 +167,14 @@ function MateBubble({
   const saved = savedLink !== undefined;
   const hasLiner = status === 'signed-in' && saved;
   const formPanel = status === 'signed-in' && panel === 'save';
+  const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
   const cannotSave = status === 'signed-in' && panel === 'cannot-save';
   const options = useSaveOptionsQuery(opened && formPanel, page.authRevision);
   const { mutateAsync: save } = useSaveLinkMutation();
   const shadow = root.getRootNode() as ShadowRoot;
   const autoClosing =
     (status === 'signed-in' && panel === 'auth') ||
+    (confirmPanel && linkConfirmation?.revision !== page.revision) ||
     (formPanel &&
       form &&
       (form.revision !== page.revision ||
@@ -175,10 +202,41 @@ function MateBubble({
     [shadow],
   );
 
+  const handleConfirmDismiss = useCallback(() => {
+    if (openedFrom.current.kind === 'entry') returnEntryFocus();
+    else if (dialog.current?.contains(shadow.activeElement)) focus(body, keyboardFocus.current);
+    mate.releasePressPose();
+    setPhase('closing');
+  }, [body, mate, returnEntryFocus, shadow]);
+
+  const showForm = useCallback(
+    (kind: FormKind, target?: SavePageInfoResult) => {
+      setPanel('save');
+      setFormKind(kind);
+      const current = kind === 'page' ? pageForm : linkForm;
+      if (
+        current?.revision === page.revision &&
+        (!target || isSameLink(current.target.url, target.url))
+      )
+        return;
+      const info = target ?? readPageInfo();
+      const setDraft = kind === 'page' ? setPageForm : setLinkForm;
+      setDraft({
+        target: info,
+        revision: page.revision,
+        draft: createSaveDraft(info.title),
+        edited: false,
+        failed: false,
+      });
+    },
+    [linkForm, page.revision, pageForm],
+  );
+
   if (opened && autoClosing) setPhase('closing');
   if (phase === 'closed') {
     if (pageForm && pageForm.revision !== page.revision) setPageForm(undefined);
     if (linkForm && linkForm.revision !== page.revision) setLinkForm(undefined);
+    if (linkConfirmation) setLinkConfirmation(undefined);
   }
   if (seenAuth !== page.authRevision) {
     setSeenAuth(page.authRevision);
@@ -281,29 +339,6 @@ function MateBubble({
       setPhase('closing');
     }
 
-    function showForm(kind: FormKind, target?: SavePageInfoResult) {
-      setPanel('save');
-      setFormKind(kind);
-      const current = kind === 'page' ? pageForm : linkForm;
-      const normalized = target && normalizeUrl(target.url);
-      if (
-        current?.revision === page.revision &&
-        (!target ||
-          current.target.url === target.url ||
-          (normalized && normalizeUrl(current.target.url) === normalized))
-      )
-        return;
-      const info = target ?? readPageInfo();
-      const setDraft = kind === 'page' ? setPageForm : setLinkForm;
-      setDraft({
-        target: info,
-        revision: page.revision,
-        draft: createSaveDraft(info.title),
-        edited: false,
-        failed: false,
-      });
-    }
-
     function showPage(input: Input, opener: 'mate' | 'entry') {
       if (status === 'signed-in' && pending?.revision === page.revision) {
         open(input, opener);
@@ -351,8 +386,32 @@ function MateBubble({
           return;
         }
         if (entry.kind === 'link' && status === 'signed-in') {
+          const { target, result } = entry;
+          if (
+            opened &&
+            confirmPanel &&
+            linkConfirmation &&
+            isSameLink(linkConfirmation.target.url, target.url)
+          ) {
+            setLinkConfirmation({ ...linkConfirmation });
+            return;
+          }
           open(input, 'entry');
-          showForm('link', entry.target);
+          const sameDraft =
+            linkForm?.revision === page.revision && isSameLink(linkForm.target.url, target.url);
+          const sameOpenForm = opened && formPanel && formKind === 'link' && sameDraft;
+          if (result.status === 'saved' && !sameOpenForm) {
+            if (linkForm && !sameDraft) setLinkForm(undefined);
+            setLinkConfirmation({
+              target,
+              title: (sameDraft ? linkForm.draft.title.trim() : '') || target.title,
+              result,
+              revision: page.revision,
+            });
+            setPanel('confirm-link');
+          } else {
+            showForm('link', target);
+          }
         } else if (!opened || (entry.kind === 'same-page' && status === 'signed-in')) {
           showPage(input, 'entry');
         }
@@ -377,19 +436,23 @@ function MateBubble({
     });
   }, [
     body,
+    confirmPanel,
     connect,
     failed,
+    formKind,
+    formPanel,
+    linkConfirmation,
     linkForm,
     mate,
     opened,
     page.revision,
-    pageForm,
     pending,
     phase,
     recheck,
     returnEntryFocus,
     saved,
     shadow,
+    showForm,
     status,
   ]);
 
@@ -424,12 +487,7 @@ function MateBubble({
     const resize = new ResizeObserver(place);
     resize.observe(area.firstElementChild!);
     element.dataset.keyboard = String(keyboardFocus.current);
-    focus(
-      element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
-        element.querySelector('button') ??
-        element,
-      keyboardFocus.current,
-    );
+    focus(bubbleFocusTarget(element), keyboardFocus.current);
     return () => {
       arrange.current = undefined;
       resize.disconnect();
@@ -446,13 +504,9 @@ function MateBubble({
       (!refocus && shadow.activeElement && shadow.activeElement !== element)
     )
       return;
-    const target =
-      element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
-      element.querySelector('button') ??
-      element;
     if (refocus) element.dataset.keyboard = String(keyboardFocus.current);
-    focus(target, keyboardFocus.current);
-  }, [checking, entryFocus, formPanel, opened, shadow]);
+    focus(bubbleFocusTarget(element), keyboardFocus.current);
+  }, [checking, confirmPanel, entryFocus, formPanel, opened, shadow]);
 
   useEffect(() => {
     if (!opened) return;
@@ -590,12 +644,26 @@ function MateBubble({
     }
   }
 
+  function handleLinkConfirm(keyboard: boolean) {
+    if (!opened || !confirmPanel || !linkConfirmation) return;
+    keyboardFocus.current = keyboard;
+    showForm('link', linkConfirmation.target);
+    setEntryFocus((current) => current + 1);
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       if (openedFrom.current.kind === 'entry') returnEntryFocus();
       else focus(body, true);
       mate.releasePressPose();
       setPhase('closing');
+    } else if (
+      confirmPanel &&
+      event.target === event.currentTarget &&
+      (event.key === 'Enter' || event.key === ' ')
+    ) {
+      event.preventDefault();
+      handleLinkConfirm(true);
     } else if (event.key === 'Tab') {
       keyboardFocus.current = true;
       event.currentTarget.dataset.keyboard = 'true';
@@ -639,11 +707,13 @@ function MateBubble({
           ref={dialog}
           className="mate-bubble"
           data-phase={phase}
-          role="dialog"
+          role={confirmPanel ? 'alertdialog' : 'dialog'}
           aria-modal="true"
           aria-label={checking ? 'ALink 메이트' : undefined}
-          aria-labelledby={checking ? undefined : titleId}
-          aria-describedby={failed ? descriptionId : undefined}
+          aria-labelledby={
+            checking ? undefined : confirmPanel ? `${titleId} ${linkTitleId}` : titleId
+          }
+          aria-describedby={failed || confirmPanel ? descriptionId : undefined}
           aria-hidden={!opened || undefined}
           inert={!opened}
           tabIndex={-1}
@@ -677,6 +747,17 @@ function MateBubble({
                   }
                   onSubmit={(request) => void handleSave(request)}
                 />
+              ) : confirmPanel && linkConfirmation ? (
+                <LinkConfirmPanel
+                  card={dialog}
+                  confirmation={linkConfirmation}
+                  opened={opened}
+                  titleId={titleId}
+                  linkTitleId={linkTitleId}
+                  descriptionId={descriptionId}
+                  onConfirm={handleLinkConfirm}
+                  onDismiss={handleConfirmDismiss}
+                />
               ) : cannotSave ? (
                 <CannotSavePanel titleId={titleId} />
               ) : (
@@ -698,7 +779,7 @@ function MateBubble({
 
 export function mountMateBubble(container: HTMLElement, mate: Mate, character: string) {
   const style = document.createElement('style');
-  style.textContent = panelCss + bubbleCss + saveCss + linerCss;
+  style.textContent = panelCss + bubbleCss + saveCss + confirmCss + linerCss;
   const root = document.createElement('div');
   container.append(style, root);
   const inputEvents = new AbortController();

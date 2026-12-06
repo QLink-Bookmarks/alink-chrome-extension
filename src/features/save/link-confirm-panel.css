@@ -1,0 +1,48 @@
+.link-confirm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.link-confirm-title {
+  overflow: hidden;
+  margin-top: -6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-confirm-description {
+  color: hsl(var(--foreground));
+  font-size: 14px;
+  line-height: 20px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.link-confirm-description strong {
+  font-weight: 600;
+}
+
+.link-confirm-panel .link-confirm-save {
+  align-self: flex-end;
+  height: 32px;
+  border-radius: 10px;
+  padding-inline: 16px;
+  font-size: 13px;
+}
+
+[data-theme='light'] .link-confirm-panel .link-confirm-save {
+  background: hsl(var(--accent-foreground));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-confirm-panel .link-confirm-save {
+    transition: none;
+  }
+}

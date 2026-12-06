@@ -21,6 +21,8 @@ const articleTitle = 'Winter camping checklist';
 const title = (page: Page) => dialog(page).getByRole('textbox', { name: '제목' });
 const outside = (page: Page) => page.getByRole('textbox', { name: 'Text' });
 const save = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
+const confirmation = (page: Page) => page.getByRole('alertdialog');
+const confirmSave = (page: Page) => confirmation(page).getByRole('button', { name: '저장' });
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
@@ -320,7 +322,7 @@ test('submits an unknown link during indexing without a status row or an earlier
   }
 });
 
-test('opens an indexed link form and announces one success with the edited title and folder', async ({
+test('confirms an indexed link without sending its URL until the form saves it again', async ({
   page,
   context,
   extensionId,
@@ -329,6 +331,18 @@ test('opens an indexed link form and announces one success with the edited title
   mockApi.indexDatasets.set('A', {
     links: [storedLink(fixture, 1), storedLink(article.href, 2)],
     folders: [{ id: 1, name: '캠핑', emoji: null, isShared: false }],
+  });
+  const targetRequests: string[] = [];
+  context.on('request', (request) => {
+    if (!new URL(request.url()).pathname.startsWith('/api/')) return;
+    const payload = `${request.url()} ${request.postData() ?? ''}`;
+    if (
+      [fixture, article.href, articleTitle].some(
+        (value) => payload.includes(value) || payload.includes(encodeURIComponent(value)),
+      )
+    ) {
+      targetRequests.push(request.method());
+    }
   });
   const response = Promise.withResolvers<void>();
   mockApi.saveBehavior.beforeResponse = (url) =>
@@ -339,13 +353,25 @@ test('opens an indexed link form and announces one success with the edited title
     await expect(liner(page)).toHaveAttribute('data-shown', 'true');
     const description = await mate(page).getAttribute('aria-describedby');
     await outside(page).focus();
-    await openCursorLink(page);
+    await page.locator('#article').hover();
+    await page.locator('#article').click({ button: 'right' });
+    await outside(page).focus();
+    await sendEntry(page, { type: 'save/entry', entry: 'menu-link', url: article.href });
+    await expect(confirmation(page)).toHaveAccessibleDescription(
+      '이미 미분류에 저장된 링크가 있어요. 그래도 저장할까요?',
+    );
+    const card = await confirmation(page).elementHandle();
+    await confirmSave(page).click();
     await expect(title(page)).toHaveValue(articleTitle);
+    await expect(title(page)).toBeFocused();
+    await expect(dialog(page)).toHaveAttribute('data-keyboard', 'false');
+    expect(await card?.evaluate((element) => element.isConnected)).toBe(true);
     await title(page).fill('Edited link title');
     await dialog(page)
       .getByRole('button', { name: /^폴더,/ })
       .click();
     await dialog(page).getByRole('option', { name: '캠핑' }).click();
+    expect(targetRequests).toEqual([]);
     await save(page).click();
     await expect(stage(page)).toHaveAttribute('data-state', 'saving');
     await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
@@ -360,12 +386,269 @@ test('opens an indexed link form and announces one success with the edited title
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
     await expect(head(page)).toHaveCSS('background-image', /check\.png/);
     await expect(status(page)).toHaveText('');
+    expect(targetRequests).toEqual(['POST']);
+    expect(
+      mockApi.indexDatasets.get('A')?.links.filter(({ url }) => url === article.href),
+    ).toHaveLength(2);
     await openCursorLink(page);
+    await confirmSave(page).click();
     await expect(title(page)).toHaveValue(articleTitle);
     await expect(status(page)).toHaveText('');
   } finally {
     response.resolve();
   }
+});
+
+test.describe('saved link confirmation', () => {
+  const folderName = '캠핑';
+  const longFolderName = '캠핑 장비를 정리한 긴 폴더 이름 '.repeat(5).trim();
+
+  test.beforeEach(async ({ page, context, extensionId, mockApi }) => {
+    mockApi.indexDatasets.set('A', {
+      links: [
+        storedLink(article.href, 1),
+        { ...storedLink(article.href, 2), folderId: 2, folderName: '레시피' },
+        { ...storedLink(article.href, 3), folderId: 1, folderName },
+        {
+          ...storedLink(`${mockOrigin}/fixture/links/other`, 4),
+          folderId: 3,
+          folderName: longFolderName,
+        },
+      ],
+      folders: [
+        { id: 1, name: folderName, emoji: '⛺', isShared: true },
+        { id: 2, name: '레시피', emoji: null, isShared: false },
+        { id: 3, name: longFolderName, emoji: null, isShared: false },
+      ],
+    });
+    await signIn(context, extensionId);
+    await openFixture(page);
+    await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
+  });
+
+  test('puts focus on the card, keeps Tab on Save and opens the same card by keyboard', async ({
+    page,
+  }) => {
+    for (const key of ['Enter', 'Space']) {
+      await openCursorLink(page);
+      const card = confirmation(page);
+      await expect(card).toHaveAccessibleName(`링크, 127.0.0.1 ${articleTitle}`);
+      await expect(card).toHaveAccessibleDescription(
+        '이미 캠핑 외 2개에 저장된 링크가 있어요. 그래도 저장할까요?',
+      );
+      await expect(card.locator('strong')).toHaveText(folderName);
+      await expect(card.getByRole('button')).toHaveCount(1);
+      await expect(card).toBeFocused();
+      await expect(card).toHaveCSS('outline-style', 'none');
+      await expect(card).toHaveCSS('box-shadow', 'none');
+      const element = await card.elementHandle();
+      await page.keyboard.press(key);
+      await expect(title(page)).toHaveValue(articleTitle);
+      await expect(title(page)).toBeFocused();
+      await expect(dialog(page)).toHaveAttribute('data-keyboard', 'true');
+      expect(await element?.evaluate((card) => card.isConnected)).toBe(true);
+      await openCursorLink(page);
+      await expect(title(page)).toBeFocused();
+      await page.keyboard.press('Escape');
+    }
+
+    await openCursorLink(page);
+    for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      await expect(confirmSave(page)).toBeFocused();
+      await expect(confirmSave(page)).not.toHaveCSS('box-shadow', 'none');
+    }
+    await page.keyboard.press('Space');
+    await expect(title(page)).toBeFocused();
+  });
+
+  test('restarts the five-second timer for the same link and returns focus on expiry', async ({
+    page,
+  }) => {
+    await outside(page).focus();
+    await openCursorLink(page);
+    await expect(confirmation(page)).toBeFocused();
+    await page.waitForTimeout(2500);
+    await openCursorLink(page);
+    const started = performance.now();
+    await expect(confirmation(page)).toBeFocused();
+    await expect(confirmation(page)).toHaveCount(0, { timeout: 6500 });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(4500);
+    await expect(outside(page)).toBeFocused();
+  });
+
+  test('waits for both hover and control focus to leave before starting a full timer', async ({
+    page,
+  }) => {
+    await openCursorLink(page);
+    await confirmation(page).hover();
+    await page.waitForTimeout(5200);
+    await expect(confirmation(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(confirmSave(page)).toBeFocused();
+    await page.locator('#article').hover();
+    await page.waitForTimeout(5200);
+    await expect(confirmation(page)).toBeVisible();
+    await confirmation(page).focus();
+    const started = performance.now();
+    await expect(confirmation(page)).toHaveCount(0, { timeout: 6500 });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(4500);
+  });
+
+  test('waits in a hidden tab and starts a full timer after returning', async ({
+    page,
+    context,
+    extensionId,
+  }) => {
+    const cdp = await context.newCDPSession(page);
+    let extensionWorld: number | undefined;
+    cdp.on('Runtime.executionContextCreated', ({ context }) => {
+      if (context.origin === `chrome-extension://${extensionId}`) extensionWorld = context.id;
+    });
+    await cdp.send('Runtime.enable');
+    expect(extensionWorld).toBeDefined();
+    async function setHidden(hidden: boolean) {
+      await cdp.send('Runtime.evaluate', {
+        contextId: extensionWorld,
+        expression: `Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));`,
+      });
+    }
+    const other = await context.newPage();
+    await page.bringToFront();
+    await openCursorLink(page);
+    await expect(confirmation(page)).toBeVisible();
+    await other.bringToFront();
+    await setHidden(true);
+    await page.waitForTimeout(5200);
+    await expect(confirmation(page)).toBeVisible();
+    await page.bringToFront();
+    await setHidden(false);
+    const started = performance.now();
+    await expect(confirmation(page)).toHaveCount(0, { timeout: 6500 });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(4500);
+  });
+
+  test('closes on Escape, outside press, mate press, the page shortcut and page navigation', async ({
+    page,
+  }) => {
+    for (const dismiss of [
+      () => page.keyboard.press('Escape'),
+      () => page.locator('#section').click(),
+      () => mate(page).click(),
+      () => pageShortcut(page),
+      () => page.evaluate(() => history.pushState({}, '', '?next=1')),
+    ]) {
+      await openCursorLink(page);
+      await expect(confirmation(page)).toBeVisible();
+      await dismiss();
+      await expect(page.locator('.mate-bubble')).toHaveCount(0);
+    }
+  });
+
+  test('updates the existing card for a different saved link and for an unsaved link', async ({
+    page,
+  }) => {
+    await openCursorLink(page);
+    await confirmSave(page).click();
+    await title(page).fill('Saved link draft');
+    await page.keyboard.press('Escape');
+    await openCursorLink(page);
+    await expect(confirmation(page)).toHaveAccessibleName('링크, 127.0.0.1 Saved link draft');
+    const card = await confirmation(page).elementHandle();
+    await confirmSave(page).click();
+    await expect(title(page)).toHaveValue('Saved link draft');
+    await openCursorLink(page, '#other');
+    await expect(confirmation(page)).toHaveAccessibleDescription(
+      `이미 ${longFolderName}에 저장된 링크가 있어요. 그래도 저장할까요?`,
+    );
+    await expect(confirmation(page)).toBeFocused();
+    await openCursorLink(page);
+    await confirmSave(page).click();
+    await expect(title(page)).toHaveValue(articleTitle);
+    await openCursorLink(page, '#other');
+    await expect(confirmation(page)).toBeFocused();
+    await openCursorLink(page, '#image img');
+    await expect(title(page)).toHaveValue(`${mockOrigin}/fixture/links/image-target`);
+    await expect(title(page)).toBeFocused();
+    expect(await card?.evaluate((element) => element.isConnected)).toBe(true);
+  });
+
+  test('wraps folder text and fits both sizes, all edges and each theme and accent', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openCursorLink(page, '#other');
+    const card = confirmation(page);
+    await card.hover();
+    const background = await worker(context);
+    for (const size of [32, 64]) {
+      await background.evaluate(
+        (size) => chrome.storage.sync.set({ 'settings.mate.size': size }),
+        size,
+      );
+      await expect(mate(page)).toHaveCSS('width', `${size}px`);
+      for (const edge of ['left', 'right', 'top', 'bottom']) {
+        await background.evaluate(
+          (edge) =>
+            chrome.storage.local.set({ 'mate.position': { edge, anchor: 'start', px: 240, v: 1 } }),
+          edge,
+        );
+        await expect(card).toHaveAttribute('data-side', edge);
+        const { x, y, width, height } = (await card.boundingBox())!;
+        const body = (await mate(page).boundingBox())!;
+        expect(x).toBeGreaterThanOrEqual(8);
+        expect(y).toBeGreaterThanOrEqual(8);
+        expect(x + width).toBeLessThanOrEqual(992);
+        expect(y + height).toBeLessThanOrEqual(632);
+        expect(
+          x >= body.x + body.width ||
+            x + width <= body.x ||
+            y >= body.y + body.height ||
+            y + height <= body.y,
+        ).toBe(true);
+      }
+    }
+
+    const description = card.locator('.link-confirm-description');
+    expect((await description.boundingBox())!.height).toBeGreaterThan(40);
+    const linkTitle = card.locator('.link-confirm-title');
+    await expect(linkTitle).toHaveCSS('text-overflow', 'ellipsis');
+    expect(await linkTitle.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    await expect(card).toHaveCSS('animation-name', 'none');
+    for (const accent of ['gray', 'pink', 'blue']) {
+      await background.evaluate(
+        (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+        accent,
+      );
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        const root = page.locator(`[data-accent="${accent}"][data-theme="${theme}"]`);
+        await expect(root.getByRole('alertdialog')).toBeVisible();
+        await expect(card.locator('.save-form-link-header svg')).toHaveCSS('width', '12px');
+        await expect(card).toHaveCSS('border-top-width', '1px');
+        await expect(card).toHaveCSS('box-shadow', 'none');
+        await expect(confirmSave(page)).toHaveCSS('box-shadow', 'none');
+        const fill = await confirmSave(page).evaluate(
+          (element, token) => {
+            const swatch = document.createElement('span');
+            swatch.style.color = `hsl(var(${token}))`;
+            element.after(swatch);
+            const color = getComputedStyle(swatch).color;
+            swatch.remove();
+            return color;
+          },
+          theme === 'light' ? '--accent-foreground' : '--primary',
+        );
+        await expect(confirmSave(page)).toHaveCSS('background-color', fill);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.mate-bubble')).toHaveCount(0);
+  });
 });
 
 test('keeps link input through failed options and saving, then opens login on expiry', async ({
