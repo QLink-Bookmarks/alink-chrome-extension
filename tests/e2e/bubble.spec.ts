@@ -308,15 +308,13 @@ test('reuses the login tab, preserves the open panel after cancellation and clos
   await expect(mate(page)).toBeFocused();
   await expect(mate(page)).toHaveCSS('outline-style', 'none');
   await expect(mate(page)).toHaveCSS('box-shadow', 'none');
-  await expect(mate(page)).not.toHaveAttribute('aria-expanded');
-  await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+  await expect(mate(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   const run = await watchBubble(page, context);
   await mate(page).click();
-  await mate(page).focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Space');
-  await expect(dialog(page)).toHaveCount(0);
-  expect((await run('bubbleProbe.messages')).result.value).toEqual([]);
+  await expect(dialog(page).getByRole('textbox', { name: '제목' })).toBeFocused();
+  await expect(dialog(page).getByRole('button', { name: '저장', exact: true })).toBeEnabled();
+  expect((await run('bubbleProbe.messages')).result.value).toEqual([{ type: 'save/options' }]);
 });
 
 test.describe('initial check', () => {
@@ -403,7 +401,7 @@ test.describe('initial check', () => {
     await mate(page).click();
     await expect(dialog(page)).toHaveAccessibleName('ALink 메이트');
     await expect(dialog(page)).toHaveCount(0);
-    await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+    await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   });
 });
 

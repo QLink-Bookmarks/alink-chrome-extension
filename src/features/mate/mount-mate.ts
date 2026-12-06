@@ -257,6 +257,7 @@ export function mountMate(
       if (fitsViewport(area, stageSize)) place(dockedPoint(position, area, stageSize));
     }
     motion.setInteraction(hovered, 'none');
+    if (previous.drag) onPlacement();
   }
 
   function handleEscape(event: KeyboardEvent) {
@@ -297,6 +298,7 @@ export function mountMate(
       localY < height * scale;
     motion.setInteraction(hovered, 'none', true);
     onMove(position);
+    onPlacement();
   }
 
   function handleKeyDown(event: KeyboardEvent) {

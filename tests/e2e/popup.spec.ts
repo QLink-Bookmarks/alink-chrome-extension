@@ -210,7 +210,7 @@ test('updates the already-open popup on login and logout and has no signed-in ac
   await expect(popup.getByRole('heading')).toHaveText('로그인되어 있어요');
   await expect(popup.locator('.auth-signed-in span')).toBeVisible();
   await expect(popup.getByRole('button')).toHaveCount(0);
-  await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   await page.bringToFront();
   const reopened = await openPopup(context, extensionId);
   await expect(reopened.getByRole('heading')).toHaveText('로그인되어 있어요');

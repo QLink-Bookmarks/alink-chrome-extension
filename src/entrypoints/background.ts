@@ -6,6 +6,7 @@ import { registerAuthTabs } from '@/features/auth/background/auth-tabs';
 import { registerDevAuthMessages } from '@/features/auth/background/dev-auth-messages';
 import { startMessageRouter } from '@/features/auth/background/router';
 import { registerMatePositionRelay } from '@/features/mate/background/position-relay';
+import { registerSaveMessages } from '@/features/save/background/save-messages';
 import { registerDevUrlIndexMessages } from '@/features/url-index/background/dev-url-index-messages';
 import { registerUrlIndex } from '@/features/url-index/background/url-index';
 
@@ -13,6 +14,7 @@ export default defineBackground(() => {
   registerAuthMessages();
   registerAuthTabs();
   registerUrlIndex();
+  registerSaveMessages();
   registerMatePositionRelay();
   startMessageRouter();
   browser.runtime.onStartup.addListener(() => void requestInitialAuthCheck());
