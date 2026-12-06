@@ -139,11 +139,13 @@ savedLookTest(
       await expect(head(page)).toBeHidden();
       const login = await context.newPage();
       await login.goto(`${mockOrigin}/fixture/login?account=A`);
+      await login.close();
+      await auth.bringToFront();
       await auth.getByRole('button', { name: '지금 갱신' }).click();
       await expect(auth.getByRole('status')).toHaveText('로그인됨');
       await expect.poll(() => mockApi.indexRequests.length).toBeGreaterThan(0);
       await expect(head(page)).toBeHidden();
-      await login.close();
+      await page.bringToFront();
       index.resolve();
       await expect(head(page)).toHaveCSS('background-image', /bookmark-plus\.png/);
       await expect(stage(page)).toHaveAttribute('data-state', 'standing');
@@ -195,6 +197,7 @@ savedLookTest(
       await page.evaluate(() => history.back());
       await expect(head(page)).toHaveCSS('background-image', /bookmark-plus\.png/);
       expect(mockApi.requests).toHaveLength(requests);
+      await auth.bringToFront();
       await auth.getByRole('button', { name: '로그아웃' }).click();
       await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
       await expect(head(page)).toBeHidden();
