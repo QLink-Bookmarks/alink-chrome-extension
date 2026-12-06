@@ -643,6 +643,7 @@ test('uses all three accents in both themes and keeps save feedback still with r
 }) => {
   const rejected = Promise.withResolvers<number>();
   const accepted = Promise.withResolvers<void>();
+  mockApi.providerModels.set('A', mockSaveProviders);
   let attempts = 0;
   mockApi.saveBehavior.beforeResponse = (url) =>
     url.pathname === '/api/links'
@@ -654,7 +655,18 @@ test('uses all three accents in both themes and keeps save feedback still with r
   try {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
     await openForm(page);
-    await expect(titleInput(page)).toHaveCSS('box-shadow', /0px 0px 0px 0px/);
+    await memoButton(page).click();
+    for (const control of [
+      titleInput(page),
+      dialog(page).getByRole('textbox', { name: '메모' }),
+      folderButton(page),
+      saveButton(page),
+      aiButton(page),
+    ]) {
+      await expect(control).not.toBeFocused();
+      await expect(control).toHaveCSS('box-shadow', 'none');
+    }
+    await memoButton(page).click();
     const background = await worker(context);
     for (const [character, accent] of [
       ['a-pink', 'pink'],

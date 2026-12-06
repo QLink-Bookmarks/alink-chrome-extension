@@ -142,7 +142,7 @@
 }
 
 .save-memo-actions textarea {
-  @apply rounded-md border border-input bg-card text-sm shadow-sm shadow-black/5 outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 dark:bg-input/30;
+  @apply rounded-md border border-input bg-card text-sm outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-[3px] focus:ring-primary/15 disabled:opacity-50 dark:bg-input/30;
   display: block;
   field-sizing: content;
   width: 100%;

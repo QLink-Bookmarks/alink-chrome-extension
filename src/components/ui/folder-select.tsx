@@ -135,7 +135,7 @@ function FolderSelect({
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
         disabled={disabled}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm shadow-black/5 outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/50"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/50"
         onClick={() => (expanded ? handleClose() : handleOpen(Math.max(0, selectedIndex)))}
       >
         <span className="truncate">{folders[selectedIndex]?.name ?? placeholder}</span>
@@ -149,7 +149,7 @@ function FolderSelect({
           role="listbox"
           aria-labelledby={triggerId}
           aria-activedescendant={activeFolder ? `${listId}-${activeIndex}` : undefined}
-          className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground outline-none"
         >
           {folders.length === 0 && (
             <li role="presentation" className="px-2 py-1.5 text-sm text-muted-foreground">
