@@ -542,6 +542,90 @@ test('opens the selected popup link in a new tab beside the original tab', async
   expect(target).toEqual({ index: source.index + 1, openerTabId: source.id });
 });
 
+test('retains management drafts within a popup and discards them on reopen', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  const link = savedLink(1);
+  const originalMemo = '저장된 메모';
+  mockApi.indexDatasets.set('A', {
+    links: [{ ...link, detail: { ...link, isOwner: true, memo: originalMemo, todos: [] } }],
+    folders: [folder],
+  });
+  await signIn(context, extensionId);
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const memo = manage(popup).getByRole('button', { name: /^메모/ });
+  await memo.click();
+  const field = popup.getByRole('textbox', { name: '메모' });
+  await expect(field).toHaveValue(originalMemo);
+  await field.fill('저장하지 않은 메모');
+  await field.press('Escape');
+  await expect(memo).toContainText('저장 전');
+  await memo.click();
+  await expect(field).toHaveValue('저장하지 않은 메모');
+  await popup.close();
+
+  await page.bringToFront();
+  const reopened = await openPopup(context, extensionId);
+  const reopenedMemo = manage(reopened).getByRole('button', { name: /^메모/ });
+  await expect(reopenedMemo).toContainText(originalMemo);
+  await expect(reopenedMemo).not.toContainText('저장 전');
+  await reopenedMemo.click();
+  await expect(reopened.getByRole('textbox', { name: '메모' })).toHaveValue(originalMemo);
+  expect(mockApi.manageRequests.filter(({ method }) => method === 'PATCH')).toHaveLength(0);
+});
+
+test('closes the native toolbar popup after deleting a saved link', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [savedLink(1)], folders: [folder] });
+  await signIn(context, extensionId);
+  const inspector = await context.newPage();
+  await inspector.goto(`chrome-extension://${extensionId}/options.html`);
+  await page.goto(fixture);
+  await expect(page.locator('.saved-liner[data-surface="mate"]')).toBeVisible();
+  await page.bringToFront();
+  const service = await worker(context);
+  await service.evaluate(() => chrome.action.openPopup());
+  const heading = () =>
+    inspector.evaluate(() => {
+      const [popup] = chrome.extension.getViews({ type: 'popup' }) as unknown as Window[];
+      return popup?.document.querySelector('h2')?.textContent;
+    });
+  await expect.poll(heading).toBe('Link 1');
+  await inspector.evaluate(() => {
+    const [popup] = chrome.extension.getViews({ type: 'popup' }) as unknown as Window[];
+    popup?.document.querySelector<HTMLButtonElement>('[data-manage-opener="delete"]')?.click();
+  });
+  await expect.poll(heading).toBe('링크를 삭제할까요?');
+  const deletion = Promise.withResolvers<void>();
+  mockApi.manageBehavior.beforeResponse = (_, method) =>
+    method === 'DELETE' ? deletion.promise : Promise.resolve();
+  try {
+    await inspector.evaluate(() => {
+      const [popup] = chrome.extension.getViews({ type: 'popup' }) as unknown as Window[];
+      const buttons = popup?.document.querySelectorAll<HTMLButtonElement>('.manage-footer button');
+      if (buttons) [...buttons].find((button) => button.textContent === '삭제')?.click();
+    });
+    await expect
+      .poll(() => mockApi.manageRequests.filter(({ method }) => method === 'DELETE'))
+      .toHaveLength(1);
+    await expect.poll(heading).toBe('링크를 삭제할까요?');
+  } finally {
+    deletion.resolve();
+  }
+  await expect
+    .poll(() => inspector.evaluate(() => chrome.extension.getViews({ type: 'popup' }).length))
+    .toBe(0);
+});
+
 test('shows only the cannot-save panel on restricted tabs', async ({ context, extensionId }) => {
   await signIn(context, extensionId);
   const store = 'https://chromewebstore.google.com/';
