@@ -323,8 +323,9 @@
   align-items: center;
   gap: 4px;
   margin-inline-end: auto;
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--accent-foreground));
   font-size: 12px;
+  font-weight: 600;
 }
 
 .manage-footer {
