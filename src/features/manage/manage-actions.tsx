@@ -1,5 +1,11 @@
 import { Check, Clock, Repeat } from 'lucide-react';
+import type { Ref } from 'react';
+import type { ManageLeafProps } from './manage-panel';
 import type { ManageTodo } from './messages';
+
+export interface ManageActionsHandle {
+  handleEscape: () => boolean;
+}
 
 const weekdayLabels = {
   MON: '월',
@@ -55,7 +61,10 @@ function formatTodoSchedule(todo: ManageTodo, now: number) {
   };
 }
 
-export function ManageActions({ todos, now }: { todos: ManageTodo[]; now: number }) {
+export function ManageActions({
+  link: { todos },
+  now,
+}: ManageLeafProps & { now: number; ref?: Ref<ManageActionsHandle> }) {
   return (
     <div className="manage-body">
       {todos.length === 0 ? (

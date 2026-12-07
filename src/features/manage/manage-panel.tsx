@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, Users } from 'lucide-react';
 import {
   useEffect,
@@ -12,7 +13,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ManageActions } from './manage-actions';
+import { ManageActions, type ManageActionsHandle } from './manage-actions';
 import { ManageDelete } from './manage-delete';
 import { clearDraft, hasDraft, reconcileDrafts, type ManageDrafts } from './manage-drafts';
 import { ManageInfo } from './manage-info';
@@ -26,6 +27,7 @@ import {
   type ManageEntry,
   type ManageStack,
 } from './manage-route';
+import type { ManageDetailResult, ManageLink } from './messages';
 import { useManageLinkQuery } from './use-manage-link-query';
 import { useManageLinksQuery } from './use-manage-links-query';
 
@@ -52,6 +54,18 @@ interface ManagePanelProps {
   portrait?: ReactNode;
 }
 
+export interface ManageLeafProps extends Pick<
+  ManagePanelProps,
+  'drafts' | 'onDraftsChange' | 'onActivity' | 'onAnnounce' | 'onSignedOut' | 'onClose'
+> {
+  linkId: number;
+  link: ManageLink;
+  readOnly: boolean;
+  updateLink: (next: ManageLink) => void;
+  onMissing: () => void;
+  onBack: () => void;
+}
+
 const screenTitles = {
   info: '저장된 링크 정보',
   actions: '액션',
@@ -73,12 +87,16 @@ export function ManagePanel({
   openCount,
   drafts,
   onDraftsChange,
+  onActivity,
+  onAnnounce,
   onOpenLink,
   onClose,
   onSignedOut,
   portrait,
 }: ManagePanelProps) {
   const root = useRef<HTMLElement>(null);
+  const actions = useRef<ManageActionsHandle>(null);
+  const queryClient = useQueryClient();
   const [stack, setStack] = useState<ManageStack>();
   const [returnTo, setReturnTo] = useState<string>();
   const [openedAt] = useState(Date.now);
@@ -87,6 +105,7 @@ export function ManagePanel({
   const route = stack?.at(-1);
   const isRoot = route === rootOf(stack ?? []);
   const screen = route?.screen;
+  const leaf = screen && screen !== 'picker' && screen !== 'menu';
   const linkId = route && 'linkId' in route ? route.linkId : null;
   const indexed = links?.find((entry) => entry.linkId === linkId);
   const detail = useManageLinkQuery(linkId, linkId !== null, authRevision, openCount);
@@ -96,11 +115,12 @@ export function ManagePanel({
   const loading = linkId !== null && (detail.isPending || detail.isFetching);
   const failed = !loading && (detail.isError || detail.data?.status === 'failed');
   const readOnly = link?.isOwner === false;
+  const leafReady = !!(leaf && link);
   const hostname = new URL(link?.url ?? url).hostname;
   const folder = link
     ? folderLabel(link.folderName, link.folderEmoji)
     : folderLabel(indexed?.name ?? null, indexed?.emoji ?? null);
-  const backFocus = missing || failed || (!!link && screen !== 'menu' && screen !== 'delete');
+  const backFocus = missing || failed || (leaf && readOnly);
   const resolvedDrafts = link ? reconcileDrafts(drafts, link) : drafts;
 
   if (!stack && (entries.isSuccess || entries.isError)) setStack(initialStack(links ?? []));
@@ -123,6 +143,7 @@ export function ManagePanel({
 
   useImperativeHandle(ref, () => ({
     handleEscape() {
+      if (actions.current?.handleEscape()) return true;
       if (isRoot) return false;
       handleBack();
       return true;
@@ -149,7 +170,7 @@ export function ManagePanel({
       if (scroll) scroll.scrollTop = 0;
     }
     target.focus(options);
-  }, [backFocus, returnTo, route, signedOut]);
+  }, [backFocus, leafReady, returnTo, route, signedOut]);
 
   const pickerRows =
     screen === 'picker'
@@ -167,7 +188,6 @@ export function ManagePanel({
           ? '링크를 삭제할까요?'
           : screenTitles[screen]
         : (link?.title ?? hostname);
-  const leaf = screen && screen !== 'picker' && screen !== 'menu';
   const subtitle = leaf && link ? `${folder} · ${link.title}` : hostname;
   const incomplete = link?.todos.filter(({ completedAt }) => !completedAt).length ?? 0;
   const memo = Array.from(link?.memo?.split(/\r?\n/, 1)[0] ?? '');
@@ -188,6 +208,32 @@ export function ManagePanel({
       </Button>
     </div>
   );
+  let leafProps: ManageLeafProps | undefined;
+  if (leaf && link && linkId !== null) {
+    const detailKey = ['manage', 'link', linkId, authRevision, openCount];
+    leafProps = {
+      linkId,
+      link,
+      readOnly,
+      drafts: resolvedDrafts,
+      onDraftsChange,
+      onActivity,
+      onAnnounce,
+      updateLink: (next) =>
+        queryClient.setQueryData<ManageDetailResult>(detailKey, (current) =>
+          current?.status === 'ready' ? { status: 'ready', link: next } : current,
+        ),
+      onMissing: () => {
+        onDraftsChange((current) => clearDraft(current, linkId));
+        queryClient.setQueryData<ManageDetailResult>(detailKey, (current) =>
+          current ? { status: 'not-found' } : current,
+        );
+      },
+      onClose,
+      onSignedOut,
+      onBack: handleBack,
+    };
+  }
 
   return (
     <section ref={root} className="manage-panel" tabIndex={-1} data-surface={surface}>
@@ -334,10 +380,14 @@ export function ManagePanel({
           읽기만 할 수 있는 링크예요
         </p>
       )}
-      {link && screen === 'info' && <ManageInfo link={link} hostname={hostname} folder={folder} />}
-      {link && screen === 'actions' && <ManageActions todos={link.todos} now={openedAt} />}
-      {link && screen === 'memo' && <ManageMemo memo={link.memo} />}
-      {link && screen === 'delete' && <ManageDelete onCancel={handleBack} />}
+      {leafProps && screen === 'info' && (
+        <ManageInfo {...leafProps} hostname={hostname} folder={folder} />
+      )}
+      {leafProps && screen === 'actions' && (
+        <ManageActions {...leafProps} ref={actions} now={openedAt} />
+      )}
+      {leafProps && screen === 'memo' && <ManageMemo {...leafProps} />}
+      {leafProps && screen === 'delete' && <ManageDelete {...leafProps} />}
     </section>
   );
 }

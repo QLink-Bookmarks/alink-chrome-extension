@@ -1,11 +1,10 @@
-import type { ManageLink } from './messages';
+import type { ManageLeafProps } from './manage-panel';
 
 export function ManageInfo({
   link,
   hostname,
   folder,
-}: {
-  link: ManageLink;
+}: ManageLeafProps & {
   hostname: string;
   folder: string;
 }) {

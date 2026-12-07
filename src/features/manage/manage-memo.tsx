@@ -1,4 +1,6 @@
-export function ManageMemo({ memo }: { memo: string | null }) {
+import type { ManageLeafProps } from './manage-panel';
+
+export function ManageMemo({ link: { memo } }: ManageLeafProps) {
   return (
     <div className="manage-body">
       <p className="manage-memo" data-empty={!memo || undefined} dir="auto">
