@@ -148,6 +148,17 @@ test('renders summary counts, the representative link and both management entrie
   await page.goto(fixture);
   await expect(preview(page)).toHaveCSS('width', '260px');
   await expect(preview(page)).toHaveAttribute('data-shape', 'card');
+  const header = head(page);
+  await expect(header.locator('.saved-preview-title')).toHaveText('Link 2');
+  await expect(header.locator('.saved-preview-name')).toHaveText('레시피');
+  await expect(header.locator('.saved-preview-more')).toHaveText('외 1개');
+  const row = (await header.boundingBox())!;
+  const title = (await header.locator('.saved-preview-title').boundingBox())!;
+  const emoji = (await header.locator('.saved-preview-emoji').boundingBox())!;
+  const more = (await header.locator('.saved-preview-more').boundingBox())!;
+  expect(title.x - row.x).toBe(19);
+  expect(emoji.x - title.x - title.width).toBeCloseTo(4);
+  expect(row.x + row.width - more.x - more.width).toBeCloseTo(7);
   await expect(actionButton(page)).toMatchAriaSnapshot(
     '- button "액션 보기, 액션 2개, 임박 1개, 기한 지남 1개"',
   );

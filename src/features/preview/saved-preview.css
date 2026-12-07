@@ -100,7 +100,7 @@
 }
 
 .saved-preview[data-shape='card'] .saved-preview-title {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -109,6 +109,10 @@
 .saved-preview-emoji {
   flex: none;
   font-size: 14px;
+}
+
+.saved-preview[data-shape='card'] .saved-preview-emoji {
+  margin-inline-start: auto;
 }
 
 .saved-preview-shared {
