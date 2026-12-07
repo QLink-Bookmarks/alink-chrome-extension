@@ -64,6 +64,7 @@ test('opens with the page title and default folder, and supports the form keyboa
 }) => {
   mockApi.indexDatasets.set('A', { links: [], folders: owned });
   mockApi.providerModels.set('A', mockSaveProviders);
+  mockApi.defaultProviderIds.set('A', 2);
   await signIn(context, extensionId);
   await page.route(fixture, (route) =>
     route.fulfill({
@@ -118,16 +119,18 @@ test('opens with the page title and default folder, and supports the form keyboa
   await page.keyboard.press('Tab');
   await expectSaveInputFocus(dialog(page).getByRole('textbox', { name: '액션' }));
   await memoButton(page).click();
-  await expect(providerButton(page)).toHaveText('Claude기본');
-  await expect(providerButton(page).locator('[data-provider-logo="claude"] svg')).toBeVisible();
+  await expect(providerButton(page)).toHaveText('OpenAI기본');
+  await expect(
+    providerButton(page).locator('[data-provider-logo="openai"] svg:visible'),
+  ).toBeVisible();
   await providerButton(page).click();
   const providerList = dialog(page).getByRole('listbox');
   await expect(providerList).toBeFocused();
   const popover = dialog(page).locator('.save-provider-list');
   const listBox = (await popover.boundingBox())!;
   expect(listBox.y + listBox.height).toBeLessThan((await providerButton(page).boundingBox())!.y);
-  await expect(providerList.getByRole('option')).toHaveText(['Claude기본', 'OpenAI', 'Gemini']);
-  const defaultOption = providerList.getByRole('option', { name: /Claude/ });
+  await expect(providerList.getByRole('option')).toHaveText(['Claude', 'OpenAI기본', 'Gemini']);
+  const defaultOption = providerList.getByRole('option', { name: /OpenAI/ });
   await expect(defaultOption).toHaveAttribute('aria-selected', 'true');
   await expect(defaultOption).toHaveCSS('height', '48px');
   await expect(defaultOption.locator('.save-provider-check')).toHaveCSS('width', '18px');
@@ -137,10 +140,10 @@ test('opens with the page title and default folder, and supports the form keyboa
   await expect(providerList.locator('.save-provider-notice')).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(providerButton(page)).toHaveText('OpenAI');
+  await expect(providerButton(page)).toHaveText('Gemini');
   await providerButton(page).click();
   await expect(defaultOption).toHaveAttribute('aria-selected', 'false');
-  await expect(defaultOption).toHaveText('Claude기본');
+  await expect(defaultOption).toHaveText('OpenAI기본');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Escape');
   await expect(providerList).toHaveCount(0);
@@ -163,8 +166,13 @@ test('opens with the page title and default folder, and supports the form keyboa
   await titleInput(page).fill('고친 제목');
   await expect(dialog(page).getByText('제목을 입력해주세요')).toHaveCount(0);
   await expect(saveButton(page)).toBeEnabled();
-  expect(mockApi.saveRequests.map(({ path, body, query }) => ({ path, body, query }))).toEqual([
-    { path: '/api/ai/providers/models', body: undefined, query: { isMine: 'true' } },
+  expect(
+    mockApi.saveRequests
+      .map(({ path, method, body, query }) => ({ path, method, body, query }))
+      .sort((left, right) => left.path.localeCompare(right.path)),
+  ).toEqual([
+    { path: '/api/ai/providers/models', method: 'GET', body: undefined, query: { isMine: 'true' } },
+    { path: '/api/users/me/settings', method: 'GET', body: undefined, query: {} },
   ]);
   expect(mockApi.indexRequests.every(({ query }) => !('url' in query) && !('title' in query))).toBe(
     true,
@@ -175,6 +183,26 @@ test('opens with the page title and default folder, and supports the form keyboa
   await page.keyboard.press('Escape');
   await expect(mate(page)).toBeFocused();
   await expect(dialog(page)).toHaveCount(0);
+});
+
+test('opens with the first provider as default when settings fail', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.providerModels.set('A', mockSaveProviders);
+  mockApi.defaultProviderIds.set('A', 2);
+  mockApi.saveBehavior.beforeResponse = async (url) =>
+    url.pathname === '/api/users/me/settings' ? 500 : undefined;
+  await signIn(context, extensionId);
+  await openForm(page);
+  await expect(aiButton(page)).toBeEnabled();
+  await expect(providerButton(page)).toHaveText('Claude기본');
+  await providerButton(page).click();
+  const options = dialog(page).getByRole('option');
+  await expect(options).toHaveText(['Claude기본', 'OpenAI', 'Gemini']);
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
 });
 
 test('shows loading, retries a failed options request and supports empty options', async ({
@@ -326,6 +354,7 @@ test('sends the chosen AI provider and user fields, restores keyboard focus and 
   mockApi,
 }) => {
   mockApi.providerModels.set('A', mockSaveProviders);
+  mockApi.defaultProviderIds.set('A', 2);
   await signIn(context, extensionId);
   const other = await context.newPage();
   await other.goto(fixture);
@@ -351,10 +380,11 @@ test('sends the chosen AI provider and user fields, restores keyboard focus and 
   await page.keyboard.press('Enter');
   expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
   await providerButton(page).focus();
+  await expect(providerButton(page)).toHaveText('OpenAI기본');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
-  await expect(providerButton(page)).toHaveText('OpenAI');
+  await expect(providerButton(page)).toHaveText('Gemini');
   const toggle = dialog(page).getByRole('switch');
   await page.keyboard.press('Tab');
   await expect(toggle).toBeFocused();
@@ -377,8 +407,8 @@ test('sends the chosen AI provider and user fields, restores keyboard focus and 
       folderId: null,
       memo: '기억할 이야기\n'.repeat(12).trim(),
       todos: [{ title: '나'.repeat(50) }],
-      userProviderId: 11,
-      modelId: 6,
+      userProviderId: 12,
+      modelId: 7,
       generateTodo: true,
       thumbnailUrl: null,
       faviconUrl: null,

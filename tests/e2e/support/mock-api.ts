@@ -84,6 +84,7 @@ export async function startMockApi() {
   const indexDatasets = new Map<string, IndexDataset>();
   const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
   const providerModels = new Map<string, MockProviderModels[]>();
+  const defaultProviderIds = new Map<string, number>();
   const saveRequests: (RecordedRequest & {
     query: Record<string, string>;
     body?: MockSaveBody;
@@ -278,9 +279,10 @@ export async function startMockApi() {
     const createLink = path === '/api/links' && req.method === 'POST';
     const organizeLink = path === '/api/links/ai' && req.method === 'PUT';
     const listProviders = path === '/api/ai/providers/models' && req.method === 'GET';
-    if (createLink || organizeLink || listProviders) {
+    const getSettings = path === '/api/users/me/settings' && req.method === 'GET';
+    if (createLink || organizeLink || listProviders || getSettings) {
       let body: MockSaveBody | undefined;
-      if (!listProviders) {
+      if (createLink || organizeLink) {
         try {
           const chunks: Buffer[] = [];
           for await (const chunk of req) chunks.push(chunk);
@@ -297,6 +299,9 @@ export async function startMockApi() {
       if (res.destroyed) return;
       if (status === 401) return fail(status, 'AUTH_401_0001');
       if (status) return fail(status, 'SERVER_ERROR');
+      if (getSettings) {
+        return succeed({ ai: { defaultProvider: { id: defaultProviderIds.get(viewer) ?? null } } });
+      }
       if (!body) return succeed(providerModels.get(viewer) ?? []);
 
       const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
@@ -408,6 +413,7 @@ export async function startMockApi() {
     indexDatasets,
     indexBehavior,
     providerModels,
+    defaultProviderIds,
     saveRequests,
     saveBehavior,
     behavior,

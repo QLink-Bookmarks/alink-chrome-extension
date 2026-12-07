@@ -715,6 +715,7 @@ for (const [button, endpoint] of [
   }) => {
     const response = Promise.withResolvers<void>();
     mockApi.providerModels.set('A', mockSaveProviders);
+    mockApi.defaultProviderIds.set('A', 2);
     mockApi.saveBehavior.beforeResponse = (url) =>
       url.pathname === endpoint ? response.promise : Promise.resolve();
     try {
@@ -724,6 +725,9 @@ for (const [button, endpoint] of [
       await expect(head(otherTab)).toHaveCSS('background-image', /bookmark-plus/);
       await openFixture(page);
       await openCursorLink(page);
+      await expect(dialog(page).getByRole('button', { name: /^AI 제공자,/ })).toHaveText(
+        'OpenAI기본',
+      );
       const submit = dialog(page).getByRole('button', { name: button, exact: true });
       await expect(submit).toBeEnabled();
       await submit.evaluate((element: HTMLButtonElement) => {
@@ -742,7 +746,11 @@ for (const [button, endpoint] of [
       await expect(busy).toBeFocused();
       response.resolve();
       await expect(dialog(page)).toHaveCount(0);
-      expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(1);
+      const writes = mockApi.saveRequests.filter(({ body }) => body);
+      expect(writes).toHaveLength(1);
+      if (endpoint === '/api/links/ai') {
+        expect(writes).toMatchObject([{ body: { userProviderId: 11, modelId: 6 } }]);
+      }
       await expect(liner(otherTab)).toHaveAttribute('data-shown', 'true');
       await expect(linkLiner(otherTab)).toHaveCount(0);
       await expect(status(otherTab)).toHaveText('');
