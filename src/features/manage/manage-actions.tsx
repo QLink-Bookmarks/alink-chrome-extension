@@ -1,117 +1,639 @@
-import { Check, Clock, Repeat } from 'lucide-react';
-import type { Ref } from 'react';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
+import {
+  Check,
+  ChevronUp,
+  Clock,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { requestCompleteTodo, requestSaveTodos } from './client/manage-client';
+import {
+  clearDraft,
+  hasDraft,
+  rebaseTodoDraft,
+  todoDraftRow,
+  type TodoDraftRow,
+} from './manage-drafts';
 import type { ManageLeafProps } from './manage-panel';
-import type { ManageTodo } from './messages';
+import type {
+  ManageCompleteTodoRequest,
+  ManageDetailResult,
+  ManageSaveTodosRequest,
+  ManageSaveTodosResult,
+  ManageTodo,
+  TodoStep,
+} from './messages';
+import {
+  defaultTodoTime,
+  formatTodoSchedule,
+  pastReminderError,
+  planTodoSave,
+  todoReminderAt,
+  type TodoDraftError,
+  type TodoDraftField,
+} from './todo-drafts';
+import { useCompleteTodoMutation } from './use-complete-todo-mutation';
+import { useSaveTodosMutation } from './use-save-todos-mutation';
 
 export interface ManageActionsHandle {
   handleEscape: () => boolean;
 }
 
-const weekdayLabels = {
-  MON: '월',
-  TUE: '화',
-  WED: '수',
-  THU: '목',
-  FRI: '금',
-  SAT: '토',
-  SUN: '일',
+const collapseLabel = '접기';
+const lockedCheckDescription = '접으면 완료를 표시할 수 있어요';
+const savedLabel = '저장했어요';
+const saveFailure = '액션을 저장하지 못했어요. 잠시 후 다시 시도해주세요.';
+const rowFailure = '저장하지 못한 액션이에요';
+const scrollOptions: ScrollIntoViewOptions & { container: 'nearest' } = {
+  block: 'nearest',
+  container: 'nearest',
 };
 
-function formatTodoSchedule(todo: ManageTodo, now: number) {
-  const days = Object.keys(weekdayLabels) as (keyof typeof weekdayLabels)[];
-  const repeatDays = todo.repeatDays?.map((day) => day.toUpperCase()) ?? [];
-  const selected = days.filter((day) => repeatDays.includes(day));
-  const time = /^(\d{1,2}):(\d{1,2})/.exec(todo.repeatTime ?? '');
+type SaveFeedback =
+  { kind: 'saved' | 'failed' } | { kind: 'partial'; savedKeys: string[]; failedKey: string };
 
-  if (selected.length && time) {
-    const hour = Number(time[1]);
-    const minute = Number(time[2]);
-    if (hour < 24 && minute < 60) {
-      const weekdays = selected.join(',') === 'MON,TUE,WED,THU,FRI';
-      const weekend = selected.join(',') === 'SAT,SUN';
-      const dayLabel =
-        selected.length === 7
-          ? '매일'
-          : weekdays
-            ? '평일'
-            : weekend
-              ? '주말'
-              : `매주 ${selected.map((day) => weekdayLabels[day]).join('·')}`;
-      const until = todo.repeatUntil ? new Date(todo.repeatUntil) : null;
-      const untilLabel =
-        until && Number.isFinite(until.getTime())
-          ? ` · ${until.getMonth() + 1}월 ${until.getDate()}일까지`
-          : '';
-      return {
-        repeat: true,
-        overdue: !todo.completedAt && !!until && until.getTime() < now,
-        label: `${dayLabel} ${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(minute).padStart(2, '0')}${untilLabel}`,
-      };
-    }
+type FocusTarget = { key: string; field: TodoDraftField | 'expand'; showAdd?: boolean };
+
+function applySavedStep(
+  todos: ManageTodo[],
+  step: TodoStep,
+  created: ManageSaveTodosResult['created'],
+): ManageTodo[] {
+  if (step.kind === 'delete') return todos.filter(({ id }) => id !== step.todoId);
+  const { title, reminderAt } = step;
+  if (step.kind === 'update') {
+    return todos.map((todo) => (todo.id === step.todoId ? { ...todo, title, reminderAt } : todo));
   }
-
-  const reminder = todo.reminderAt ? new Date(todo.reminderAt) : null;
-  if (!reminder || !Number.isFinite(reminder.getTime())) return;
-  const date = reminder.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' });
-  const clock = reminder.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return {
-    repeat: false,
-    overdue: !todo.completedAt && reminder.getTime() <= now,
-    label: `${date} ${clock}`,
-  };
+  const id = created.find(({ draftId }) => draftId === step.draftId)?.id;
+  if (id === undefined || todos.some((todo) => todo.id === id)) return todos;
+  return [
+    ...todos,
+    {
+      id,
+      title,
+      reminderAt,
+      completedAt: null,
+      repeatUntil: null,
+      repeatDays: null,
+      repeatTime: null,
+    },
+  ];
 }
 
 export function ManageActions({
-  link: { todos },
+  link,
+  linkId,
+  drafts,
+  readOnly,
+  onDraftsChange,
+  onActivity,
+  onMissing,
+  onSignedOut,
+  onAnnounce,
+  ref,
   now,
 }: ManageLeafProps & { now: number; ref?: Ref<ManageActionsHandle> }) {
+  const root = useRef<HTMLDivElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  const checkAlert = useRef<HTMLParagraphElement>(null);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget>();
+  const [checkFailures, setCheckFailures] = useState<number[]>([]);
+  const [errors, setErrors] = useState<TodoDraftError[]>([]);
+  const [feedback, setFeedback] = useState<SaveFeedback>();
+  const queryClient = useQueryClient();
+  const { mutateAsync: complete } = useCompleteTodoMutation();
+  const { mutateAsync: save } = useSaveTodosMutation();
+  const pending = useMutationState({
+    filters: {
+      status: 'pending',
+      predicate: ({ options, state }) =>
+        (options.mutationFn === requestCompleteTodo || options.mutationFn === requestSaveTodos) &&
+        (state.variables as ManageCompleteTodoRequest | ManageSaveTodosRequest).linkId === linkId,
+    },
+    select: ({ state }) => state.variables as ManageCompleteTodoRequest | ManageSaveTodosRequest,
+  });
+  const saving = pending.some((request) => 'steps' in request);
+  const checks = pending.filter((request) => 'todoId' in request);
+  const draft = readOnly ? undefined : drafts.links[linkId]?.todos;
+  const baseline = draft?.baseline ?? link.todos.map(todoDraftRow);
+  const rows = draft?.rows ?? baseline;
+  const dirty = hasDraft(drafts, linkId, 'actions');
+  const todos = new Map(link.todos.map((todo) => [todo.id, todo]));
+  const today = new Date(now).toLocaleDateString('en-CA');
+  const failedKey = feedback?.kind === 'partial' ? feedback.failedKey : undefined;
+  const failedDelete = !rows.some(({ key }) => key === failedKey)
+    ? baseline.find(({ key }) => key === failedKey)
+    : undefined;
+
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
+    const row = root.current?.querySelector(`[data-action-key="${CSS.escape(focusTarget.key)}"]`);
+    const target = row?.querySelector<HTMLElement>(`[data-action-field="${focusTarget.field}"]`);
+    target?.focus({ preventScroll: true });
+    (focusTarget.showAdd ? add.current : target)?.scrollIntoView(scrollOptions);
+  }, [focusTarget]);
+
+  useLayoutEffect(() => {
+    if (checkFailures.length) {
+      checkAlert.current?.scrollIntoView(scrollOptions);
+    }
+  }, [checkFailures]);
+
+  function handleCollapse(key: string) {
+    setOpenKeys((current) => current.filter((open) => open !== key));
+    setFocusTarget({ key, field: 'expand' });
+  }
+
+  useImperativeHandle(ref, () => ({
+    handleEscape() {
+      const dom = root.current?.getRootNode() as Document | ShadowRoot | undefined;
+      const activeKey =
+        dom?.activeElement?.closest<HTMLElement>('[data-action-key]')?.dataset.actionKey;
+      const key = activeKey && openKeys.includes(activeKey) ? activeKey : openKeys.at(-1);
+      if (!key) return false;
+      handleCollapse(key);
+      return true;
+    },
+  }));
+
+  function handleRowsChange(nextRows: TodoDraftRow[], key?: string) {
+    onDraftsChange((current) => ({
+      ...current,
+      links: {
+        ...current.links,
+        [linkId]: { ...current.links[linkId], todos: { baseline, rows: nextRows } },
+      },
+    }));
+    setFeedback(undefined);
+    setErrors((current) => current.filter((error) => error.key !== key));
+  }
+
+  function handleChange(row: TodoDraftRow, field: TodoDraftField, value: string) {
+    const next = { ...row, [field]: value };
+    if (field === 'date' && value && !row.time) next.time = defaultTodoTime;
+    if (field === 'time' && value && !row.date) next.date = today;
+    handleRowsChange(
+      rows.map((item) => (item.key === row.key ? next : item)),
+      row.key,
+    );
+  }
+
+  function handleAdd() {
+    const key = crypto.randomUUID();
+    handleRowsChange([...rows, { key, title: '', date: '', time: '' }]);
+    setOpenKeys((current) => [...current, key]);
+    setFocusTarget({ key, field: 'title', showAdd: true });
+  }
+
+  function handleRevert() {
+    onDraftsChange((current) => clearDraft(current, linkId, 'actions'));
+    setOpenKeys([]);
+    setErrors([]);
+    setFeedback(undefined);
+  }
+
+  function updateTodos(update: (items: ManageTodo[]) => ManageTodo[]) {
+    queryClient.setQueriesData<ManageDetailResult>(
+      { queryKey: ['manage', 'link', linkId, drafts.authRevision] },
+      (current) =>
+        current?.status === 'ready'
+          ? { status: 'ready', link: { ...current.link, todos: update(current.link.todos) } }
+          : current,
+    );
+  }
+
+  async function handleComplete(todo: ManageTodo) {
+    if (
+      queryClient.isMutating({
+        predicate: ({ options, state }) =>
+          options.mutationFn === requestCompleteTodo &&
+          (state.variables as ManageCompleteTodoRequest).todoId === todo.id,
+      })
+    )
+      return;
+    setCheckFailures((current) => current.filter((id) => id !== todo.id));
+    const result = await complete({
+      linkId,
+      todoId: todo.id,
+      isCompleted: !todo.completedAt,
+    }).catch(() => ({ status: 'failed' as const }));
+    if (result.status === 'saved') {
+      updateTodos((items) =>
+        items.map((item) =>
+          item.id === todo.id ? { ...item, completedAt: result.completedAt } : item,
+        ),
+      );
+    } else if (result.status === 'not-found') {
+      onMissing();
+    } else if (result.status === 'signed-out') {
+      onSignedOut();
+    } else {
+      setCheckFailures((current) => [...current, todo.id]);
+    }
+  }
+
+  async function handleSave() {
+    if (
+      !draft ||
+      !dirty ||
+      queryClient.isMutating({
+        predicate: ({ options, state }) =>
+          options.mutationFn === requestSaveTodos &&
+          (state.variables as ManageSaveTodosRequest).linkId === linkId,
+      })
+    )
+      return;
+    const { steps, errors, blankKeys } = planTodoSave(draft, link.todos);
+    const keptRows = rows.filter(({ key }) => !blankKeys.includes(key));
+    if (blankKeys.length) {
+      handleRowsChange(keptRows);
+      setOpenKeys((current) => current.filter((key) => !blankKeys.includes(key)));
+    }
+    setFeedback(undefined);
+    setErrors(errors);
+    const firstError = errors[0];
+    if (firstError) {
+      setOpenKeys((current) => [...new Set([...current, ...errors.map(({ key }) => key)])]);
+      setFocusTarget(firstError);
+      return;
+    }
+    if (!steps.length) {
+      onDraftsChange((current) => clearDraft(current, linkId, 'actions'));
+      return;
+    }
+
+    onActivity('saving');
+    const result: ManageSaveTodosResult = await save({ linkId, steps }).catch(() => ({
+      status: 'failed',
+      done: 0,
+      created: [],
+    }));
+    if (result.status === 'signed-out') {
+      onSignedOut();
+      return;
+    }
+    if (result.status === 'not-found') {
+      onActivity('error');
+      onMissing();
+      return;
+    }
+    const applied = steps.slice(0, result.done);
+    if (applied.length) {
+      onDraftsChange((current) => {
+        if (result.status === 'saved') return clearDraft(current, linkId, 'actions');
+        const currentDraft = current.links[linkId]?.todos;
+        if (!currentDraft) return current;
+        const rebased = applied.reduce(
+          (draft, step) => rebaseTodoDraft(draft, step, result),
+          currentDraft,
+        );
+        return {
+          ...current,
+          links: {
+            ...current.links,
+            [linkId]: { ...current.links[linkId], todos: rebased },
+          },
+        };
+      });
+      updateTodos((items) =>
+        applied.reduce((todos, step) => applySavedStep(todos, step, result.created), items),
+      );
+    }
+    if (result.status === 'saved') {
+      setOpenKeys([]);
+      setFeedback({ kind: 'saved' });
+      onAnnounce(savedLabel);
+      onActivity('archive_success');
+      return;
+    }
+    onActivity('error');
+    const remaining = steps.slice(result.done);
+    const failed = remaining[0];
+    if (!applied.length || !failed) {
+      setFeedback({ kind: 'failed' });
+      return;
+    }
+    const keyOf = (step: TodoStep) => (step.kind === 'create' ? step.draftId : String(step.todoId));
+    const failedKey = keyOf(failed);
+    setFeedback({
+      kind: 'partial',
+      savedKeys: applied.flatMap((step) =>
+        step.kind === 'create'
+          ? result.created
+              .filter(({ draftId }) => draftId === step.draftId)
+              .map(({ id }) => String(id))
+          : [keyOf(step)],
+      ),
+      failedKey,
+    });
+    setOpenKeys(remaining.filter((step) => step.kind !== 'delete').map(keyOf));
+    setFocusTarget({ key: failedKey, field: 'title' });
+  }
+
   return (
-    <div className="manage-body">
-      {todos.length === 0 ? (
-        <p className="manage-actions-empty">아직 액션이 없어요</p>
-      ) : (
-        <ul className="manage-actions-list">
-          {todos.map((todo) => {
-            const schedule = formatTodoSchedule(todo, now);
-            const completed = !!todo.completedAt;
-            return (
-              <li key={todo.id} className="manage-action" data-completed={completed}>
+    <>
+      <div ref={root} className="manage-body">
+        {checkFailures.length > 0 && (
+          <p ref={checkAlert} className="manage-action-alert" role="alert">
+            완료 표시를 바꾸지 못했어요
+          </p>
+        )}
+        {rows.length === 0 && !failedDelete && (
+          <p className="manage-actions-empty">아직 액션이 없어요</p>
+        )}
+        {(rows.length > 0 || failedDelete) && (
+          <ul className="manage-actions-list">
+            {(failedDelete ? [...rows, failedDelete] : rows).map((row, index) => {
+              const todo = row.todoId === undefined ? undefined : todos.get(row.todoId);
+              const check = checks.find(({ todoId }) => row.todoId === todoId);
+              const completed = check?.isCompleted ?? Boolean(todo?.completedAt);
+              const repeating = !!todo?.repeatDays?.length;
+              const expanded = openKeys.includes(row.key) || row === failedDelete;
+              const failed = row.key === failedKey;
+              const settled = feedback?.kind === 'partial' && feedback.savedKeys.includes(row.key);
+              const error = errors.find(({ key }) => key === row.key);
+              const reminderAt = todoReminderAt(row);
+              const overdue =
+                expanded && !completed && !!reminderAt && Date.parse(reminderAt) <= now;
+              const schedule = formatTodoSchedule(
+                {
+                  id: todo?.id ?? 0,
+                  title: row.title,
+                  reminderAt,
+                  repeatDays: todo?.repeatDays ?? null,
+                  repeatTime: todo?.repeatTime ?? null,
+                  repeatUntil: todo?.repeatUntil ?? null,
+                  completedAt: completed
+                    ? (todo?.completedAt ?? reminderAt ?? new Date(now).toISOString())
+                    : null,
+                },
+                now,
+              );
+              const checkLocked = expanded || !todo || !!check || saving;
+              const checkbox = (
                 <button
                   type="button"
                   className="manage-action-check"
                   role="checkbox"
-                  aria-label={todo.title}
+                  aria-label={row.title.trim() || '액션 제목'}
                   aria-checked={completed}
-                  disabled
+                  aria-disabled={checkLocked || undefined}
+                  aria-description={expanded ? lockedCheckDescription : undefined}
+                  title={expanded ? lockedCheckDescription : undefined}
+                  disabled={readOnly}
+                  data-manage-focus={index === 0 && !readOnly ? '' : undefined}
+                  onClick={() => {
+                    if (todo && !checkLocked) void handleComplete(todo);
+                  }}
                 >
                   {completed && <Check size={12} aria-hidden="true" />}
                 </button>
-                <div className="manage-action-content">
-                  <span className="manage-action-title" dir="auto">
-                    {todo.title}
-                  </span>
-                  {schedule && (
-                    <span className="manage-action-schedule" data-overdue={schedule.overdue}>
-                      {schedule.repeat ? (
-                        <Repeat size={12} aria-hidden="true" />
-                      ) : (
-                        <Clock size={12} aria-hidden="true" />
+              );
+              const Summary = readOnly || repeating ? 'div' : 'button';
+              const errorId = `manage-action-error-${row.key}`;
+              return (
+                <li
+                  key={row.key}
+                  className="manage-action"
+                  data-action-key={row.key}
+                  data-completed={completed}
+                  data-expanded={expanded || undefined}
+                  data-failed={failed || checkFailures.includes(todo?.id ?? 0) || undefined}
+                  data-settled={settled || undefined}
+                >
+                  {expanded ? (
+                    <>
+                      <div className="manage-action-line">
+                        {checkbox}
+                        <Input
+                          size="sm"
+                          placeholder="액션 제목"
+                          aria-label="액션 제목"
+                          aria-invalid={error?.field === 'title' || undefined}
+                          aria-describedby={
+                            failed || error?.field === 'title' ? errorId : undefined
+                          }
+                          data-action-field="title"
+                          dir="auto"
+                          maxLength={50}
+                          value={row.title}
+                          readOnly={row === failedDelete}
+                          disabled={saving}
+                          onChange={(event) =>
+                            handleChange(row, 'title', event.currentTarget.value)
+                          }
+                        />
+                        {row !== failedDelete && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="manage-action-fold"
+                            aria-label={collapseLabel}
+                            aria-expanded="true"
+                            disabled={saving}
+                            onClick={() => handleCollapse(row.key)}
+                          >
+                            <ChevronUp aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                      {(failed || error?.field === 'title') && (
+                        <p id={errorId} className="manage-action-error">
+                          {failed ? rowFailure : error?.message}
+                        </p>
                       )}
-                      {schedule.label}
-                      {schedule.overdue && ' (지남)'}
-                    </span>
+                      {row !== failedDelete && (
+                        <>
+                          <div className="manage-action-when">
+                            <label htmlFor={`manage-date-${row.key}`}>날짜</label>
+                            <Input
+                              id={`manage-date-${row.key}`}
+                              size="sm"
+                              type="date"
+                              lang="ko"
+                              min={today}
+                              value={row.date}
+                              data-action-field="date"
+                              disabled={saving}
+                              aria-invalid={error?.field === 'date' || undefined}
+                              aria-describedby={
+                                error?.field === 'date' ? `${errorId}-schedule` : undefined
+                              }
+                              onChange={(event) =>
+                                handleChange(row, 'date', event.currentTarget.value)
+                              }
+                            />
+                            <label htmlFor={`manage-time-${row.key}`}>시간</label>
+                            <Input
+                              id={`manage-time-${row.key}`}
+                              size="sm"
+                              type="time"
+                              lang="ko"
+                              value={row.time}
+                              data-action-field="time"
+                              disabled={saving}
+                              aria-invalid={error?.field === 'time' || undefined}
+                              aria-describedby={
+                                error?.field === 'time' || overdue
+                                  ? `${errorId}-schedule`
+                                  : undefined
+                              }
+                              onChange={(event) =>
+                                handleChange(row, 'time', event.currentTarget.value)
+                              }
+                            />
+                          </div>
+                          {(overdue || (error && error.field !== 'title')) && (
+                            <p id={`${errorId}-schedule`} className="manage-action-error">
+                              {error && error.field !== 'title' ? error.message : pastReminderError}
+                            </p>
+                          )}
+                          <div className="manage-action-tools">
+                            {(row.date || row.time) && (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                disabled={saving}
+                                onClick={() =>
+                                  handleRowsChange(
+                                    rows.map((item) =>
+                                      item.key === row.key ? { ...item, date: '', time: '' } : item,
+                                    ),
+                                    row.key,
+                                  )
+                                }
+                              >
+                                <X aria-hidden="true" /> 알림 지우기
+                              </Button>
+                            )}
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              className="manage-action-delete"
+                              disabled={saving}
+                              onClick={() => {
+                                handleRowsChange(
+                                  rows.filter(({ key }) => key !== row.key),
+                                  row.key,
+                                );
+                                setOpenKeys((current) => current.filter((key) => key !== row.key));
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" /> 삭제
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {checkbox}
+                      <Summary
+                        className="manage-action-content"
+                        {...(Summary === 'button' && {
+                          type: 'button',
+                          'aria-disabled': saving || undefined,
+                          'aria-expanded': false,
+                          'data-action-field': 'expand',
+                          onClick: () => {
+                            if (saving) return;
+                            setOpenKeys((current) => [...current, row.key]);
+                            setFocusTarget({ key: row.key, field: 'title' });
+                          },
+                        })}
+                      >
+                        <span className="manage-action-title" dir="auto">
+                          {row.title || '액션 제목'}
+                        </span>
+                        {schedule && (
+                          <span className="manage-action-schedule" data-overdue={schedule.overdue}>
+                            {schedule.repeat ? (
+                              <Repeat size={12} aria-hidden="true" />
+                            ) : (
+                              <Clock size={12} aria-hidden="true" />
+                            )}
+                            {schedule.label}
+                            {schedule.overdue && ' (지남)'}
+                          </span>
+                        )}
+                        {repeating && (
+                          <span className="manage-action-schedule">
+                            반복 액션은 앱에서 고칠 수 있어요
+                          </span>
+                        )}
+                        {Summary === 'button' && (
+                          <Pencil className="manage-action-pencil" size={13} aria-hidden="true" />
+                        )}
+                        {settled && (
+                          <span className="manage-action-saved">
+                            <Check size={12} aria-hidden="true" /> {savedLabel}
+                          </span>
+                        )}
+                      </Summary>
+                    </>
                   )}
-                  {schedule?.repeat && (
-                    <span className="manage-action-schedule">
-                      반복 액션은 앱에서 고칠 수 있어요
-                    </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!readOnly && (
+          <Button
+            ref={add}
+            size="xs"
+            variant="ghost"
+            className="manage-action-add"
+            data-manage-focus={rows.length === 0 ? '' : undefined}
+            disabled={saving}
+            onClick={handleAdd}
+          >
+            <Plus aria-hidden="true" /> 액션 추가
+          </Button>
+        )}
+      </div>
+      {!readOnly && (
+        <div className="manage-footer manage-actions-footer">
+          {feedback?.kind === 'failed' && (
+            <p className="manage-action-alert" role="alert">
+              {saveFailure}
+            </p>
+          )}
+          <div className="manage-actions-buttons">
+            {dirty && (
+              <div className="manage-actions-draft">
+                저장 전
+                <Button size="xs" variant="ghost" disabled={saving} onClick={handleRevert}>
+                  되돌리기
+                </Button>
+              </div>
+            )}
+            {feedback?.kind === 'saved' && (
+              <span className="manage-action-saved">
+                <Check size={12} aria-hidden="true" /> {savedLabel}
+              </span>
+            )}
+            <Button
+              size="sm"
+              className="manage-action-save"
+              disabled={!dirty}
+              aria-disabled={saving || undefined}
+              aria-busy={saving || undefined}
+              onClick={() => void handleSave()}
+            >
+              {saving && <LoaderCircle className="save-spinner" aria-hidden="true" />}
+              {saving ? '저장하는 중' : '저장'}
+            </Button>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }
