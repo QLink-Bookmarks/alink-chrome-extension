@@ -95,6 +95,7 @@ test('adds an inline action with native date and time defaults and isolated titl
   extensionId,
   mockApi,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await start(page, context, extensionId, mockApi, []);
   await expect(dialog(page)).toContainText('아직 액션이 없어요');
   await expect(button(page, '액션 추가')).toBeFocused();
@@ -113,6 +114,8 @@ test('adds an inline action with native date and time defaults and isolated titl
     }
   });
   await button(page, '액션 추가').click();
+  await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+  await expect(save(page)).toBeInViewport({ ratio: 1 });
   await expectSaveInputFocus(titleInput(page));
   await expect(button(page, '알림 지우기')).toHaveCount(0);
   const check = dialog(page).getByRole('checkbox');
@@ -473,6 +476,42 @@ test('locks controls during a save and shows only the footer error if every requ
   await expect(stage(page)).toHaveAttribute('data-state', 'archive_success');
 });
 
+for (const partial of [false, true]) {
+  test(`focuses a reminder the server rejected as past (partial save: ${partial})`, async ({
+    page,
+    context,
+    extensionId,
+    mockApi,
+  }) => {
+    await start(page, context, extensionId, mockApi, [todo(1, '첫 액션')]);
+    if (partial) {
+      await action(page, '첫 액션').getByRole('button', { name: '첫 액션' }).click();
+      await titleInput(page).fill('먼저 저장한 액션');
+      await button(page, '접기').click();
+    }
+    await button(page, '액션 추가').click();
+    await titleInput(page).fill('기한이 지난 액션');
+    await dialog(page).getByLabel('날짜', { exact: true }).fill(future);
+    mockApi.manageBehavior.beforeResponse = async (request) =>
+      request.pathname === '/api/todos' ? 'past-time' : undefined;
+    await save(page).click();
+    const time = dialog(page).getByLabel('시간', { exact: true });
+    await expect(time).toBeFocused();
+    await expect(time).toHaveAttribute('aria-invalid', 'true');
+    await expect(time).toHaveAccessibleDescription('이미 지난 시간이에요');
+    await expect(dialog(page)).not.toContainText(saveFailure);
+    await expect(dialog(page)).not.toContainText(rowFailure);
+    if (partial) await expect(action(page, '먼저 저장한 액션')).toContainText('저장했어요');
+    mockApi.manageBehavior.beforeResponse = undefined;
+    await button(page, '알림 지우기').click();
+    await save(page).click();
+    await expect(dialog(page)).toContainText('저장했어요');
+    expect(writes(mockApi).map(({ path }) => path)).toEqual(
+      partial ? ['/api/todos/1', '/api/todos', '/api/todos'] : ['/api/todos', '/api/todos'],
+    );
+  });
+}
+
 for (const status of [200, 500] as const) {
   test(`finishes a save with the bubble closed (response ${status})`, async ({
     page,
@@ -611,13 +650,23 @@ test('uses the primary token in each accent and keeps read-only rows locked', as
     );
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      await expect(
-        page.locator(`[data-theme="${theme}"][data-accent="${accent}"] .manage-panel`),
-      ).toBeVisible();
-      await expect(save(page)).toHaveCSS(
-        'background-color',
-        await themeColor(save(page), '--primary'),
-      );
+      await expect
+        .poll(() =>
+          save(page).evaluate((button) => {
+            const themed = button.closest<HTMLElement>('[data-theme][data-accent]');
+            return [themed?.dataset.theme, themed?.dataset.accent];
+          }),
+        )
+        .toEqual([theme, accent]);
+      await expect
+        .poll(async () => {
+          const expected = await themeColor(save(page), '--primary');
+          const actual = await save(page).evaluate(
+            (button) => getComputedStyle(button).backgroundColor,
+          );
+          return actual === expected;
+        })
+        .toBe(true);
       await expect(action(page, '첫 액션')).toHaveCSS('box-shadow', 'none');
     }
   }

@@ -317,25 +317,38 @@ export function ManageActions({
     onActivity('error');
     const remaining = steps.slice(result.done);
     const failed = remaining[0];
-    if (!applied.length || !failed) {
+    if (!failed) {
       setFeedback({ kind: 'failed' });
       return;
     }
     const keyOf = (step: TodoStep) => (step.kind === 'create' ? step.draftId : String(step.todoId));
     const failedKey = keyOf(failed);
-    setFeedback({
-      kind: 'partial',
-      savedKeys: applied.flatMap((step) =>
-        step.kind === 'create'
-          ? result.created
-              .filter(({ draftId }) => draftId === step.draftId)
-              .map(({ id }) => String(id))
-          : [keyOf(step)],
-      ),
-      failedKey,
-    });
-    setOpenKeys(remaining.filter((step) => step.kind !== 'delete').map(keyOf));
-    setFocusTarget({ key: failedKey, field: 'title' });
+    const pastTime = result.status === 'past-time' && failed.kind !== 'delete';
+    if (applied.length) {
+      setFeedback({
+        kind: 'partial',
+        savedKeys: applied.flatMap((step) =>
+          step.kind === 'create'
+            ? result.created
+                .filter(({ draftId }) => draftId === step.draftId)
+                .map(({ id }) => String(id))
+            : [keyOf(step)],
+        ),
+        failedKey,
+      });
+      setOpenKeys(remaining.filter((step) => step.kind !== 'delete').map(keyOf));
+    } else if (!pastTime) {
+      setFeedback({ kind: 'failed' });
+      return;
+    }
+    if (pastTime) {
+      const error = { key: failedKey, field: 'time', message: pastReminderError } as const;
+      setErrors([error]);
+      setOpenKeys((current) => (current.includes(failedKey) ? current : [...current, failedKey]));
+      setFocusTarget(error);
+    } else {
+      setFocusTarget({ key: failedKey, field: 'title' });
+    }
   }
 
   return (
@@ -360,6 +373,7 @@ export function ManageActions({
               const failed = row.key === failedKey;
               const settled = feedback?.kind === 'partial' && feedback.savedKeys.includes(row.key);
               const error = errors.find(({ key }) => key === row.key);
+              const failedNotice = failed && error?.message !== pastReminderError;
               const reminderAt = todoReminderAt(row);
               const overdue =
                 expanded && !completed && !!reminderAt && Date.parse(reminderAt) <= now;
@@ -419,7 +433,7 @@ export function ManageActions({
                           aria-label="액션 제목"
                           aria-invalid={error?.field === 'title' || undefined}
                           aria-describedby={
-                            failed || error?.field === 'title' ? errorId : undefined
+                            failedNotice || error?.field === 'title' ? errorId : undefined
                           }
                           data-action-field="title"
                           dir="auto"
@@ -445,9 +459,9 @@ export function ManageActions({
                           </Button>
                         )}
                       </div>
-                      {(failed || error?.field === 'title') && (
+                      {(failedNotice || error?.field === 'title') && (
                         <p id={errorId} className="manage-action-error">
-                          {failed ? rowFailure : error?.message}
+                          {failedNotice ? rowFailure : error?.message}
                         </p>
                       )}
                       {row !== failedDelete && (
