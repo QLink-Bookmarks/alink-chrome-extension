@@ -3,7 +3,6 @@ import {
   dialog,
   expect,
   expectSaveInputFocus,
-  login,
   mate,
   mockOrigin,
   stage,
@@ -67,8 +66,7 @@ function seed(mockApi: MockApi, folder = owned, memo: string | null = null) {
   return mockApi.indexDatasets.get('A')!;
 }
 
-async function signIn(context: BrowserContext, extensionId: string, page: Page, mockApi: MockApi) {
-  const auth = await context.newPage();
+async function refreshSession(auth: Page, extensionId: string) {
   await auth.goto(`${mockOrigin}/fixture/login?account=A`);
   await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await auth.getByRole('button', { name: '지금 갱신' }).click();
@@ -78,6 +76,11 @@ async function signIn(context: BrowserContext, extensionId: string, page: Page, 
       auth.evaluate((url) => chrome.runtime.sendMessage({ type: 'manage/links', url }), url),
     )
     .toMatchObject({ status: 'ready', links: [{ linkId: 1 }] });
+}
+
+async function signIn(context: BrowserContext, extensionId: string, page: Page, mockApi: MockApi) {
+  const auth = await context.newPage();
+  await refreshSession(auth, extensionId);
   mockApi.manageRequests.length = 0;
   await page.goto(url);
   await page.bringToFront();
@@ -597,12 +600,13 @@ test('discards information and memo drafts at a URL or login change', async ({
   await memoInput(page).fill('메모 초안');
   await auth.getByRole('button', { name: '로그아웃' }).click();
   await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
-  await expect(dialog(page)).toHaveCount(0);
-  await mate(page).click();
-  await expect(login(page)).toBeVisible();
-  await signIn(context, extensionId, page, mockApi);
+  await refreshSession(auth, extensionId);
+  await page.bringToFront();
+  await expect(liner(page)).toBeVisible();
   await mate(page).click();
   await expect(memoRow(page)).not.toContainText('저장 전');
+  await memoRow(page).click();
+  await expect(memoInput(page)).toHaveValue('');
 });
 
 test('switches a failed memo save to the missing-link screen and clears the saved marker', async ({
