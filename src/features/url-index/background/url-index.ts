@@ -10,7 +10,7 @@ import { registerUserDataCleaner } from '@/features/auth/background/user-data-cl
 import type { ManageLinksResult } from '@/features/manage/messages';
 import { urlIndexChanged, urlIndexLookup, type UrlIndexResult } from '../messages';
 import { buildIndex, getIndexVersion, updateLink } from './index-api';
-import { indexKey, listLinksForKey, lookupKey, type UrlIndex } from './index-data';
+import { indexKey, listLinks, lookupKey, type UrlIndex } from './index-data';
 
 const indexKeyName = 'urlIndex';
 const buildKeyName = 'urlIndexBuild';
@@ -208,12 +208,10 @@ async function lookup(url: string): Promise<UrlIndexResult> {
   return lookupKey(account.index, indexKey(url));
 }
 
-export async function listIndexedLinks(url: string): Promise<ManageLinksResult> {
+export async function listSavedLinks(url: string): Promise<ManageLinksResult> {
   const account = await getAccount(whenAuthSettled);
-  return listLinksForKey(
-    account?.controller.signal.aborted ? undefined : account?.index,
-    indexKey(url),
-  );
+  if (!account?.index || account.controller.signal.aborted) return { status: 'unknown' };
+  return { status: 'ready', links: listLinks(account.index, indexKey(url)) };
 }
 
 export async function refreshLink(linkId: number): Promise<void> {

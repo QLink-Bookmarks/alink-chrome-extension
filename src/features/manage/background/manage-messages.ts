@@ -5,7 +5,7 @@ import {
 } from '@/features/auth/background/auth-session';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { getSaveFolders } from '@/features/save/background/save-api';
-import { listIndexedLinks, refreshLink } from '@/features/url-index/background/url-index';
+import { listSavedLinks, refreshLink } from '@/features/url-index/background/url-index';
 import {
   manageCompleteTodo,
   manageDeleteLink,
@@ -79,7 +79,7 @@ function refreshIndex(linkId: number): void {
 export function registerManageMessages(): void {
   registerMessageHandler(manageLinks, async ({ url }): Promise<ManageLinksResult> => {
     if (typeof url !== 'string') return { status: 'unknown' };
-    return listIndexedLinks(url);
+    return listSavedLinks(url);
   });
 
   registerMessageHandler(manageDetail, async ({ linkId }): Promise<ManageDetailResult> => {

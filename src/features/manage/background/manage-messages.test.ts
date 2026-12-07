@@ -1,11 +1,4 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import {
-  addLink,
-  indexKey,
-  listLinksForKey,
-  sortLinks,
-  type UrlIndex,
-} from '@/features/url-index/background/index-data';
 import { ApiHttpError, AuthRequiredError } from '@/lib/api/api-error';
 import {
   manageCompleteTodo,
@@ -34,7 +27,7 @@ vi.mock('@/features/auth/background/auth-session', () => ({
 vi.mock('@/features/auth/background/router', () => ({ registerMessageHandler: mocks.register }));
 vi.mock('@/features/save/background/save-api', () => ({ getSaveFolders: mocks.folders }));
 vi.mock('@/features/url-index/background/url-index', () => ({
-  listIndexedLinks: mocks.list,
+  listSavedLinks: mocks.list,
   refreshLink: mocks.refresh,
 }));
 
@@ -49,62 +42,11 @@ beforeEach(() => {
   registerManageMessages();
 });
 
-it('lists every indexed link in order, including links in the same folder', async () => {
-  const url = 'https://example.com/story?utm_source=other#heading';
-  const key = indexKey(url)!;
-  const index: UrlIndex = {
-    version: 1,
-    accountId: 'viewer',
-    builtAt: 0,
-    serverVersion: null,
-    folders: { 4: { name: 'Team', emoji: '📂', isShared: true } },
-    entries: {},
-  };
-  for (const [id, folderId, createdAt] of [
-    [1, 4, '2026-01-01T12:00:00Z'],
-    [3, 4, '2026-01-01T12:00:00Z'],
-    [2, null, '2026-01-01T13:00:00Z'],
-  ] as const) {
-    addLink(index, { id, url, folderId, createdAt, folderName: null, folderEmoji: null }, 0);
-  }
-  sortLinks(index.entries[key]!);
-  mocks.list.mockImplementation(async (requestedUrl: string) =>
-    listLinksForKey(index, indexKey(requestedUrl)),
-  );
-  expect(await send(manageLinks, { url: 'https://example.com/story' })).toEqual({
-    status: 'ready',
-    links: [
-      {
-        linkId: 2,
-        folderId: null,
-        name: null,
-        emoji: null,
-        isShared: false,
-        savedAt: '2026-01-01T13:00:00Z',
-      },
-      {
-        linkId: 3,
-        folderId: 4,
-        name: 'Team',
-        emoji: '📂',
-        isShared: true,
-        savedAt: '2026-01-01T12:00:00Z',
-      },
-      {
-        linkId: 1,
-        folderId: 4,
-        name: 'Team',
-        emoji: '📂',
-        isShared: true,
-        savedAt: '2026-01-01T12:00:00Z',
-      },
-    ],
-  });
-  expect(listLinksForKey(undefined, key)).toEqual({ status: 'unknown' });
-  expect(listLinksForKey(index, indexKey('https://example.com/other'))).toEqual({
-    status: 'ready',
-    links: [],
-  });
+it('forwards the local link list without sending a server request', async () => {
+  mocks.list.mockResolvedValueOnce({ status: 'unknown' });
+  const url = 'https://example.com/story';
+  expect(await send(manageLinks, { url })).toEqual({ status: 'unknown' });
+  expect(mocks.list).toHaveBeenCalledExactlyOnceWith(url);
   expect(mocks.api).not.toHaveBeenCalled();
 });
 
