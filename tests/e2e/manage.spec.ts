@@ -149,7 +149,12 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
     await back(page).click();
     await expect(row(page, name)).toBeFocused();
   }
-  expect(mockApi.manageRequests.map(({ path }) => path)).toEqual(['/api/links/1']);
+  await expect
+    .poll(() => mockApi.manageRequests.map(({ method, path }) => [method, path]))
+    .toEqual([
+      ['GET', '/api/links/1'],
+      ['GET', '/api/folders'],
+    ]);
   await row(page, '링크 삭제').click();
   await expect(dialog(page)).toHaveAccessibleName('링크를 삭제할까요?');
   await expectManageHeader(page);
@@ -172,9 +177,13 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
     await mate(page).click();
     await expect(dialog(page)).toHaveAccessibleName('파스타 레시피');
   }
-  expect(mockApi.manageRequests.map(({ path }) => path)).toEqual(
-    Array.from({ length: 4 }, () => '/api/links/1'),
-  );
+  expect(mockApi.manageRequests.map(({ method, path }) => [method, path])).toEqual([
+    ['GET', '/api/links/1'],
+    ['GET', '/api/folders'],
+    ['GET', '/api/links/1'],
+    ['GET', '/api/links/1'],
+    ['GET', '/api/links/1'],
+  ]);
   await row(page, '메모').click();
   await page.evaluate(() => history.pushState({}, '', '/fixture/page/manage-other'));
   await expect(dialog(page)).toHaveCount(0);
