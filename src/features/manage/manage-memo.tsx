@@ -1,5 +1,5 @@
 import { useIsMutating, useQueryClient, type MutationFilters } from '@tanstack/react-query';
-import { Check, LoaderCircle } from 'lucide-react';
+import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { requestUpdateManageLink } from './client/manage-client';
@@ -102,6 +102,7 @@ export function ManageEditFooter({
     <div className="manage-footer manage-edit-footer">
       {feedback === 'failed' && (
         <p className="save-failed" role="alert">
+          <CircleAlert aria-hidden="true" />
           저장에 실패했어요. 잠시 후 다시 시도해주세요
         </p>
       )}
