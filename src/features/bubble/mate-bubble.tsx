@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
   useEffect,
@@ -18,9 +19,13 @@ import type { ManageDrafts } from '@/features/manage/manage-drafts';
 import manageCss from '@/features/manage/manage-panel.css?inline';
 import { ManagePanel, manageTitleId, type ManagePanelHandle } from '@/features/manage/manage-panel';
 import type { ManageEntry } from '@/features/manage/manage-route';
+import type { ManageDetailResult } from '@/features/manage/messages';
 import type { mountMate } from '@/features/mate/mount-mate';
+import { orderTodos } from '@/features/preview/preview-content';
+import { previewMaxHeight } from '@/features/preview/preview-layout';
 import previewCss from '@/features/preview/saved-preview.css?inline';
-import { SavedPreview } from '@/features/preview/saved-preview';
+import { fitSavedPreview, SavedPreview } from '@/features/preview/saved-preview';
+import { previewLinkKey, usePreviewLinkQuery } from '@/features/preview/use-preview-link-query';
 import { usePreviewSettings } from '@/features/preview/use-preview-settings';
 import archivedCss from '@/features/save/archived-pill.css?inline';
 import { ArchivedPill, placeArchivedPill } from '@/features/save/archived-pill';
@@ -142,6 +147,7 @@ function MateBubble({
   subscribeToPage,
 }: MateBubbleProps) {
   const { status, checkFailed, recheck } = useAuthState();
+  const queryClient = useQueryClient();
   const previewSettings = usePreviewSettings();
   const page = useSyncExternalStore(subscribeToPage, getPage);
   const [character, setCharacter] = useState(initialCharacter);
@@ -227,6 +233,14 @@ function MateBubble({
   const hasLinkLiner = status === 'signed-in' && !!linkLiner;
   const previewEnabled = status === 'signed-in' && saved && previewSettings?.visible === true;
   const hasPagePreview = previewEnabled && (!linkLiner || crossfading);
+  const previewSections =
+    previewSettings?.visible && (previewSettings.actions || previewSettings.memo);
+  const previewLinkId = savedLink?.primary.linkId ?? null;
+  const previewDetailEnabled = previewEnabled && !!previewSections && available && !archived;
+  const previewDetail = usePreviewLinkQuery(previewLinkId, previewDetailEnabled, page.authRevision);
+  const previousPreviewPage = useRef(page);
+  const previousPreviewSections = useRef(previewSections);
+  const previousPhase = useRef(phase);
   const linerShown = phase === 'closed' && available && !archived;
   const formPanel = status === 'signed-in' && panel === 'save';
   const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
@@ -436,6 +450,69 @@ function MateBubble({
     setLinkForm(undefined);
   }
 
+  useEffect(() => {
+    const previous = previousPreviewPage.current;
+    previousPreviewPage.current = page;
+    const wasEnabled = previousPreviewSections.current;
+    previousPreviewSections.current = previewSections;
+    const before = previous.result;
+    const after = page.result;
+    const changed =
+      previous.authRevision === page.authRevision &&
+      before.status === 'saved' &&
+      after.status === 'saved' &&
+      before.primary.linkId === after.primary.linkId &&
+      (before.primary.title !== after.primary.title ||
+        before.primary.folderId !== after.primary.folderId ||
+        before.openActions !== after.openActions);
+    if (previewLinkId !== null && (changed || (wasEnabled === false && previewSections))) {
+      void queryClient.invalidateQueries(
+        {
+          queryKey: previewLinkKey(previewLinkId, page.authRevision),
+          refetchType: document.hidden ? 'none' : 'active',
+        },
+        { cancelRefetch: false },
+      );
+    }
+  }, [page, previewLinkId, previewSections, queryClient]);
+
+  useLayoutEffect(() => {
+    const wasOpen = previousPhase.current === 'open';
+    previousPhase.current = phase;
+    if (
+      !wasOpen ||
+      phase !== 'closing' ||
+      !managePanel ||
+      !previewSections ||
+      previewLinkId === null ||
+      manageOpen.revision !== page.revision
+    )
+      return;
+
+    const detail = queryClient.getQueryData<ManageDetailResult>([
+      'manage',
+      'link',
+      previewLinkId,
+      page.authRevision,
+      manageOpen.count,
+    ]);
+    if (detail?.status === 'ready') {
+      queryClient.setQueryData(previewLinkKey(previewLinkId, page.authRevision), {
+        ...detail,
+        link: { ...detail.link, todos: orderTodos(detail.link.todos) },
+      });
+    }
+  }, [
+    manageOpen,
+    managePanel,
+    page.authRevision,
+    page.revision,
+    phase,
+    previewLinkId,
+    previewSections,
+    queryClient,
+  ]);
+
   useLayoutEffect(() => {
     body.setAttribute('aria-haspopup', 'dialog');
     body.setAttribute('aria-expanded', String(opened));
@@ -471,6 +548,10 @@ function MateBubble({
     const place = () => {
       const anchor = mate.getAnchor();
       for (const element of elements) {
+        if (element === pagePreview.current) {
+          if (element.dataset.shape === 'card') fitSavedPreview(element, previewMaxHeight(anchor));
+          else element.style.removeProperty('max-height');
+        }
         const layout = calculateLinerLayout(anchor, element.getBoundingClientRect());
         element.style.left = `${layout.x}px`;
         element.style.top = `${layout.y}px`;
@@ -491,7 +572,15 @@ function MateBubble({
       arrangeLiner.current = undefined;
       resize.disconnect();
     };
-  }, [archived, hasLinkLiner, hasPagePreview, mate]);
+  }, [
+    archived,
+    hasLinkLiner,
+    hasPagePreview,
+    mate,
+    previewDetail.data,
+    previewDetail.isPending,
+    previewSettings,
+  ]);
 
   useEffect(() => {
     if (!linkLiner || linkLiner.phase === 'waiting') return;
@@ -962,6 +1051,15 @@ function MateBubble({
           settings={previewSettings}
           shown={linerShown}
           tabIndex={crossfading ? -1 : undefined}
+          detail={
+            previewDetailEnabled && previewDetail.data?.status === 'ready'
+              ? previewDetail.data.link
+              : undefined
+          }
+          loading={previewDetailEnabled && previewDetail.isPending}
+          openActions={page.result.status === 'saved' ? page.result.openActions : 0}
+          authRevision={page.authRevision}
+          now={previewDetail.dataUpdatedAt}
           onOpen={(input, entry) => showPage(input, 'mate', entry)}
         />
       )}
