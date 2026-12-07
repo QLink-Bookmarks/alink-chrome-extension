@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addLink,
   indexKey,
+  listLinks,
   lookupKey,
   sortLinks,
   type LinkFields,
@@ -43,6 +44,18 @@ function build(links: Partial<LinkFields>[]): UrlIndex {
 function lookup(index: UrlIndex, address = url) {
   return lookupKey(index, indexKey(address));
 }
+
+it('lists all links in index order, including links with the same folder and timestamp', () => {
+  const index = build([{ folderId: 1 }, { folderId: null, createdAt: next }, { folderId: 1 }]);
+  index.folders[1]!.isShared = true;
+  const shared = { folderId: 1, name: 'Folder', emoji: '📂', isShared: true, savedAt: first };
+  expect(listLinks(index, indexKey(`${url}&utm_source=campaign#heading`))).toEqual([
+    { linkId: 2, folderId: null, name: null, emoji: null, isShared: false, savedAt: next },
+    { linkId: 3, ...shared },
+    { linkId: 1, ...shared },
+  ]);
+  expect(listLinks(index, indexKey('https://example.com/other'))).toEqual([]);
+});
 
 describe('saved URL lookup', () => {
   it('selects the latest folder and returns the others from newest to oldest', () => {

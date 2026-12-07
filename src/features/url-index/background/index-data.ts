@@ -1,3 +1,4 @@
+import type { ManageLinkEntry } from '@/features/manage/messages';
 import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 import type { SavedFolder, UrlIndexResult } from '../messages';
 
@@ -58,6 +59,21 @@ export function sortLinks(links: SavedLink[]): void {
     const right = sortableInstant(b.savedAt);
     if (left === right) return b.linkId - a.linkId;
     return left > right ? -1 : 1;
+  });
+}
+
+export function listLinks(index: UrlIndex, key: string | null): ManageLinkEntry[] {
+  const links = key ? (index.entries[key] ?? []) : [];
+  return links.map(({ linkId, folderId, savedAt }) => {
+    const folder = folderId == null ? undefined : index.folders[folderId];
+    return {
+      linkId,
+      folderId,
+      name: folder?.name ?? null,
+      emoji: folder?.emoji ?? null,
+      isShared: folder?.isShared ?? false,
+      savedAt,
+    };
   });
 }
 
