@@ -13,7 +13,7 @@
 
 - 권한은 [권한 표](references/permissions.md)의 목록으로 고정한다. 추가·확대는 사용자 승인 후 표, manifest와 `scripts/check-bundle.ts`의 허용 목록을 함께 바꾼다.
 - 인증 토큰은 background 메모리에서만 다룬다. 세션과 메시지 경계는 [인증](references/auth.md)을 따른다. 원격 코드를 실행하거나 페이지에서 읽은 값을 HTML로 삽입하지 않는다.
-- 링크를 저장할 때 URL, 제목, 썸네일, 파비콘만 서버로 보낸다. 공개 저장소에는 AWS 식별자와 내부 정보를 기록하지 않는다.
+- 링크를 저장할 때 페이지에서 얻은 정보는 URL과 제목만 서버로 보낸다. 공개 저장소에는 AWS 식별자와 내부 정보를 기록하지 않는다.
 - 페이지에 주입되는 코드를 바꾸는 PR은 열기 전에 보안 리뷰를 받고 결과를 PR 본문에 남긴다.
 
 ## 페이지 격리와 성능
@@ -23,7 +23,7 @@
 
 ## 메이트와 문구
 
-- 메이트 프레임 번호는 manifest에서 읽는다. 같은 형식으로 제공된 새 메이트도 같은 방식으로 읽는다. 상태와 재생 규칙은 `references/mate-states.md`에 둔다.
+- 메이트 프레임 번호는 manifest에서 읽는다. 같은 형식으로 제공된 새 메이트도 같은 방식으로 읽는다. [메이트 재생과 번들 규칙](references/mate-states.md)을 따른다.
 - 제품 안 이름은 “링크 메이트”다. 한국어 제품 문구는 사용자가 정하며 에이전트는 후보를 제안한다.
 
 ## 번들과 검증
@@ -32,6 +32,12 @@
 - 공유 컴포넌트와 생성 토큰을 먼저 사용한다. 회색·핑크·블루 강조색과 라이트·다크를 확인한다.
 - `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun run test:unit`, Chromium 설치, `bun run build:e2e`, `bun run build:dev`, `bun run build`, `bun run check:bundle`, `bun run test:e2e`를 순서대로 실행한다. CI는 이 순서를 한 job에서 실행한다. `bun run tokens:check`는 로컬에서 실행한다.
 - Vitest는 순수 로직과 컴포넌트 동작, Playwright는 익스텐션을 실은 흐름을 확인한다. 실제 사이트 기준과 증거 위치는 [테스트 기준](references/test-criteria.md)을 따른다.
+
+## 참고 문서
+
+- `references/`에는 코드만으로 알기 어려운 규칙, 불변 조건, 실행 컨텍스트 사이의 경계, 계약과 그 이유만 둔다.
+- 화면 구성, 흐름, 상태, 크기, 색, 타이밍, 문구와 타입에 있는 요청 필드는 코드와 테스트에 둔다. 작업별 테스트 기준은 이슈 본문에 쓴다.
+- 규칙이나 경계가 바뀔 때만 참고 문서를 갱신한다. 기능만 추가하는 PR에서는 `references/`를 수정하지 않는다.
 
 ## channel 규칙의 적용 범위
 
