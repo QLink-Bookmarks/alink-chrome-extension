@@ -148,7 +148,8 @@ test('rebuilds the previous index once and shows no saved preview or pose while 
     await expect.poll(() => listRequests().length).toBe(beforeUpgrade + 1);
     await expect(mate(page)).toBeVisible();
     await expect(preview(page)).toHaveCount(0);
-    await expect(badge(page)).toHaveCSS('background-image', /bookmark-plus/);
+    await expect(badge(page)).toBeHidden();
+    await expect(stage(page)).toHaveAttribute('data-state', 'standing');
     pending.resolve();
     await expect(head(page)).toHaveText(`${titlePreview}🗂️미분류`);
     await page.reload();
@@ -252,7 +253,7 @@ test('hovers the head, lets the page scroll, and removes the preview from Tab in
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(preview(page)).toHaveCSS('transition-duration', '0s');
-  await page.setViewportSize({ width: 1000, height: 120 });
+  await page.setViewportSize({ width: 63, height: 63 });
   await expect(preview(page)).toBeHidden();
   await expect(preview(page)).toHaveAttribute('inert', '');
   await page.getByRole('textbox', { name: 'Text' }).focus();

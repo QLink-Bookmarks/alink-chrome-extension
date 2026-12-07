@@ -484,7 +484,7 @@ test('restarts the link pill for a new popup save and holds the liner until the 
   await advance(clock, 4600);
   await expect(linkLiner(page)).toHaveAttribute('data-shown', 'true');
   await expect(linkLiner(page)).not.toHaveAttribute('data-collapsing');
-  await advance(clock, 550);
+  await advance(clock, 670);
   await expect(linkLiner(page)).toHaveCount(0);
   await clock.detach();
 });

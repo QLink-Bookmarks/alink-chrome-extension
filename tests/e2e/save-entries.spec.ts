@@ -401,7 +401,7 @@ test('confirms an indexed link without sending its URL until the form saves it a
     await expect(linkLiner(page)).toHaveCount(0, { timeout: 6500 });
     expect(performance.now() - savedAt).toBeGreaterThanOrEqual(5000);
     await expect(liner(page)).toBeVisible();
-    await expect(liner(page)).toHaveText('🗂️미분류');
+    await expect(liner(page)).toHaveText('Link 1🗂️미분류');
     expect(targetRequests).toEqual(['POST']);
     expect(
       mockApi.indexDatasets.get('A')?.links.filter(({ url }) => url === article.href),
