@@ -264,7 +264,7 @@ export function ManagePanel({
           </h2>
           <p dir="auto">{subtitle}</p>
         </div>
-        {linkId !== null && screen !== 'delete' && !missing && !failed && !signedOut && (
+        {linkId !== null && screen !== 'delete' && !missing && !signedOut && (
           <Button
             size="xs"
             variant="ghost"
@@ -373,12 +373,6 @@ export function ManagePanel({
         <div className="manage-body">
           <Skeleton className="manage-title-skeleton" />
         </div>
-      )}
-      {leaf && readOnly && (
-        <p className="manage-read-only manage-leaf-note">
-          <Lock size={14} aria-hidden="true" />
-          읽기만 할 수 있는 링크예요
-        </p>
       )}
       {leafProps && screen === 'info' && (
         <ManageInfo {...leafProps} hostname={hostname} folder={folder} />

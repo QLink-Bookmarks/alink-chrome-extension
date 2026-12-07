@@ -212,10 +212,6 @@
   color: hsl(var(--muted-foreground));
 }
 
-.manage-leaf-note {
-  margin: 4px 16px 8px;
-}
-
 .manage-list .manage-failure {
   margin-inline: 10px;
 }

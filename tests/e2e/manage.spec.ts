@@ -256,11 +256,13 @@ test('shows loading and failures and retries detail without a folder request', a
     first.resolve(500);
     const failure = '링크 상세를 불러오지 못했어요';
     await expect(dialog(page)).toContainText(failure);
+    await expect(alink(page)).toBeVisible();
     await expect(row(page, '저장된 링크 정보')).toContainText('🍳 레시피');
     await expect(row(page, '액션')).toHaveText('액션');
     await expect(row(page, '메모')).toHaveText('메모');
     await row(page, '메모').click();
     await expect(dialog(page)).toContainText(failure);
+    await expect(alink(page)).toBeVisible();
     await expect(back(page)).toBeFocused();
     await back(page).click();
     mockApi.manageBehavior.beforeResponse = undefined;
@@ -350,6 +352,7 @@ test('shows read-only values and accessible disabled checkboxes without mutation
   await expect(row(page, '링크 삭제')).toBeDisabled();
   await row(page, '저장된 링크 정보').click();
   await expect(back(page)).toBeFocused();
+  await expect(dialog(page)).not.toContainText('읽기만 할 수 있는 링크예요');
   await expect(dialog(page).locator('dd')).toHaveText([
     '공유 링크',
     'localhost',
