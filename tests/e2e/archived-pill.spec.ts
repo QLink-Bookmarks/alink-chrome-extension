@@ -428,6 +428,67 @@ for (const unavailable of ['different url', 'hidden mate', 'open bubble'] as con
   });
 }
 
+test('restarts the link pill for a new popup save and holds the liner until the restart ends', async ({
+  page,
+  extensionId,
+}) => {
+  await signIn(page, extensionId);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await visit(page, links);
+  const popup = await openPopup(page, extensionId);
+  await openLink(page, 'cursor-link');
+  await save(page).click();
+  await expect(pill(page)).toHaveCount(1);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(linkLiner(page)).toHaveAttribute('data-shown', 'false');
+  const clock = await page.context().newCDPSession(page);
+  await advance(clock, 1200);
+  await expect(pill(page).locator('.archived-pill-chip')).toHaveCSS('opacity', '1');
+
+  const playback = await pill(page).evaluateHandle((element) => {
+    const result = { maximumPills: 1, restartTime: null as number | null };
+    let activePills = 1;
+    const observer = new MutationObserver((records) => {
+      for (const { addedNodes, removedNodes } of records) {
+        for (const node of removedNodes) {
+          if (node instanceof Element && node.matches('.archived-pill')) activePills--;
+        }
+        for (const node of addedNodes) {
+          if (!(node instanceof Element) || !node.matches('.archived-pill')) continue;
+          activePills++;
+          result.maximumPills = Math.max(result.maximumPills, activePills);
+          const animation = node
+            .getAnimations({ subtree: true })
+            .find((item) => item instanceof CSSAnimation && item.animationName === 'archived-exit');
+          const time = animation?.currentTime;
+          if (typeof time === 'number') result.restartTime = time;
+        }
+      }
+    });
+    observer.observe(element.parentNode!, { childList: true });
+    return result;
+  });
+
+  await save(popup).click();
+  await expect(popup.locator('.saved-liner[data-surface="popup"]')).toBeVisible();
+  await expect.poll(() => playback.jsonValue()).toEqual({ maximumPills: 1, restartTime: 0 });
+  await expect(pill(page)).toHaveCount(1);
+  await expect(linkLiner(page)).toHaveAttribute('data-shown', 'false');
+
+  await advance(clock, 2000);
+  await expect(pill(page)).toHaveCount(1);
+  await expect(linkLiner(page)).toHaveAttribute('data-shown', 'false');
+  await advance(clock, 300);
+  await expect(pill(page)).toHaveCount(0);
+  await expect(linkLiner(page)).toHaveAttribute('data-shown', 'true');
+  await advance(clock, 4600);
+  await expect(linkLiner(page)).toHaveAttribute('data-shown', 'true');
+  await expect(linkLiner(page)).not.toHaveAttribute('data-collapsing');
+  await advance(clock, 550);
+  await expect(linkLiner(page)).toHaveCount(0);
+  await clock.detach();
+});
+
 test('keeps counting an existing hidden link liner during a popup pill', async ({
   page,
   extensionId,
