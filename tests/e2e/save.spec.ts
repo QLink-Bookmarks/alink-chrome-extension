@@ -327,9 +327,9 @@ test('keeps the focused button and draft through failure, prevents duplicate sav
     await expect(head(page)).toHaveCSS('background-image', /folder-check/);
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_folder');
     await expect(outside).toBeFocused();
-    await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
+    await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
     await mate(page).click();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(dialog(page).getByRole('button', { name: '저장된 링크 정보' })).toBeVisible();
     const writes = mockApi.saveRequests.filter(({ body }) => !!body);
     expect(writes).toHaveLength(2);
     expect(writes.at(-1)?.body).toMatchObject({
