@@ -6,11 +6,17 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type Dispatch,
   type KeyboardEvent,
+  type SetStateAction,
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
+import manageActionsCss from '@/features/manage/manage-actions.css?inline';
+import type { ManageDrafts } from '@/features/manage/manage-drafts';
+import manageCss from '@/features/manage/manage-panel.css?inline';
+import { ManagePanel, manageTitleId, type ManagePanelHandle } from '@/features/manage/manage-panel';
 import type { mountMate } from '@/features/mate/mount-mate';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
 import { calculateLinerLayout } from '@/features/save/liner-layout';
@@ -48,7 +54,7 @@ import { mateAccent } from './mate-accent';
 type Mate = ReturnType<typeof mountMate>;
 type Input = 'pointer' | 'keyboard';
 type Phase = 'closed' | 'open' | 'closing';
-type Panel = 'auth' | 'save' | 'cannot-save' | 'confirm-link';
+type Panel = 'auth' | 'save' | 'cannot-save' | 'confirm-link' | 'manage';
 type FormKind = 'page' | 'link';
 type Entry =
   | { kind: 'page' | 'same-page'; input: Input }
@@ -104,6 +110,7 @@ function focus(element: HTMLElement, visible: boolean) {
 function bubbleFocusTarget(element: HTMLElement) {
   if (element.getAttribute('role') === 'alertdialog') return element;
   return (
+    element.querySelector<HTMLElement>('[data-manage-focus]') ??
     element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
     element.querySelector('button') ??
     element
@@ -133,6 +140,14 @@ function MateBubble({
   const [pageForm, setPageForm] = useState<FormState>();
   const [linkForm, setLinkForm] = useState<FormState>();
   const [linkConfirmation, setLinkConfirmation] = useState<LinkConfirmation>();
+  const [manageOpen, setManageOpen] = useState({ count: 0, revision: page.revision });
+  const [manageAuthRequired, setManageAuthRequired] = useState(false);
+  const [manageDrafts, setManageDrafts] = useState<ManageDrafts>(() => ({
+    revision: page.revision,
+    authRevision: page.authRevision,
+    links: {},
+  }));
+  const manage = useRef<ManagePanelHandle>(null);
   const [entryFocus, setEntryFocus] = useState(0);
   const focusedEntry = useRef(0);
   const form = formKind === 'page' ? pageForm : linkForm;
@@ -199,13 +214,15 @@ function MateBubble({
   const linerShown = phase === 'closed' && available;
   const formPanel = status === 'signed-in' && panel === 'save';
   const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
+  const managePanel = status === 'signed-in' && panel === 'manage';
   const cannotSave = status === 'signed-in' && panel === 'cannot-save';
   const options = useSaveOptionsQuery(opened && formPanel, page.authRevision);
   const { mutateAsync: save } = useSaveLinkMutation();
   const shadow = root.getRootNode() as ShadowRoot;
   const autoClosing =
-    (status === 'signed-in' && panel === 'auth') ||
+    (status === 'signed-in' && panel === 'auth' && !manageAuthRequired) ||
     (confirmPanel && linkConfirmation?.revision !== page.revision) ||
+    (managePanel && manageOpen.revision !== page.revision) ||
     (formPanel &&
       form &&
       (form.revision !== page.revision ||
@@ -240,6 +257,31 @@ function MateBubble({
     setPhase('closing');
   }, [body, mate, returnEntryFocus, shadow]);
 
+  const handleManageClose = useCallback(() => {
+    if (!opened || getPage().revision !== page.revision) return;
+    handleConfirmDismiss();
+  }, [getPage, handleConfirmDismiss, opened, page.revision]);
+
+  const handleManageSignedOut = useCallback(() => {
+    if (!opened) return;
+    setManageAuthRequired(true);
+    setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
+    setPanel('auth');
+    mate.setActivity(null);
+    void recheck().catch(() => undefined);
+  }, [mate, opened, page.authRevision, page.revision, recheck]);
+
+  const handleManageDraftsChange: Dispatch<SetStateAction<ManageDrafts>> = useCallback(
+    (change) => {
+      setManageDrafts((current) => {
+        if (current.revision !== page.revision || current.authRevision !== page.authRevision)
+          return current;
+        return typeof change === 'function' ? change(current) : change;
+      });
+    },
+    [page.authRevision, page.revision],
+  );
+
   const showForm = useCallback(
     (kind: FormKind, target?: SavePageInfoResult) => {
       setPanel('save');
@@ -264,6 +306,10 @@ function MateBubble({
   );
 
   if (opened && autoClosing) setPhase('closing');
+  if (manageDrafts.revision !== page.revision || manageDrafts.authRevision !== page.authRevision) {
+    setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
+  }
+  if (manageAuthRequired && status !== 'signed-in') setManageAuthRequired(false);
   if (phase === 'closed') {
     if (pageForm && pageForm.revision !== page.revision) setPageForm(undefined);
     if (linkForm && linkForm.revision !== page.revision) setLinkForm(undefined);
@@ -287,13 +333,11 @@ function MateBubble({
   }
 
   useLayoutEffect(() => {
+    body.setAttribute('aria-haspopup', 'dialog');
+    body.setAttribute('aria-expanded', String(opened));
     if (status === 'signed-in' && saved) {
-      body.removeAttribute('aria-haspopup');
-      body.removeAttribute('aria-expanded');
       body.setAttribute('aria-describedby', linerDescriptionId);
     } else {
-      body.setAttribute('aria-haspopup', 'dialog');
-      body.setAttribute('aria-expanded', String(opened));
       body.removeAttribute('aria-describedby');
     }
     body.setAttribute('tabindex', opened ? '-1' : '0');
@@ -302,6 +346,12 @@ function MateBubble({
       focus(body, keyboardOpened.current);
     }
   }, [body, linerDescriptionId, opened, saved, status]);
+
+  useLayoutEffect(() => {
+    if (managePanel && page.result.status === 'not-saved' && !manage.current?.showsMissingLink()) {
+      handleManageClose();
+    }
+  }, [handleManageClose, managePanel, page.result.status]);
 
   useLayoutEffect(() => {
     const elements = [linkedLiner.current, pageLiner.current].filter((element) => element !== null);
@@ -414,11 +464,15 @@ function MateBubble({
         return;
       }
       if (status === 'signed-in' && saved && isHttpUrl(location.href)) {
-        if (!opened) mate.poseForPress(false);
+        if (opened && managePanel) return;
+        open(input, opener);
+        setPanel('manage');
+        setManageOpen((current) => ({ count: current.count + 1, revision: page.revision }));
         return;
       }
       open(input, opener);
       if (status !== 'signed-in') {
+        setManageAuthRequired(false);
         setPanel('auth');
         confirm();
       } else if (!isHttpUrl(location.href)) {
@@ -512,6 +566,7 @@ function MateBubble({
     formPanel,
     linkConfirmation,
     linkForm,
+    managePanel,
     mate,
     opened,
     page.revision,
@@ -575,7 +630,7 @@ function MateBubble({
       return;
     if (refocus) element.dataset.keyboard = String(keyboardFocus.current);
     focus(bubbleFocusTarget(element), keyboardFocus.current);
-  }, [checking, confirmPanel, entryFocus, formPanel, opened, shadow]);
+  }, [checking, confirmPanel, entryFocus, formPanel, managePanel, opened, shadow]);
 
   useEffect(() => {
     if (!opened) return;
@@ -745,6 +800,10 @@ function MateBubble({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
+      if (managePanel && manage.current?.handleEscape()) {
+        event.preventDefault();
+        return;
+      }
       if (openedFrom.current.kind === 'entry') returnEntryFocus();
       else focus(body, true);
       mate.releasePressPose();
@@ -824,7 +883,13 @@ function MateBubble({
           aria-modal="true"
           aria-label={checking ? 'ALink 메이트' : undefined}
           aria-labelledby={
-            checking ? undefined : confirmPanel ? `${titleId} ${linkTitleId}` : titleId
+            managePanel
+              ? manageTitleId
+              : checking
+                ? undefined
+                : confirmPanel
+                  ? `${titleId} ${linkTitleId}`
+                  : titleId
           }
           aria-describedby={failed || confirmPanel ? descriptionId : undefined}
           aria-hidden={!opened || undefined}
@@ -873,6 +938,27 @@ function MateBubble({
                 />
               ) : cannotSave ? (
                 <CannotSavePanel titleId={titleId} />
+              ) : managePanel ? (
+                <ManagePanel
+                  key={manageOpen.count}
+                  ref={manage}
+                  surface="bubble"
+                  url={page.url}
+                  authRevision={page.authRevision}
+                  openCount={manageOpen.count}
+                  drafts={manageDrafts}
+                  onDraftsChange={handleManageDraftsChange}
+                  onActivity={(activity) => {
+                    if (getPage().authRevision === page.authRevision) mate.setActivity(activity);
+                  }}
+                  onAnnounce={(text) => {
+                    if (getPage().revision === page.revision)
+                      setAnnouncement({ revision: page.revision, text });
+                  }}
+                  onOpenLink={handleOpenLiner}
+                  onClose={handleManageClose}
+                  onSignedOut={handleManageSignedOut}
+                />
               ) : (
                 <AuthPanel
                   status={status === 'signed-in' ? 'signed-out' : status}
@@ -892,7 +978,8 @@ function MateBubble({
 
 export function mountMateBubble(container: HTMLElement, mate: Mate, character: string) {
   const style = document.createElement('style');
-  style.textContent = panelCss + bubbleCss + saveCss + confirmCss + linerCss;
+  style.textContent =
+    panelCss + bubbleCss + saveCss + confirmCss + linerCss + manageCss + manageActionsCss;
   const root = document.createElement('div');
   container.append(style, root);
   const inputEvents = new AbortController();
