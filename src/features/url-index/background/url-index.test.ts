@@ -40,13 +40,21 @@ vi.mock('./index-api', async (importOriginal) => ({
 
 const url = 'https://example.com';
 const oldIndex: UrlIndex = {
-  version: 1,
+  version: 2,
   accountId: 'A',
   builtAt: 0,
   serverVersion: 'old',
   folders: {},
   entries: {
-    [url]: [{ linkId: 1, folderId: null, savedAt: '2026-01-01T00:00:00Z', openActions: 0 }],
+    [url]: [
+      {
+        linkId: 1,
+        title: 'Saved link',
+        folderId: null,
+        savedAt: '2026-01-01T00:00:00Z',
+        openActions: 0,
+      },
+    ],
   },
 };
 
@@ -68,6 +76,28 @@ beforeEach(() => {
 });
 
 describe('persisting the URL index', () => {
+  it('discards a version 1 index and builds a titled index once', async () => {
+    mocks.get.mockResolvedValue({
+      urlIndex: {
+        ...oldIndex,
+        version: 1,
+        entries: {
+          [url]: [{ linkId: 1, folderId: null, savedAt: '2026-01-01T00:00:00Z', openActions: 0 }],
+        },
+      },
+    });
+    mocks.build.mockResolvedValue({ ...oldIndex, builtAt: Date.now() });
+    const lookup = await setup();
+    expect(await lookup({ url })).toEqual({ status: 'unknown' });
+    expect(mocks.remove).toHaveBeenCalledWith(['urlIndex']);
+    await vi.waitFor(() => expect(mocks.broadcast).toHaveBeenCalledTimes(2));
+    expect(await lookup({ url })).toMatchObject({
+      status: 'saved',
+      primary: { title: 'Saved link' },
+    });
+    expect(mocks.build).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the previous index when saving the new value exceeds quota', async () => {
     mocks.get.mockResolvedValue({ urlIndex: oldIndex });
     mocks.set.mockImplementation(async (values) => {

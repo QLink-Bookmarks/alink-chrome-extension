@@ -38,7 +38,7 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
 }
 
 type MockTodo = Partial<ManageTodo>;
-type MockLinkDetail = Omit<LinkDetail, 'todos'> &
+type MockLinkDetail = Omit<LinkDetail, 'todos' | 'title'> &
   Partial<Pick<ManageLink, 'title' | 'memo'>> & {
     summary?: string | null;
     tags?: string[];
@@ -48,9 +48,9 @@ type MockLinkDetail = Omit<LinkDetail, 'todos'> &
     sourceType?: string;
     todos: MockTodo[];
   };
-type MockLink = ListedLink & { detail?: MockLinkDetail; publicOnly?: boolean };
+type MockLink = Omit<ListedLink, 'title'> & { detail?: MockLinkDetail; publicOnly?: boolean };
 
-function mockLinkDetail(link: MockLink): MockLinkDetail {
+function mockLinkDetail(link: MockLink): MockLinkDetail & { title: string } {
   return {
     id: link.id,
     url: link.url,
@@ -58,7 +58,6 @@ function mockLinkDetail(link: MockLink): MockLinkDetail {
     folderId: link.folderId,
     folderName: link.folderName,
     folderEmoji: link.folderEmoji,
-    title: `Link ${link.id}`,
     memo: null,
     summary: null,
     tags: [],
@@ -69,6 +68,7 @@ function mockLinkDetail(link: MockLink): MockLinkDetail {
     isOwner: true,
     todos: [],
     ...link.detail,
+    title: link.detail?.title ?? `Link ${link.id}`,
   };
 }
 
@@ -571,17 +571,19 @@ export async function startMockApi() {
       function response() {
         if (path === '/api/links')
           return scroll(
-            dataset.links.map(
-              ({ id, url, folderId, folderName, folderEmoji, createdAt, todoCounts }) => ({
+            dataset.links.map((link) => {
+              const { id, url, folderId, folderName, folderEmoji, createdAt, todoCounts } = link;
+              return {
                 id,
                 url,
+                title: mockLinkDetail(link).title,
                 folderId,
                 folderName,
                 folderEmoji,
                 createdAt,
                 todoCounts,
-              }),
-            ),
+              };
+            }),
           );
         if (path === '/api/folders')
           return scroll(

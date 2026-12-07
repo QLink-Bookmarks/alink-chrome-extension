@@ -10,13 +10,14 @@ export interface Folder {
 
 interface SavedLink {
   linkId: number;
+  title: string;
   folderId: number | null;
   savedAt: string;
   openActions: number;
 }
 
 export interface UrlIndex {
-  version: 1;
+  version: 2;
   accountId: string;
   builtAt: number;
   serverVersion: string | null;
@@ -27,6 +28,7 @@ export interface UrlIndex {
 export interface LinkFields {
   id: number;
   url: string;
+  title: string;
   folderId: number | null;
   folderName: string | null;
   folderEmoji: string | null;
@@ -42,10 +44,22 @@ export function addLink(index: UrlIndex, link: LinkFields, openActions: number):
   const key = indexKey(link.url);
   if (!key) return;
   const { id, folderId, folderName, folderEmoji, createdAt } = link;
+  const title = Array.from(
+    new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(link.title.trim()),
+    ({ segment }) => segment,
+  )
+    .slice(0, 40)
+    .join('');
   if (folderId != null) {
     index.folders[folderId] ??= { name: folderName, emoji: folderEmoji, isShared: false };
   }
-  (index.entries[key] ??= []).push({ linkId: id, folderId, savedAt: createdAt, openActions });
+  (index.entries[key] ??= []).push({
+    linkId: id,
+    title,
+    folderId,
+    savedAt: createdAt,
+    openActions,
+  });
 }
 
 function sortableInstant(instant: string): string {
@@ -85,13 +99,14 @@ export function lookupKey(index: UrlIndex | undefined, key: string | null): UrlI
 
   const folders = new Map<number | null, SavedFolder>();
   let openActions = 0;
-  for (const { folderId, linkId, openActions: count } of links) {
+  for (const { folderId, linkId, title, openActions: count } of links) {
     openActions += count;
     if (folders.has(folderId)) continue;
     const folder = folderId == null ? undefined : index.folders[folderId];
     folders.set(folderId, {
       folderId,
       linkId,
+      title,
       name: folder?.name ?? null,
       emoji: folder?.emoji ?? null,
       isShared: folder?.isShared ?? false,
