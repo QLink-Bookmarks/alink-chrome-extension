@@ -58,6 +58,20 @@ test('going straight from a sleeping press to a drag skips waking', () => {
   motion.dispose();
 });
 
+test('wakes on queued input even when the motion preference changes before it runs', () => {
+  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const render = vi.fn();
+  const motion = createMateMotion(manifest, true, render, vi.fn());
+  motion.setPaused(false);
+  vi.advanceTimersByTime(121_000);
+  expect(render).toHaveBeenLastCalledWith('sleep', manifest.animations.sleep!.frames.at(-1));
+  motion.recordInput();
+  motion.setReducedMotion(false);
+  vi.advanceTimersByTime(0);
+  expect(render).toHaveBeenLastCalledWith('wake', manifest.animations.wake!.frames[0]);
+  motion.dispose();
+});
+
 test('selects exactly one head image in priority order', () => {
   expect(selectHeadImage('unknown', null, false)).toBeNull();
   expect(selectHeadImage('not-saved', null, false)).toBe('bookmark-plus');

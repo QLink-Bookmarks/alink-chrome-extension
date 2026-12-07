@@ -271,18 +271,24 @@ test('renders whole device pixels and retains rail offsets as the pixel ratio ch
 
 async function expectPixelGrid(page: Page, dpr: number) {
   await expect
-    .poll(async () => {
-      const box = (await mate(page).boundingBox())!;
-      return Math.round(box.width * dpr);
-    })
-    .toBe(32 * Math.max(1, Math.round(dpr)));
-  const box = (await stage(page).boundingBox())!;
-  const viewport = await page.evaluate(() => ({
-    width: visualViewport!.width,
-    height: visualViewport!.height,
-  }));
-  expect(Math.abs(viewport.height - box.y - box.height - 128)).toBeLessThan(2);
-  expect(Math.abs(viewport.width - box.x - box.width - 8)).toBeLessThan(2);
+    .poll(() =>
+      mate(page).evaluate((body) => {
+        const viewport = document.documentElement;
+        const stage = body.parentElement!.getBoundingClientRect();
+        return {
+          dpr: devicePixelRatio,
+          bodyPixels: Math.round(body.getBoundingClientRect().width * devicePixelRatio),
+          right: viewport.clientWidth - stage.right,
+          bottom: viewport.clientHeight - stage.bottom,
+        };
+      }),
+    )
+    .toEqual({
+      dpr: expect.closeTo(dpr, 5),
+      bodyPixels: 32 * Math.max(1, Math.round(dpr)),
+      right: expect.closeTo(8, 0),
+      bottom: expect.closeTo(128, 0),
+    });
   await expect(mate(page)).toHaveCSS('image-rendering', 'pixelated');
 }
 

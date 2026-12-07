@@ -85,8 +85,10 @@ export function createMateMotion(
   function show(next: MotionState, settle = false) {
     clearTimeout(frameTimer);
     clearTimeout(idleTimer);
-    clearTimeout(inputTimer);
-    inputTimer = undefined;
+    if (next !== state || paused) {
+      clearTimeout(inputTimer);
+      inputTimer = undefined;
+    }
     state = next;
     holding = false;
     const started = performance.now();
