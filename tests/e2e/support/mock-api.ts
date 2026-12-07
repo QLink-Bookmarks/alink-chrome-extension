@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
+import type { ManageLink, ManageTodo } from '../../../src/features/manage/messages';
 import type {
   LinkDetail,
   ListedFolder,
@@ -36,7 +37,56 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
   );
 }
 
-type MockLink = ListedLink & { detail?: LinkDetail; publicOnly?: boolean };
+type MockTodo = Partial<ManageTodo>;
+type MockLinkDetail = Omit<LinkDetail, 'todos'> &
+  Partial<Pick<ManageLink, 'title' | 'memo'>> & {
+    summary?: string | null;
+    tags?: string[];
+    thumbnailUrl?: string | null;
+    faviconUrl?: string | null;
+    isVideo?: boolean;
+    sourceType?: string;
+    todos: MockTodo[];
+  };
+type MockLink = ListedLink & { detail?: MockLinkDetail; publicOnly?: boolean };
+
+function mockLinkDetail(link: MockLink): MockLinkDetail {
+  return {
+    id: link.id,
+    url: link.url,
+    createdAt: link.createdAt,
+    folderId: link.folderId,
+    folderName: link.folderName,
+    folderEmoji: link.folderEmoji,
+    title: `Link ${link.id}`,
+    memo: null,
+    summary: null,
+    tags: [],
+    thumbnailUrl: null,
+    faviconUrl: null,
+    isVideo: false,
+    sourceType: 'INPUT',
+    isOwner: true,
+    todos: [],
+    ...link.detail,
+  };
+}
+
+interface MockManageBody {
+  title?: string;
+  linkId?: number;
+  folderId?: number | null;
+  memo?: string | null;
+  summary?: string | null;
+  tags?: string[];
+  thumbnailUrl?: string | null;
+  faviconUrl?: string | null;
+  isVideo?: boolean;
+  sourceType?: string;
+  isCompleted?: boolean;
+  reminderAt?: string | null;
+}
+
 interface IndexDataset {
   links: MockLink[];
   folders: (ListedFolder & { ownerId?: number | string })[];
@@ -71,7 +121,9 @@ export const mockSaveProviders: MockProviderModels[] = [
 
 interface MockSaveBody extends Record<string, unknown> {
   url: string;
+  title: string;
   folderId: number | null;
+  memo: string | null;
   todos: { title: string }[] | null;
 }
 
@@ -83,6 +135,13 @@ export async function startMockApi() {
   const versionBehavior: { beforeResponse?: () => Promise<number | 'disconnect' | void> } = {};
   const indexDatasets = new Map<string, IndexDataset>();
   const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
+  const manageRequests: (RecordedRequest & {
+    query: Record<string, string>;
+    body?: MockManageBody;
+  })[] = [];
+  const manageBehavior: {
+    beforeResponse?: (url: URL, method?: string) => Promise<number | 'past-time' | void>;
+  } = {};
   const providerModels = new Map<string, MockProviderModels[]>();
   const defaultProviderIds = new Map<string, number>();
   const saveRequests: (RecordedRequest & {
@@ -103,6 +162,14 @@ export async function startMockApi() {
   let account = 'A';
   let currentCookie: string | undefined;
   let revision = 0;
+  let lastTodoId = 0;
+
+  function nextTodoId(dataset: IndexDataset) {
+    for (const { detail } of dataset.links) {
+      for (const { id } of detail?.todos ?? []) lastTodoId = Math.max(lastTodoId, id ?? 0);
+    }
+    return ++lastTodoId;
+  }
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', mockOrigin);
@@ -119,7 +186,7 @@ export async function startMockApi() {
         'Access-Control-Allow-Headers',
         'Alink-Requester, csrf_token, Authorization, Content-Type',
       );
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');
     }
     if (req.method === 'OPTIONS') {
       res.writeHead(204).end();
@@ -214,6 +281,35 @@ export async function startMockApi() {
       respond(res, status, { success: false, error: { code } });
     const succeed = (data: object | null, status = 200) =>
       respond(res, status, { success: true, data });
+    const linkPath = path.match(/^\/api\/links\/(\d+)$/);
+    const todoPath = path.match(/^\/api\/todos\/(\d+)(\/completed)?$/);
+    const writeLink = linkPath && ['PATCH', 'PUT', 'DELETE'].includes(req.method ?? '');
+    const writeTodo =
+      (path === '/api/todos' && req.method === 'POST') ||
+      (todoPath && (req.method === 'PUT' || req.method === 'DELETE'));
+    const readManage = req.method === 'GET' && (linkPath || path === '/api/folders');
+    let manageBody: MockManageBody | undefined;
+    if (writeLink || writeTodo || readManage) {
+      if (['PATCH', 'PUT', 'POST'].includes(req.method ?? '')) {
+        try {
+          manageBody = JSON.parse(Buffer.concat(await Array.fromAsync<Buffer>(req)).toString());
+        } catch {
+          return fail(400, 'INVALID_BODY');
+        }
+      }
+      manageRequests.push({
+        ...recordedRequest,
+        query: Object.fromEntries(url.searchParams),
+        body: manageBody,
+      });
+    }
+    function rejectManage(status: number | 'past-time') {
+      if (status === 'past-time') return fail(400, 'TODO_400_0009');
+      if (status === 401) return fail(status, 'AUTH_401_0001');
+      if (status === 403) return fail(status, writeTodo ? 'TODO_403_0001' : 'LINK_403_0001');
+      if (status === 404) return fail(status, writeTodo ? 'TODO_404_0003' : 'LINK_404_0001');
+      return fail(status, 'SERVER_ERROR');
+    }
 
     if (path === '/api/auth/token/refresh/web' && req.method === 'POST') {
       if (!csrf) return fail(403, 'AUTH_403_0001');
@@ -319,10 +415,119 @@ export async function startMockApi() {
       };
       dataset.links.unshift({
         ...link,
-        detail: { ...link, isOwner: true, todos: todos?.map(() => ({ completedAt: null })) ?? [] },
+        detail: {
+          ...mockLinkDetail(link),
+          title: body.title,
+          memo: body.memo,
+          todos:
+            todos?.map(({ title }) => ({
+              id: nextTodoId(dataset),
+              title,
+              completedAt: null,
+              reminderAt: null,
+              repeatUntil: null,
+              repeatDays: null,
+              repeatTime: null,
+            })) ?? [],
+        },
       });
       indexDatasets.set(viewer, dataset);
       return succeed({ id }, createLink ? 201 : 200);
+    }
+
+    if (writeLink || writeTodo) {
+      const viewer = authorization && accessTokens.get(authorization);
+      if (!viewer) return fail(401, 'AUTH_401_0001');
+      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
+      const status = await manageBehavior.beforeResponse?.(url, req.method);
+      if (res.destroyed) return;
+      if (status) return rejectManage(status);
+
+      if (writeLink) {
+        const link = dataset.links.find(({ id }) => id === Number(linkPath[1]));
+        if (!link) return req.method === 'DELETE' ? succeed(null) : fail(404, 'LINK_404_0001');
+        const detail = mockLinkDetail(link);
+        if (detail.isOwner === false || link.publicOnly) return fail(403, 'LINK_403_0001');
+        if (req.method === 'DELETE') {
+          dataset.links = dataset.links.filter(({ id }) => id !== link.id);
+          return succeed(null);
+        }
+        const body = manageBody!;
+        if (body.folderId !== undefined) {
+          const folderId = body.folderId || null;
+          const folder = dataset.folders.find(({ id }) => id === folderId);
+          Object.assign(link, {
+            folderId,
+            folderName: folder?.name ?? null,
+            folderEmoji: folder?.emoji ?? null,
+          });
+          Object.assign(detail, {
+            folderId,
+            folderName: link.folderName,
+            folderEmoji: link.folderEmoji,
+          });
+        }
+        if (req.method === 'PUT') {
+          const { title, summary, tags, thumbnailUrl, faviconUrl, isVideo, sourceType } = body;
+          Object.assign(detail, {
+            title,
+            summary,
+            tags,
+            thumbnailUrl,
+            faviconUrl,
+            isVideo,
+            sourceType,
+          });
+        }
+        if (body.memo !== undefined) detail.memo = body.memo || null;
+        link.detail = detail;
+        const saved = { folderId: detail.folderId, memo: detail.memo };
+        return succeed(req.method === 'PUT' ? { ...saved, title: detail.title } : saved);
+      }
+
+      const todoId = Number(todoPath?.[1]);
+      const link =
+        req.method === 'POST'
+          ? dataset.links.find(({ id }) => id === manageBody?.linkId)
+          : dataset.links.find(({ detail }) => detail?.todos.some(({ id }) => id === todoId));
+      if (!link) {
+        if (req.method === 'DELETE') return succeed(null);
+        return fail(404, req.method === 'POST' ? 'TODO_404_0002' : 'TODO_404_0003');
+      }
+      const detail = mockLinkDetail(link);
+      if (detail.isOwner === false || link.publicOnly) {
+        return fail(403, req.method === 'POST' ? 'LINK_403_0001' : 'TODO_403_0001');
+      }
+      let data: object | null = null;
+      if (req.method === 'DELETE') {
+        detail.todos = detail.todos.filter(({ id }) => id !== todoId);
+      } else if (todoPath?.[2]) {
+        const todo = detail.todos.find(({ id }) => id === todoId)!;
+        todo.completedAt = manageBody?.isCompleted ? new Date().toISOString() : null;
+        data = { completeAt: todo.completedAt };
+      } else {
+        const todo = {
+          title: manageBody?.title,
+          reminderAt: manageBody?.reminderAt ?? null,
+          repeatUntil: null,
+          repeatDays: null,
+          repeatTime: null,
+        };
+        if (req.method === 'POST') {
+          const id = nextTodoId(dataset);
+          detail.todos.push({ id, completedAt: null, ...todo });
+          data = { id };
+        } else {
+          Object.assign(
+            detail.todos.find(({ id }) => id === todoId)!,
+            todo,
+          );
+          data = todo;
+        }
+      }
+      link.detail = detail;
+      link.todoCounts.open = detail.todos.filter(({ completedAt }) => completedAt == null).length;
+      return succeed(data, req.method === 'POST' ? 201 : 200);
     }
 
     if (indexEndpoint || versionEndpoint) {
@@ -388,12 +593,14 @@ export async function startMockApi() {
         const link = dataset.links.find((link) => link.id === id);
         if (!link) return;
         if (link.publicOnly) return { id, url: link.url };
-        return link.detail ?? { ...link, isOwner: true, todos: [] };
+        return mockLinkDetail(link);
       }
       const data = response();
       const status = await indexBehavior.beforeResponse?.(url);
+      const manageStatus = readManage && (await manageBehavior.beforeResponse?.(url, req.method));
       if (res.destroyed) return;
       if (status) return fail(status, 'SERVER_ERROR');
+      if (manageStatus) return rejectManage(manageStatus);
       if (!data)
         return fail(404, path.startsWith('/api/links/') ? 'LINK_404_0001' : 'FOLDER_404_0001');
       return succeed(data);
@@ -412,6 +619,8 @@ export async function startMockApi() {
     versionBehavior,
     indexDatasets,
     indexBehavior,
+    manageRequests,
+    manageBehavior,
     providerModels,
     defaultProviderIds,
     saveRequests,
