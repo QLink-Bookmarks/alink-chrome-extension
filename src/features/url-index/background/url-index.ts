@@ -1,11 +1,16 @@
 import { browser } from 'wxt/browser';
-import { getAuthState, onAuthChange } from '@/features/auth/background/auth-session';
+import {
+  getAuthState,
+  onAuthChange,
+  whenAuthSettled,
+} from '@/features/auth/background/auth-session';
 import { broadcast } from '@/features/auth/background/broadcast';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { registerUserDataCleaner } from '@/features/auth/background/user-data-cleaners';
+import type { ManageLinksResult } from '@/features/manage/messages';
 import { urlIndexChanged, urlIndexLookup, type UrlIndexResult } from '../messages';
 import { buildIndex, getIndexVersion, updateLink } from './index-api';
-import { indexKey, lookupKey, type UrlIndex } from './index-data';
+import { indexKey, listLinksForKey, lookupKey, type UrlIndex } from './index-data';
 
 const indexKeyName = 'urlIndex';
 const buildKeyName = 'urlIndexBuild';
@@ -80,9 +85,9 @@ async function loadAccount(account: AccountIndex): Promise<void> {
   }
 }
 
-async function getAccount(): Promise<AccountIndex | undefined> {
+async function getAccount(readAuthState = getAuthState): Promise<AccountIndex | undefined> {
   const startedGeneration = generation;
-  const auth = await getAuthState();
+  const auth = await readAuthState();
   if (auth.status !== 'signed-in' || startedGeneration !== generation) return;
   if (!active) {
     const account: AccountIndex = {
@@ -201,6 +206,14 @@ async function lookup(url: string): Promise<UrlIndexResult> {
   if (!account || account.controller.signal.aborted) return { status: 'unknown' };
   syncIfDue(account);
   return lookupKey(account.index, indexKey(url));
+}
+
+export async function listIndexedLinks(url: string): Promise<ManageLinksResult> {
+  const account = await getAccount(whenAuthSettled);
+  return listLinksForKey(
+    account?.controller.signal.aborted ? undefined : account?.index,
+    indexKey(url),
+  );
 }
 
 export async function refreshLink(linkId: number): Promise<void> {

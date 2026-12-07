@@ -5,6 +5,7 @@ import { requestInitialAuthCheck, startAuth } from '@/features/auth/background/a
 import { registerAuthTabs } from '@/features/auth/background/auth-tabs';
 import { registerDevAuthMessages } from '@/features/auth/background/dev-auth-messages';
 import { startMessageRouter } from '@/features/auth/background/router';
+import { registerManageMessages } from '@/features/manage/background/manage-messages';
 import { registerMatePositionRelay } from '@/features/mate/background/position-relay';
 import { registerSaveEntries } from '@/features/save/background/save-entries';
 import { registerSaveMessages } from '@/features/save/background/save-messages';
@@ -15,6 +16,7 @@ export default defineBackground(() => {
   registerAuthMessages();
   registerAuthTabs();
   registerUrlIndex();
+  registerManageMessages();
   registerSaveMessages();
   registerSaveEntries();
   registerMatePositionRelay();
