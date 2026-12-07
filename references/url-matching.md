@@ -1,14 +1,14 @@
-# URL 일치 기준
+# URL Matching
 
-## 정규화
+## Normalization
 
-- Channel 가져오기와 같은 정규화를 저장 주소와 조회 주소 모두에 적용한다. 앞뒤 공백, 해시, 기본 포트, 경로 끝 슬래시를 제거하고 스킴과 호스트를 소문자로 바꾼다.
-- `utm_`으로 시작하는 키와 `fbclid`, `gclid`, `igshid`, `mc_cid`, `mc_eid`는 대소문자에 관계없이 제거한다. 남은 쿼리는 키 이름순으로 정렬하고 같은 키의 값 순서는 유지한다.
-- HTTP와 HTTPS, `www` 유무, 경로의 원문과 퍼센트 인코딩 형태는 각각 구분한다. HTTP(S)가 아니거나 정규화할 수 없으면 색인에서 제외한다.
+- Normalize both saved and lookup URLs as Channel imports do. Strip leading and trailing whitespace, fragments, default ports, and trailing path slashes. Lowercase the scheme and host.
+- Remove keys starting with `utm_` and the keys `fbclid`, `gclid`, `igshid`, `mc_cid`, and `mc_eid` case-insensitively. Sort remaining query parameters by key and preserve value order within each key.
+- Distinguish HTTP from HTTPS, hosts with and without `www`, and raw from percent-encoded paths. Exclude URLs that are outside HTTP(S) or cannot be normalized.
 
-## 색인 경계
+## Index Boundaries
 
-- Content와 popup은 `url-index/lookup`으로 background의 로컬 색인을 조회한다. 색인 저장소를 직접 읽거나 구독하지 않는다. `url-index/changed`에는 사용자 데이터가 없고 받은 쪽에서 다시 조회한다. 현재 계정의 색인이 없거나 로그아웃 상태면 `unknown`으로 답한다.
-- Background는 완성된 현재 계정의 색인만 내보내고 갱신 중이나 실패 시에는 기존 색인을 사용한다. 페이지 조회 자체와 별개로 서버 변경을 확인하며 주기 타이머로 호출하지 않는다.
-- 서버의 변경 확인 값은 같은 내용으로 돌아가면 재사용될 수 있다. 색인과 서버 값의 일치가 보장될 때만 둘을 함께 저장한다. 일부 항목만 갱신했거나 전체를 받는 동안 서버 값이 달라지거나 확인되지 않으면 색인에 붙인 값을 지운다.
-- 로그아웃, 세션 만료 또는 계정 변경 시 작업을 취소하고 이전 계정의 색인과 확인 기록을 지운다. 늦게 도착한 이전 계정의 결과를 반영하지 않는다.
+- Use `url-index/lookup` from content and popup to query the background's local index. Do not read or subscribe to index storage directly from content or popup. Keep user data out of `url-index/changed` and query the index again when receiving it. Return `unknown` if the current account has no index or the user is signed out.
+- Expose only the complete index for the current account. Keep serving the existing index during updates and after update failures. Check server changes independently of page lookups and without periodic timers.
+- The server's change-check value can recur when the contents revert. Store the index and server value together only when they are known to match. Clear the value attached to the index after a partial update or when the server value changes or cannot be confirmed during a full fetch.
+- Cancel work and clear the previous account's index and check records on sign-out, session expiry, or account change. Discard late results from the previous account.

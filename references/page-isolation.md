@@ -1,15 +1,15 @@
-# 페이지 격리
+# Page Isolation
 
-## 호스트와 스타일
+## Host and Styles
 
-- Content script는 최상위 프레임에만 실행한다. UI와 포털은 닫힌 Shadow DOM에 두고 격리 확인 페이지에서만 측정을 위해 열린 Shadow DOM을 쓴다. 전체화면에서는 메이트를 숨긴다. 페이지를 열 때 content script에서 네트워크를 호출하지 않는다.
-- 호스트는 페이지 레이아웃에 영향을 주지 않도록 크기와 포인터 이벤트를 없애고 고정 위치에 둔다. 숨겨진 UI 영역의 입력은 페이지에 돌려준다.
-- 스타일과 토큰은 Shadow 안에 두고 페이지 상속을 초기화한다. 페이지 전역 CSS와 웹폰트를 추가하지 않는다. 크기는 px를 쓰며 스토어 번들의 rem 사용은 검사에서 막는다.
-- Chrome 내부 페이지, 크롬 웹스토어, 새 탭, PDF 뷰어, `view-source:`와 권한이 없는 `file://`에서는 툴바 팝업을 사용한다.
+- Run the content script only in the top frame. Keep UI and portals in a closed Shadow DOM. Use an open Shadow DOM only on the isolation verification page for measurement. Hide the mate in fullscreen. Make no network calls from the content script on page load.
+- Give the host fixed positioning, zero size, and no pointer events to keep it out of page layout. Return input to the page in hidden UI areas.
+- Keep styles and tokens inside the shadow root and reset styles inherited from the page. Add no global page CSS or web fonts. Use px and reject rem in store bundle checks.
+- Use the toolbar popup on internal Chrome pages, the Chrome Web Store, new tabs, the PDF viewer, `view-source:`, and `file://` pages without permission.
 
-## 이벤트와 데이터
+## Events and Data
 
-- 바깥 클릭은 `event.composedPath()`로 판단한다. 페이지 단축키와 기본 동작을 가로채지 않는다. Shadow 안의 입력·조합·키 이벤트는 페이지로 버블링되지 않게 한다. `document`나 `window`의 캡처 단계 리스너에는 이 이벤트가 먼저 도착한다.
-- `window`의 키 리스너는 활동 감지와 끌기 중 Esc 취소로 제한한다. 두 리스너는 passive로 두고 끌기나 말풍선처럼 특정 상태에서만 쓰는 리스너는 상태가 끝나면 해제한다.
-- 링크 대상은 신뢰된 이벤트의 `composedPath()`에서 확인한다. 커서 대상은 문서에 남아 있고 `:hover`인 경우만 사용하고, 우클릭 대상은 저장해 둔 주소와 Chrome이 넘긴 주소가 일치할 때만 사용한다. 추적 정보는 content에 두고 추적 리스너는 passive로 등록한다.
-- Content는 설정 변경에 `storage.sync`를 구독한다. `storage.local`의 변경 구독은 background에 두고 위치 동기화에는 위치 값만 보낸다.
+- Detect outside clicks with `event.composedPath()`. Preserve page shortcuts and default actions. Keep input, composition, and key events inside the shadow root from bubbling to the page. Capture-phase listeners on `document` or `window` receive these events first.
+- Limit `window` key listeners to activity detection and Esc to cancel a drag. Keep both passive. Remove listeners for states such as dragging or an open speech bubble when the state ends.
+- Resolve link targets from the `composedPath()` of trusted events. Use the cursor target only while it remains in the document and matches `:hover`. Use the right-click target only when its recorded URL matches the URL Chrome supplies. Keep tracking data in the content script and register passive tracking listeners.
+- Subscribe to `storage.sync` in content for settings changes. Subscribe to `storage.local` changes in the background and send only the position value when syncing position.
