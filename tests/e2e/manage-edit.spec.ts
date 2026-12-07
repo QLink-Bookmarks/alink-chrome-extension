@@ -596,7 +596,7 @@ test('discards information and memo drafts at a URL or login change', async ({
   await memoRow(page).click();
   await memoInput(page).fill('메모 초안');
   await auth.getByRole('button', { name: '로그아웃' }).click();
-  await expect(auth.getByRole('status')).toHaveText('로그아웃');
+  await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
   await expect(dialog(page)).toHaveCount(0);
   await mate(page).click();
   await expect(login(page)).toBeVisible();

@@ -18,8 +18,6 @@ type SavedLink = Extract<ManageUpdateLinkResult, { status: 'saved' }>;
 type Feedback = 'saved' | 'failed' | null;
 
 const savedMessage = '저장했어요';
-export const manageTextareaClass =
-  'block w-full field-sizing-content resize-none overflow-y-auto rounded-md border border-input bg-card px-[12px] py-[6px] text-[14px] leading-[20px] outline-none focus:border-ring focus:ring-[3px] focus:ring-primary/15 aria-disabled:opacity-50 dark:bg-input/30';
 
 export function useManageEdit(
   {
@@ -101,21 +99,21 @@ export function ManageEditFooter({
   onSave: () => void;
 }) {
   return (
-    <div className="manage-footer z-10 flex-col">
+    <div className="manage-footer manage-edit-footer">
       {feedback === 'failed' && (
         <p className="save-failed" role="alert">
           저장에 실패했어요. 잠시 후 다시 시도해주세요
         </p>
       )}
-      <div className="flex items-center justify-end gap-[8px]">
+      <div className="manage-save-row">
         {feedback === 'saved' && (
-          <span className="mr-auto flex items-center gap-[4px] text-muted-foreground">
+          <span className="manage-save-note">
             <Check size={14} aria-hidden="true" />
             {savedMessage}
           </span>
         )}
         {changed && feedback !== 'saved' && (
-          <div className="mr-auto flex items-center gap-[4px] text-[12px] text-muted-foreground">
+          <div className="manage-save-note">
             <span>저장 전</span>
             <Button size="xs" variant="ghost" onClick={onRevert} disabled={saving}>
               되돌리기
@@ -163,7 +161,7 @@ export function ManageMemo(props: ManageLeafProps) {
     <>
       <div className="manage-body">
         <textarea
-          className={`${manageTextareaClass} min-h-[94px] max-h-[214px] placeholder:text-muted-foreground/50`}
+          className="manage-edit-input manage-memo-input"
           data-manage-focus
           aria-label="메모"
           aria-disabled={edit.saving || undefined}

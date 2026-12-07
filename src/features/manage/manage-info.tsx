@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { FolderSelect } from '@/components/ui/folder-select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ManageEditFooter, manageTextareaClass, useManageEdit } from './manage-memo';
+import { ManageEditFooter, useManageEdit } from './manage-memo';
 import type { ManageLeafProps } from './manage-panel';
 import { useManageFoldersQuery } from './use-manage-folders-query';
 
@@ -76,7 +76,7 @@ export function ManageInfo({
             </label>
             <textarea
               id={titleId}
-              className={`${manageTextareaClass} min-h-[34px] max-h-[94px] font-semibold aria-invalid:border-destructive aria-invalid:focus:ring-destructive/15`}
+              className="manage-edit-input manage-title-input"
               data-manage-focus
               dir="auto"
               rows={1}
@@ -141,7 +141,7 @@ export function ManageInfo({
               </div>
             ) : (
               <FolderSelect
-                className="w-full [&_[role=listbox]]:static [&_[role=listbox]]:max-h-[156px]"
+                className="manage-folder-select"
                 folders={folderOptions}
                 value={selectedId}
                 aria-label={`폴더, ${folderOptions.find(({ id }) => id === selectedId)?.name ?? folder}`}
