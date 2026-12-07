@@ -126,7 +126,7 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
   await expect(dialog(page)).toHaveAccessibleName('링크를 삭제할까요?');
   await expect(dialog(page)).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
   await expect(alink(page)).toHaveCount(0);
-  await expect(dialog(page).getByRole('button', { name: '삭제', exact: true })).toBeDisabled();
+  await expect(dialog(page).getByRole('button', { name: '삭제', exact: true })).toBeEnabled();
   const cancel = dialog(page).getByRole('button', { name: '취소', exact: true });
   await expect(cancel).toBeFocused();
   await cancel.click();
