@@ -21,9 +21,14 @@
   line-height: 18px;
 }
 
-.popup-save-scroll {
+.popup-save-scroll,
+.popup-manage-scroll {
   max-height: 480px;
   overflow-y: auto;
+}
+
+.popup-manage-scroll {
+  overscroll-behavior: contain;
 }
 
 .popup-saved {
@@ -33,7 +38,8 @@
   padding: 12px 16px;
 }
 
-.popup-saved .popup-portrait {
+.popup-saved .popup-portrait,
+.popup-manage-scroll .popup-portrait {
   margin-block: 0;
 }
 
