@@ -32,9 +32,12 @@ test.use({ trace: 'off' });
 
 async function signIn(page: Page, id: string) {
   const auth = await page.context().newPage();
+  const authUrl = `chrome-extension://${id}/dev-auth.html`;
+  await auth.goto(authUrl);
+  await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
   await auth.goto(`${mockOrigin}/fixture/login?account=A`);
-  await auth.goto(`chrome-extension://${id}/dev-auth.html`);
-  await auth.getByRole('button', { name: '지금 갱신' }).click();
+  await auth.goto(authUrl);
+  await auth.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(auth.getByRole('status')).toHaveText('로그인됨');
   return auth;
 }
