@@ -18,7 +18,12 @@ import { ManagePanel, type ManagePanelHandle } from '@/features/manage/manage-pa
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
 import { requestPageInfo } from '@/features/save/client/save-client';
-import type { SaveLinkRequest, SavePageInfoResult } from '@/features/save/messages';
+import {
+  saveArchived,
+  type SaveArchivedMessage,
+  type SaveLinkRequest,
+  type SavePageInfoResult,
+} from '@/features/save/messages';
 import { createSaveDraft, SaveForm, type SaveDraft } from '@/features/save/save-form';
 import { SavedLiner, type SavedLinerFolder } from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
@@ -218,6 +223,10 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
       const reply = await mutateAsync(request);
       if (!mounted.current) return;
       if (reply?.status === 'saved') {
+        if (tabId !== undefined) {
+          const message: SaveArchivedMessage = { type: saveArchived, url: request.url };
+          void browser.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => undefined);
+        }
         const selected = options.data?.folders.find(({ id }) => id === reply.folderId);
         setDraft(undefined);
         setSavedFolder({

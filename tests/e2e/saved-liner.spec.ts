@@ -288,6 +288,7 @@ test('shows the selected folder on success, restores focus with its description 
     await expect(head(page)).toHaveCSS('background-image', /folder-check/);
     await expect(liner(other)).toHaveCount(0);
     detail.resolve();
+    await expect(page.locator('.archived-pill')).toHaveCount(0);
     for (const tab of [page, other]) {
       await expect(liner(tab)).toBeVisible();
       await expect(liner(tab).locator('.saved-liner-shared')).toBeVisible();
@@ -331,6 +332,7 @@ test('announces an uncategorized success once after the form has been closed', a
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
     await expect(head(page)).toHaveCSS('background-image', /\/check\.png/);
     await expect(status(page)).toBeEmpty();
+    await expect(page.locator('.archived-pill')).toHaveCount(0);
     await expect(liner(page)).toBeVisible();
   } finally {
     save.resolve();
