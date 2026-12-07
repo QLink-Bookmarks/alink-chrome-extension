@@ -1,11 +1,11 @@
 # Permissions
 
-| Item                                                | Reason                                                      | Install warning                           |
-| --------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
-| `storage`                                           | Store extension settings.                                   | No separate warning                       |
-| `contextMenus`                                      | Register the menu for saving web links.                     | No separate warning                       |
-| Content script `<all_urls>`                         | Mount the mate in the top frame of eligible pages.          | Read and change your data on all websites |
-| Production API host `https://api.archivelink.app/*` | Check the web session and call the API from the background. | Covered by the `<all_urls>` warning       |
+| Item                                                | Reason                                                      | Install warning                               |
+| --------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------- |
+| `storage`                                           | Store extension settings.                                   | No separate warning                           |
+| `contextMenus`                                      | Register the menu for saving web links.                     | No separate warning                           |
+| Content script `<all_urls>`                         | Mount the mate in the top frame of eligible pages.          | Read and change all your data on all websites |
+| Production API host `https://api.archivelink.app/*` | Check the web session and call the API from the background. | Covered by the `<all_urls>` warning           |
 
 Limit `host_permissions` to the single [API host for the build](auth.md#build-and-server). Use the default Manifest V3 content security policy. Register keyboard shortcuts with the manifest's `commands` key and keep it out of the permissions list.
 
