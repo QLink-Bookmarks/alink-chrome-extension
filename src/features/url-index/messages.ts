@@ -7,6 +7,7 @@ export interface SavedFolder {
   emoji: string | null;
   isShared: boolean;
   linkId: number;
+  title: string;
 }
 
 export type UrlIndexResult =

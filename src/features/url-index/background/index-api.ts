@@ -61,7 +61,7 @@ export async function buildIndex(
   recordPage: () => Promise<void>,
 ): Promise<UrlIndex> {
   const index: UrlIndex = {
-    version: 1,
+    version: 2,
     accountId,
     builtAt: 0,
     serverVersion: null,

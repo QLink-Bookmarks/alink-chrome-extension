@@ -66,7 +66,7 @@ async function loadAccount(account: AccountIndex): Promise<void> {
   const index = stored[indexKeyName] as UrlIndex | undefined;
   const record = stored[buildKeyName] as BuildRecord | undefined;
   const check = stored[checkKeyName] as CheckRecord | undefined;
-  if (index?.version === 1 && index.accountId === account.id) {
+  if (index?.version === 2 && index.accountId === account.id) {
     account.index = { ...index, serverVersion: index.serverVersion ?? null };
   }
   if (record?.accountId === account.id) account.record = record;

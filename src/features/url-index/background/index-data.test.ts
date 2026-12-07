@@ -15,7 +15,7 @@ const next = '2026-01-01T00:00:00.000001Z';
 
 function build(links: Partial<LinkFields>[]): UrlIndex {
   const index: UrlIndex = {
-    version: 1,
+    version: 2,
     accountId: 'test',
     builtAt: 0,
     serverVersion: null,
@@ -28,6 +28,7 @@ function build(links: Partial<LinkFields>[]): UrlIndex {
       {
         id: i + 1,
         url,
+        title: `Link ${i + 1}`,
         folderId: i + 1,
         folderName: 'Folder',
         folderEmoji: '📂',
@@ -79,6 +80,27 @@ describe('saved URL lookup', () => {
     expect(lookup(build([{}, {}]))).toMatchObject({
       primary: { folderId: 2, linkId: 2 },
       others: [{ folderId: 1, linkId: 1 }],
+    });
+  });
+
+  it('returns the saved title of each folder representative', () => {
+    const index = build([
+      { folderId: 1, title: 'Older link' },
+      { folderId: 1, title: 'Other folder representative', createdAt: next },
+      { folderId: 2, title: 'Primary link', createdAt: next },
+    ]);
+    expect(lookup(index)).toMatchObject({
+      primary: { linkId: 3, title: 'Primary link' },
+      others: [{ linkId: 2, title: 'Other folder representative' }],
+    });
+  });
+
+  it('trims titles and stores at most 40 whole graphemes', () => {
+    const title = `${'가'.repeat(39)}👩‍💻`;
+    const index = build([{ title: `  ${title}나  ` }, { title: '  Short title  ' }]);
+    expect(lookup(index)).toMatchObject({
+      primary: { title: 'Short title' },
+      others: [{ title }],
     });
   });
 
