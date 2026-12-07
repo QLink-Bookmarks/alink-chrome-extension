@@ -3,6 +3,12 @@ export const saveLink = 'save/link';
 export const savePageInfo = 'save/page-info';
 export const saveEntry = 'save/entry';
 export const saveOpenLink = 'save/open-link';
+export const saveArchived = 'save/archived';
+
+export interface SaveArchivedMessage {
+  type: typeof saveArchived;
+  url: string;
+}
 
 export interface SaveOpenLinkMessage {
   type: typeof saveOpenLink;

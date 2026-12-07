@@ -18,6 +18,8 @@ import type { ManageDrafts } from '@/features/manage/manage-drafts';
 import manageCss from '@/features/manage/manage-panel.css?inline';
 import { ManagePanel, manageTitleId, type ManagePanelHandle } from '@/features/manage/manage-panel';
 import type { mountMate } from '@/features/mate/mount-mate';
+import archivedCss from '@/features/save/archived-pill.css?inline';
+import { ArchivedPill, placeArchivedPill } from '@/features/save/archived-pill';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
 import { calculateLinerLayout } from '@/features/save/liner-layout';
 import confirmCss from '@/features/save/link-confirm-panel.css?inline';
@@ -89,6 +91,7 @@ interface BubbleHandlers {
   onPress: (input: Input) => void;
   onEntry: (entry: Entry) => void;
   canLookupEntry: () => boolean;
+  onArchived: (url: string) => void;
   onPlacement: (character: string) => void;
   onUnavailable: () => void;
 }
@@ -162,13 +165,16 @@ function MateBubble({
     title: string;
     folder: SavedLinerFolder;
     expiresAt: number;
-    phase: 'counting' | 'collapsing' | 'crossfading';
+    phase: 'waiting' | 'counting' | 'collapsing' | 'crossfading';
     hovered?: boolean;
     focused?: boolean;
   }>();
   const [announcement, setAnnouncement] = useState<{ revision: number; text: string }>();
   const { body } = mate;
   const [available, setAvailable] = useState(() => !body.parentElement?.hidden);
+  const [archived, setArchived] = useState<{ key: number; revision: number; reduced: boolean }>();
+  const archivedKey = useRef(0);
+  const archivedPill = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<{
     revision: number;
     formKind: FormKind;
@@ -211,7 +217,7 @@ function MateBubble({
   const crossfading = linkLiner?.phase === 'crossfading';
   const hasLinkLiner = status === 'signed-in' && !!linkLiner;
   const hasPageLiner = status === 'signed-in' && saved && (!linkLiner || crossfading);
-  const linerShown = phase === 'closed' && available;
+  const linerShown = phase === 'closed' && available && !archived;
   const formPanel = status === 'signed-in' && panel === 'save';
   const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
   const managePanel = status === 'signed-in' && panel === 'manage';
@@ -227,6 +233,36 @@ function MateBubble({
       form &&
       (form.revision !== page.revision ||
         (formKind === 'page' && saved && !form.edited && !pending)));
+
+  const handleArchivedFinished = useCallback(() => {
+    setArchived(undefined);
+    const expiresAt = Date.now() + linkLinerDurationMs;
+    setLinkLiner((current) =>
+      current?.phase === 'waiting' ? { ...current, phase: 'counting', expiresAt } : current,
+    );
+  }, []);
+
+  const startArchived = useCallback(
+    (revision: number) => {
+      const stage = body.parentElement;
+      if (
+        status !== 'signed-in' ||
+        !stage?.isConnected ||
+        stage.hidden ||
+        stage.dataset.state === 'dragging' ||
+        document.fullscreenElement ||
+        document.hidden
+      )
+        return false;
+      setArchived({
+        key: ++archivedKey.current,
+        revision,
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      });
+      return true;
+    },
+    [body, status],
+  );
 
   const returnEntryFocus = useCallback(
     (afterPointerDown = false) => {
@@ -321,6 +357,9 @@ function MateBubble({
     setLinkForm(undefined);
     setLinkLiner(undefined);
   }
+  if (archived && (archived.revision !== page.revision || status !== 'signed-in')) {
+    handleArchivedFinished();
+  }
   if (optimisticSave && (!optimistic || page.result.status === 'saved'))
     setOptimisticSave(undefined);
   if (linkLiner && (linkLiner.revision !== page.revision || status !== 'signed-in')) {
@@ -355,7 +394,8 @@ function MateBubble({
 
   useLayoutEffect(() => {
     const elements = [linkedLiner.current, pageLiner.current].filter((element) => element !== null);
-    if (!elements.length) return;
+    const pill = archivedPill.current;
+    if (!elements.length && !pill) return;
     const place = () => {
       const anchor = mate.getAnchor();
       for (const element of elements) {
@@ -364,19 +404,25 @@ function MateBubble({
         element.style.top = `${layout.y}px`;
         element.dataset.side = layout.side;
       }
+      if (pill) {
+        const layout = placeArchivedPill(anchor, pill.getBoundingClientRect().width);
+        pill.style.left = `${layout.x}px`;
+        pill.style.top = `${layout.y}px`;
+      }
     };
     arrangeLiner.current = place;
     place();
     const resize = new ResizeObserver(place);
     for (const element of elements) resize.observe(element);
+    if (pill) resize.observe(pill);
     return () => {
       arrangeLiner.current = undefined;
       resize.disconnect();
     };
-  }, [hasLinkLiner, hasPageLiner, mate, sameLinerFolder]);
+  }, [archived, hasLinkLiner, hasPageLiner, mate, sameLinerFolder]);
 
   useEffect(() => {
-    if (!linkLiner) return;
+    if (!linkLiner || linkLiner.phase === 'waiting') return;
     const { phase } = linkLiner;
     if (phase === 'counting' && (linkLiner.hovered || linkLiner.focused)) return;
     const delay =
@@ -436,6 +482,7 @@ function MateBubble({
 
     function open(input: Input, opener: 'mate' | 'entry') {
       if (opened) return;
+      handleArchivedFinished();
       setLinkLiner(undefined);
       const active = document.activeElement;
       const previous = active === shadow.host ? shadow.activeElement : active;
@@ -495,6 +542,11 @@ function MateBubble({
         }
       },
       canLookupEntry: () => status === 'signed-in' && !saving.current,
+      onArchived(url) {
+        if (phase === 'closed' && available && isSameLink(location.href, url)) {
+          startArchived(page.revision);
+        }
+      },
       onEntry(entry) {
         const { input } = entry;
         if (entry.kind === 'page' && opened) {
@@ -543,13 +595,17 @@ function MateBubble({
       },
       onPlacement(nextCharacter) {
         setCharacter(nextCharacter);
-        if (document.hidden) resumeLiner();
+        if (document.hidden) {
+          handleArchivedFinished();
+          resumeLiner();
+        }
         if (body.parentElement?.dataset.state !== 'dragging') setAvailable(true);
         arrange.current?.();
         arrangeLiner.current?.();
       },
       onUnavailable() {
         setAvailable(false);
+        handleArchivedFinished();
         resumeLiner();
         if (!opened) return;
         returnEntryFocus();
@@ -558,12 +614,14 @@ function MateBubble({
       },
     });
   }, [
+    available,
     body,
     confirmPanel,
     connect,
     failed,
     formKind,
     formPanel,
+    handleArchivedFinished,
     linkConfirmation,
     linkForm,
     managePanel,
@@ -577,6 +635,7 @@ function MateBubble({
     saved,
     shadow,
     showForm,
+    startArchived,
     status,
   ]);
 
@@ -712,6 +771,7 @@ function MateBubble({
       const samePage = currentPage.revision === attempt.revision;
       if (reply?.status === 'saved') {
         if (samePage) {
+          const playingArchived = startArchived(attempt.revision);
           const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
           const selectedFolder = {
             linkId: reply.linkId,
@@ -733,7 +793,7 @@ function MateBubble({
               title: request.title,
               folder: selectedFolder,
               expiresAt: Date.now() + linkLinerDurationMs,
-              phase: 'counting',
+              phase: playingArchived ? 'waiting' : 'counting',
             });
             setAnnouncement({
               revision: attempt.revision,
@@ -840,6 +900,14 @@ function MateBubble({
 
   return (
     <ThemeProvider root={root} accent={mateAccent(character)}>
+      {archived && (
+        <ArchivedPill
+          key={archived.key}
+          ref={archivedPill}
+          reduced={archived.reduced}
+          onFinished={handleArchivedFinished}
+        />
+      )}
       {status === 'signed-in' && savedLink && (
         <span id={linerDescriptionId} hidden>
           {describeSavedLiner(savedLink.primary, savedLink.othersCount)}
@@ -853,7 +921,7 @@ function MateBubble({
           folder={linkLiner.folder}
           link={linkLiner}
           shown={linerShown}
-          collapsing={linkLiner.phase !== 'counting'}
+          collapsing={linkLiner.phase === 'collapsing' || crossfading}
           leaving={crossfading || (linkLiner.phase === 'collapsing' && !saved)}
           onOpen={handleOpenLiner}
           onInteraction={handleLinerInteraction}
@@ -979,7 +1047,14 @@ function MateBubble({
 export function mountMateBubble(container: HTMLElement, mate: Mate, character: string) {
   const style = document.createElement('style');
   style.textContent =
-    panelCss + bubbleCss + saveCss + confirmCss + linerCss + manageCss + manageActionsCss;
+    panelCss +
+    bubbleCss +
+    saveCss +
+    confirmCss +
+    linerCss +
+    manageCss +
+    manageActionsCss +
+    archivedCss;
   const root = document.createElement('div');
   container.append(style, root);
   const inputEvents = new AbortController();
@@ -1038,6 +1113,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     handlePress: (input: Input) => handlers?.onPress(input),
     handleEntry: (entry: Entry) => handlers?.onEntry(entry),
     canLookupEntry: () => handlers?.canLookupEntry(),
+    handleArchived: (url: string) => handlers?.onArchived(url),
     handlePlacement: (nextCharacter: string) => handlers?.onPlacement(nextCharacter),
     handleUnavailable: () => handlers?.onUnavailable(),
     handleLinkResult: (result: UrlIndexResult) => updatePage({ ...page, result }),

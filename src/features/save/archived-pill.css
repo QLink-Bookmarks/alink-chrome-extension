@@ -1,0 +1,229 @@
+/* extension-38: the Archived pill, ported from alink-channel/share/archived-success.tsx at half size.
+   This is the CSS the build ports to src/features/save/archived-pill.css; only `.archived-pill`'s
+   `position: absolute; z-index: 5` differs (the extension uses `position: fixed` and no z-index). Every color is a channel token. No shadow:
+   the app's drop shadow is replaced by the 1px --border the mate liners already use. */
+
+.archived-pill {
+  --archived-surface: var(--card);
+
+  position: fixed;
+  width: max-content;
+  height: 28px;
+  color: hsl(var(--foreground));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-theme='dark'] .archived-pill {
+  --archived-surface: var(--surface-elevated);
+}
+
+.archived-pill-exit,
+.archived-pill-chip {
+  height: 100%;
+}
+
+.archived-pill-exit {
+  animation: archived-exit 200ms cubic-bezier(0.4, 0, 1, 1) 2050ms both;
+}
+
+.archived-pill-chip {
+  position: relative;
+  animation:
+    archived-chip-fade 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both,
+    archived-chip-pop 600ms
+      linear(0, 0.047, 0.166, 0.329, 0.51, 0.687, 0.846, 0.978, 1.077, 1.144, 1.181, 1.192, 1.183, 1.16, 1.129, 1.094, 1.06, 1.03, 1.004, 0.985, 0.972, 0.965, 0.963, 0.965, 0.969, 0.975, 0.982, 0.988, 0.994, 0.999, 1)
+      140ms both;
+}
+
+.archived-pill-surface {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: hsl(var(--archived-surface));
+  transform: translateX(-50%);
+  animation: archived-grow 500ms cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
+}
+
+.archived-pill-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  box-sizing: border-box;
+  padding-inline: 6px 10px;
+  animation: archived-slide 500ms cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
+}
+
+.archived-pill-badge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: hsl(var(--archived-surface));
+}
+
+.archived-pill-badge svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: hsl(var(--success));
+  stroke-linecap: round;
+}
+
+.archived-pill-ring {
+  stroke-width: 3;
+  stroke-dasharray: 92.677 92.677;
+  stroke-dashoffset: 92.677;
+  stroke-opacity: 0;
+  animation: archived-ring 420ms cubic-bezier(0.65, 0, 0.35, 1) 200ms forwards;
+}
+
+.archived-pill-tick {
+  stroke-width: 3.25;
+  stroke-linejoin: round;
+  stroke-dasharray: 18.673 18.673;
+  stroke-dashoffset: 18.673;
+  stroke-opacity: 0;
+  animation: archived-tick 280ms cubic-bezier(0.16, 1, 0.3, 1) 540ms forwards;
+}
+
+.archived-pill-word {
+  display: flex;
+}
+
+.archived-pill-letter {
+  display: block;
+  transform-origin: 50% 80%;
+  animation: archived-letter 920ms calc(760ms + var(--i) * 45ms) both;
+}
+
+.archived-pill[data-reduced='true'] {
+  animation: archived-fade 1300ms linear both;
+}
+
+.archived-pill[data-reduced='true'] :is(
+    .archived-pill-exit,
+    .archived-pill-chip,
+    .archived-pill-surface,
+    .archived-pill-row,
+    .archived-pill-ring,
+    .archived-pill-tick,
+    .archived-pill-letter
+  ) {
+  animation: none;
+}
+
+.archived-pill[data-reduced='true'] :is(.archived-pill-ring, .archived-pill-tick) {
+  stroke-dashoffset: 0;
+  stroke-opacity: 1;
+}
+
+@keyframes archived-exit {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes archived-chip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes archived-chip-pop {
+  from {
+    transform: scale(0.5);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes archived-grow {
+  from {
+    width: 28px;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes archived-slide {
+  from {
+    transform: translateX(calc(50% - 14px));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes archived-ring {
+  from {
+    stroke-dashoffset: 92.677;
+    stroke-opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    stroke-opacity: 1;
+  }
+}
+
+@keyframes archived-tick {
+  from {
+    stroke-dashoffset: 18.673;
+    stroke-opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    stroke-opacity: 1;
+  }
+}
+
+@keyframes archived-letter {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--from, 0px)) translateY(0) scale(0.2);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  23.913% {
+    opacity: 1;
+    transform: translateX(0) translateY(-4.5px) scale(1.14);
+    animation-timing-function: linear(0, 0.059, 0.211, 0.419, 0.649, 0.869, 1.056, 1.198, 1.287, 1.325, 1.318, 1.276, 1.213, 1.139, 1.065, 1, 0.948, 0.914, 0.896, 0.894, 0.904, 0.923, 0.947, 0.971, 0.994, 1.012, 1.025, 1.033, 1.035, 1.033, 1.027, 1.02, 1.012, 1.004, 0.998, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes archived-fade {
+  0%,
+  9.231% {
+    opacity: 0;
+  }
+  24.615%,
+  84.615% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

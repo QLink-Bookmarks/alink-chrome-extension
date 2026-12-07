@@ -11,7 +11,12 @@ import {
   type MatePosition,
 } from '@/features/mate/position';
 import { resolveLinkTarget, trackLinkTargets } from '@/features/save/link-target';
-import { saveEntry, savePageInfo, type SaveEntryMessage } from '@/features/save/messages';
+import {
+  saveArchived,
+  saveEntry,
+  savePageInfo,
+  type SaveEntryMessage,
+} from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
 import {
   urlIndexChanged,
@@ -236,6 +241,10 @@ export default defineContentScript({
         return;
       }
       if (sender.tab) return;
+      if (message.type === saveArchived && typeof message.url === 'string') {
+        ui.mounted?.value?.bubble.handleArchived(message.url);
+        return;
+      }
       if (message.type === saveEntry) {
         if (message.entry === 'page' || message.entry === 'cursor-link') {
           void handleSaveEntry({ type: saveEntry, entry: message.entry });
