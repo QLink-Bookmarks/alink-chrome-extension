@@ -591,8 +591,18 @@ test('scrolls the sections by wheel and keyboard, isolates preview keys, and ope
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveAttribute('data-shown', 'true');
   await expect(mate(page)).toBeFocused();
-  await actionButton(page).focus();
-  await expect(actionButton(page)).toBeFocused();
+  await expect(head(page)).toBeVisible();
+  await expect(actionButton(page)).toBeVisible();
+  const activeElements = () =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      const shadowActive = active?.shadowRoot?.activeElement;
+      return { page: active?.localName, shadow: shadowActive?.className };
+    });
+  await page.keyboard.press('Tab');
+  await expect.poll(activeElements).toMatchObject({ shadow: 'saved-preview-head' });
+  await page.keyboard.press('Tab');
+  await expect.poll(activeElements).toMatchObject({ shadow: 'saved-preview-open' });
   await page.keyboard.press('Space');
   await expect(dialog(page)).toHaveAccessibleName('액션');
   await expect(page.locator('body')).toHaveAttribute('data-keys', 'F2 q Tab ');
