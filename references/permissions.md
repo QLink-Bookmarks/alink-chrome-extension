@@ -7,7 +7,7 @@
 | content script `<all_urls>`                     | 허용된 웹페이지의 최상위 프레임에 메이트를 붙인다. | 모든 웹사이트의 데이터 읽기 및 변경 |
 | 운영 API 호스트 `https://api.archivelink.app/*` | 웹 세션을 확인하고 background에서 API를 호출한다.  | `<all_urls>` 경고에 포함            |
 
-`host_permissions`는 [빌드의 API 호스트](auth.md#빌드와-서버) 하나로 제한한다. Manifest V3의 기본 콘텐츠 보안 정책을 사용한다. `commands`는 단축키를 등록하는 manifest 키다.
+`host_permissions`는 [빌드의 API 호스트](auth.md#빌드와-서버) 하나로 제한한다. Manifest V3의 기본 콘텐츠 보안 정책을 사용한다. `commands`는 단축키를 등록하는 manifest 키이며 권한 항목에 포함되지 않는다.
 
 ## 웹에서 접근할 수 있는 리소스
 
