@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { ManageTodo } from '../../src/features/manage/messages';
 import { previewKeys, type PreviewSettings } from '../../src/features/preview/preview-settings';
+import type { UrlIndex } from '../../src/features/url-index/background/index-data';
 import {
   dialog,
   expect,
@@ -1056,7 +1057,19 @@ test('rebuilds the previous index once and shows no saved preview or pose while 
   const background = await worker(context);
   await background.evaluate(async () => {
     const { urlIndex } = await chrome.storage.local.get('urlIndex');
-    await chrome.storage.local.set({ urlIndex: { ...(urlIndex as object), version: 1 } });
+    const index = urlIndex as UrlIndex;
+    const entries = Object.fromEntries(
+      Object.entries(index.entries).map(([key, links]) => [
+        key,
+        links.map(({ linkId, folderId, savedAt, openActions }) => ({
+          linkId,
+          folderId,
+          savedAt,
+          openActions,
+        })),
+      ]),
+    );
+    await chrome.storage.local.set({ urlIndex: { ...index, version: 1, entries } });
   });
 
   const pending = Promise.withResolvers<void>();
@@ -1086,6 +1099,41 @@ test('rebuilds the previous index once and shows no saved preview or pose while 
     pending.resolve();
     await cdp.detach();
   }
+});
+
+test('waits for a title when a saved lookup comes from the previous background', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [savedLink(1, null, savedTitle)], folders: [] });
+  await signIn(context, extensionId);
+  await page.goto(`${fixture}-unsaved`);
+  await expect(mate(page)).toBeVisible();
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await inContentWorld(
+    page,
+    extensionId,
+    `{
+      const sendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = async (...args) => {
+        const result = await sendMessage(...args);
+        if (args[0]?.type === 'url-index/lookup' && result?.status === 'saved') {
+          delete result.primary.title;
+        }
+        return result;
+      };
+    }`,
+  );
+  await page.evaluate((url) => history.pushState(null, '', url), fixture);
+  await expect(mate(page)).toHaveAttribute('aria-describedby', /.+/);
+  await expect(preview(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+
+  await page.reload();
+  await expect(head(page)).toHaveText(`${titlePreview}🗂️미분류`);
 });
 
 test('opens the info screen with a click or the dot with Space and restores mate focus', async ({

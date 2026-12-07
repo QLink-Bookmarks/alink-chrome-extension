@@ -231,11 +231,13 @@ function MateBubble({
   const saved = savedLink !== undefined;
   const crossfading = linkLiner?.phase === 'crossfading';
   const hasLinkLiner = status === 'signed-in' && !!linkLiner;
-  const previewEnabled = status === 'signed-in' && saved && previewSettings?.visible === true;
+  const previewLink = typeof savedLink?.primary.title === 'string' ? savedLink : undefined;
+  const previewEnabled =
+    status === 'signed-in' && previewLink !== undefined && previewSettings?.visible === true;
   const hasPagePreview = previewEnabled && (!linkLiner || crossfading);
   const previewSections =
     previewSettings?.visible && (previewSettings.actions || previewSettings.memo);
-  const previewLinkId = savedLink?.primary.linkId ?? null;
+  const previewLinkId = previewLink?.primary.linkId ?? null;
   const previewDetailEnabled = previewEnabled && !!previewSections && available && !archived;
   const previewDetail = usePreviewLinkQuery(previewLinkId, previewDetailEnabled, page.authRevision);
   const previousPreviewPage = useRef(page);
@@ -1043,11 +1045,11 @@ function MateBubble({
           onInteraction={handleLinerInteraction}
         />
       )}
-      {hasPagePreview && savedLink && previewSettings && (
+      {hasPagePreview && previewLink && previewSettings && (
         <SavedPreview
           ref={pagePreview}
-          folder={savedLink.primary}
-          othersCount={savedLink.othersCount}
+          folder={previewLink.primary}
+          othersCount={previewLink.othersCount}
           settings={previewSettings}
           shown={linerShown}
           tabIndex={crossfading ? -1 : undefined}
