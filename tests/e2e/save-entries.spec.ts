@@ -113,7 +113,7 @@ test('opens the page form by shortcut, restores page focus and keeps mate focus 
   await expect(mate(page)).toBeFocused();
 });
 
-test('keeps the page liner and briefly presses the mate on a saved page', async ({
+test('opens management for the saved page and keeps other link entries working', async ({
   page,
   context,
   extensionId,
@@ -125,12 +125,14 @@ test('keeps the page liner and briefly presses the mate on a saved page', async 
   await expect(liner(page)).toHaveAttribute('data-shown', 'true');
   await pageShortcut(page);
   await expect(stage(page)).toHaveAttribute('data-state', 'active');
+  await expect(dialog(page).getByRole('button', { name: '저장된 링크 정보' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(liner(page)).toHaveAttribute('data-shown', 'true');
-  await expect(dialog(page)).toHaveCount(0);
   await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
   await openCursorLink(page, '#same');
   await expect(stage(page)).toHaveAttribute('data-state', 'active');
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(dialog(page).getByRole('button', { name: '저장된 링크 정보' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await openCursorLink(page);
   await expect(title(page)).toHaveValue(articleTitle);
   await openCursorLink(page, '#fragment');

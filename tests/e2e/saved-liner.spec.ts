@@ -65,13 +65,10 @@ test('shows one silent link while saved, hovering and asleep', async ({
   await mate(page).hover();
   await expect(stage(page).locator('[data-mate-rays]')).toBeVisible();
   await expect(line).toBeVisible();
-  await mate(page).click();
   await mate(page).focus();
   await expect(mate(page)).toHaveAccessibleDescription('저장됨, 미분류');
-  await expect(mate(page)).not.toHaveAttribute('aria-haspopup');
-  await expect(mate(page)).not.toHaveAttribute('aria-expanded');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Space');
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(mate(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(dialog(page)).toHaveCount(0);
   await expect(line).toBeVisible();
 
