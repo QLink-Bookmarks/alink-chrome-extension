@@ -272,7 +272,7 @@ export function ManagePanel({
             aria-label="ALink에서 열기"
             onClick={() => onOpenLink(linkId)}
           >
-            ALink <ExternalLink className="size-[13px]" aria-hidden="true" />
+            ALink <ExternalLink aria-hidden="true" />
           </Button>
         )}
       </header>

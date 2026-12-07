@@ -27,6 +27,28 @@ const row = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });
 const alink = (page: Page) => dialog(page).getByRole('button', { name: 'ALink에서 열기' });
 
+async function expectManageHeader(page: Page) {
+  await expect
+    .poll(() =>
+      dialog(page)
+        .locator('.manage-heading')
+        .evaluate((heading) => {
+          const bubble = heading.closest('.mate-bubble')!.getBoundingClientRect();
+          const title = heading.querySelector('h2')!.getBoundingClientRect();
+          const center = (box: DOMRect) => box.top + box.height / 2;
+          const headingCenter = center(heading.getBoundingClientRect());
+          const buttons = heading.parentElement!.querySelectorAll('button');
+          return {
+            top: title.top - bubble.top,
+            aligned: [...buttons].every(
+              (button) => Math.abs(center(button.getBoundingClientRect()) - headingCenter) < 0.1,
+            ),
+          };
+        }),
+    )
+    .toEqual({ top: 16, aligned: true });
+}
+
 function savedLink(id: number, folderId: number | null = folder.id, createdAt = savedAt) {
   return {
     id,
@@ -112,11 +134,17 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
   await expect(row(page, '메모')).toContainText('가나다라마바사아자차카타파하하…');
   await expect(row(page, '링크 삭제')).toHaveText('링크 삭제');
 
+  await expectManageHeader(page);
+  await expect(alink(page)).toHaveCSS('font-size', '12px');
+  await expect(alink(page)).toHaveCSS('column-gap', '3px');
+  await expect(alink(page).locator('svg')).toHaveCSS('width', '11px');
+  await expect(alink(page).locator('svg')).toHaveCSS('height', '11px');
   const openPosition = (await alink(page).boundingBox())!.x;
   for (const name of ['저장된 링크 정보', '액션', '메모']) {
     await row(page, name).click();
     await expect(dialog(page)).toHaveAccessibleName(name);
     await expect(dialog(page)).toContainText('🍳 레시피 · 파스타 레시피');
+    await expectManageHeader(page);
     expect((await alink(page).boundingBox())!.x).toBe(openPosition);
     await back(page).click();
     await expect(row(page, name)).toBeFocused();
@@ -124,6 +152,7 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
   expect(mockApi.manageRequests.map(({ path }) => path)).toEqual(['/api/links/1']);
   await row(page, '링크 삭제').click();
   await expect(dialog(page)).toHaveAccessibleName('링크를 삭제할까요?');
+  await expectManageHeader(page);
   await expect(dialog(page)).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
   await expect(alink(page)).toHaveCount(0);
   await expect(dialog(page).getByRole('button', { name: '삭제', exact: true })).toBeDisabled();
@@ -172,6 +201,7 @@ test('keeps every matching link in index order and restores keyboard focus throu
   await outside.focus();
   await pageShortcut(page);
   await expect(dialog(page)).toHaveAccessibleName('유사한 링크가 3개 있어요.');
+  await expectManageHeader(page);
   await expect(back(page)).toHaveCount(0);
   await expect(alink(page)).toHaveCount(0);
   const buttons = dialog(page).getByRole('button');
@@ -253,9 +283,11 @@ test('shows loading and failures and retries detail without a folder request', a
     await mate(page).click();
     await expect(dialog(page).locator('.manage-title-skeleton')).toBeVisible();
     await expect(dialog(page).locator('.manage-summary-skeleton')).toHaveCount(3);
+    await expectManageHeader(page);
     first.resolve(500);
     const failure = '링크 상세를 불러오지 못했어요';
     await expect(dialog(page)).toContainText(failure);
+    await expectManageHeader(page);
     await expect(alink(page)).toBeVisible();
     await expect(row(page, '저장된 링크 정보')).toContainText('🍳 레시피');
     await expect(row(page, '액션')).toHaveText('액션');
@@ -293,6 +325,7 @@ for (const unavailable of ['missing', 'public'] as const) {
     if (unavailable === 'missing') mockApi.indexDatasets.get('A')!.links = [];
     await mate(page).click();
     await expect(dialog(page)).toContainText('찾으시는 링크가 없어요');
+    await expectManageHeader(page);
     await expect(alink(page)).toHaveCount(0);
     await expect
       .poll(() =>
