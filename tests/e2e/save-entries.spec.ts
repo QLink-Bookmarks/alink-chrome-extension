@@ -136,7 +136,7 @@ test('opens management for the saved page and keeps other link entries working',
   await openCursorLink(page);
   await expect(title(page)).toHaveValue(articleTitle);
   await openCursorLink(page, '#fragment');
-  await expect(title(page)).toHaveValue(articleTitle);
+  await expect(dialog(page).getByRole('button', { name: '저장된 링크 정보' })).toBeVisible();
 });
 
 test('uses the hovered text, image URL and the matched context menu text with entry focus', async ({
