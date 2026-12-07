@@ -28,6 +28,19 @@ const folder = { id: 2, name: '레시피', emoji: '🍳', isShared: true, ownerI
 const input = (popup: Page) => popup.getByRole('textbox', { name: '제목' });
 const save = (popup: Page) => popup.getByRole('button', { name: '저장', exact: true });
 const line = (popup: Page) => popup.locator('.saved-liner[data-surface="popup"]');
+const manage = (popup: Page) => popup.locator('.manage-panel[data-surface="popup"]');
+
+function savedLink(id: number, folderId: number | null = folder.id) {
+  return {
+    id,
+    url: fixture,
+    createdAt: new Date(Date.UTC(2026, 0, id)).toISOString(),
+    folderId,
+    folderName: folderId === null ? null : folder.name,
+    folderEmoji: folderId === null ? null : folder.emoji,
+    todoCounts: { open: 0 },
+  };
+}
 
 async function openPopup(context: BrowserContext, extensionId: string) {
   const service = await worker(context);
@@ -374,27 +387,34 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
 });
 
-test('shows one saved line with the shared folder and other count in every theme', async ({
+test('opens the saved link picker and shared management screens in the popup', async ({
   page,
   context,
   extensionId,
   mockApi,
 }) => {
-  const longName = '긴 공유 폴더 이름 '.repeat(18).trim();
+  const link = savedLink(2);
   const indexReady = Promise.withResolvers<void>();
   mockApi.indexBehavior.beforeResponse = (url) =>
     url.pathname === '/api/links' ? indexReady.promise : Promise.resolve();
   mockApi.indexDatasets.set('A', {
-    folders: [{ ...folder, name: longName }],
-    links: [null, folder.id].map((folderId, index) => ({
-      id: index + 1,
-      url: fixture,
-      createdAt: `2026-01-0${index + 1}T00:00:00Z`,
-      folderId,
-      folderName: null,
-      folderEmoji: null,
-      todoCounts: { open: 0 },
-    })),
+    folders: [folder],
+    links: [
+      savedLink(1, null),
+      {
+        ...link,
+        detail: {
+          ...link,
+          isOwner: true,
+          title: '파스타 레시피',
+          memo: '다음에 만들어 보기',
+          todos: Array.from({ length: 20 }, (_, index) => ({
+            id: index + 1,
+            title: `액션 ${index + 1}`,
+          })),
+        },
+      },
+    ],
   });
   let popup: Page;
   try {
@@ -406,18 +426,19 @@ test('shows one saved line with the shared folder and other count in every theme
   } finally {
     indexReady.resolve();
   }
-  await expect(popup.locator('main')).toBeFocused();
-  await expect(popup.getByRole('status')).toHaveCount(0);
-  await expect(popup.getByRole('button')).toHaveCount(0);
+  const panel = manage(popup);
+  const heading = panel.getByRole('heading');
+  const back = panel.getByRole('button', { name: '뒤로', exact: true });
+  const picker = panel.getByRole('button', { name: /^레시피/ });
+  await expect(heading).toHaveText('유사한 링크가 2개 있어요.');
+  await expect(picker).toBeFocused();
+  await expect(picker.locator('.manage-shared')).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^미분류/ })).toBeVisible();
   await expect(popup.locator('.popup-notice')).toHaveCount(0);
   await expect(input(popup)).toHaveCount(0);
-  await expect(line(popup).locator('.saved-liner-description')).toHaveText(
-    `저장됨, 공유 폴더 ${longName}, 외 1개`,
-  );
-  await expect(line(popup).locator('.saved-liner-shared')).toBeVisible();
-  await expect(line(popup).locator('.saved-liner-name')).toHaveCSS('text-overflow', 'ellipsis');
-  await expect(line(popup).locator('.saved-liner-more')).toBeInViewport();
-  expect(mockApi.saveRequests.filter(({ body }) => body)).toHaveLength(0);
+  await expect(line(popup)).toHaveCount(0);
+  await expect(back).toHaveCount(0);
+  expect(mockApi.manageRequests.filter(({ path }) => path === '/api/links/2')).toHaveLength(0);
 
   const service = await worker(context);
   for (const accent of ['gray', 'pink', 'blue'] as const) {
@@ -433,10 +454,92 @@ test('shows one saved line with the shared folder and other count in every theme
     for (const colorScheme of ['dark', 'light'] as const) {
       await popup.emulateMedia({ colorScheme });
       await expect(popup.locator('html')).toHaveAttribute('data-theme', colorScheme);
-      await expect(line(popup)).toHaveCSS('font-size', '13px');
-      await expect(line(popup)).toHaveCSS('border-top-width', '0px');
+      await expect(panel).toHaveCSS('color-scheme', colorScheme);
+      await expect(panel).toHaveCSS('box-shadow', 'none');
     }
   }
+
+  await popup.bringToFront();
+  await picker.click();
+  await expect(heading).toHaveText('파스타 레시피');
+  await expect(panel.locator('.popup-portrait')).toHaveCount(0);
+  const info = panel.getByRole('button', { name: /^저장된 링크 정보/ });
+  const actions = panel.getByRole('button', { name: /^액션/ });
+  const memo = panel.getByRole('button', { name: /^메모/ });
+  const remove = panel.getByRole('button', { name: '링크 삭제' });
+  await expect(info).toBeFocused();
+  await expect(info).toContainText('🍳 레시피');
+  await expect(actions).toContainText('미완료 20개');
+  await expect(memo).toContainText('다음에 만들어 보기');
+  await info.click();
+  await expect(heading).toHaveText('저장된 링크 정보');
+  await expect(panel).toContainText('🍳 레시피 · 파스타 레시피');
+  await popup.keyboard.press('Escape');
+  await expect(info).toBeFocused();
+  await actions.click();
+  await expect(heading).toHaveText('액션');
+  const scroll = popup.locator('.popup-manage-scroll');
+  await expect(scroll).toHaveCSS('height', '480px');
+  const header = (await back.boundingBox())!.y;
+  await scroll.evaluate((area) => area.scrollTo(0, area.scrollHeight));
+  await expect(panel.getByText('액션 20', { exact: true })).toBeInViewport();
+  expect((await back.boundingBox())!.y).toBe(header);
+  await popup.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
+  await memo.click();
+  await expect(heading).toHaveText('메모');
+  await popup.keyboard.press('Escape');
+  await expect(memo).toBeFocused();
+  await remove.click();
+  await expect(heading).toHaveText('링크를 삭제할까요?');
+  await expect(panel).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
+  await expect(panel.getByRole('button', { name: 'ALink에서 열기' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: '취소' })).toBeFocused();
+  await popup.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await popup.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  const rootHandledEscape = await picker.evaluate((row) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    row.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(rootHandledEscape).toBe(false);
+  await expect(heading).toHaveText('유사한 링크가 2개 있어요.');
+});
+
+test('opens the selected popup link in a new tab beside the original tab', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [savedLink(1)], folders: [folder] });
+  await signIn(context, extensionId);
+  await mockWeb(context);
+  await context.newPage();
+  await page.goto(fixture);
+  await page.bringToFront();
+  const service = await worker(context);
+  const source = await service.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) throw new Error('Missing source tab');
+    return { id: tab.id, index: tab.index, windowId: tab.windowId };
+  });
+  const popup = await openPopup(context, extensionId);
+  const panel = manage(popup);
+  await expect(panel.getByRole('heading')).toHaveText('Link 1');
+  await expect(panel.locator('.manage-header .popup-portrait')).toBeVisible();
+  await expect(panel.getByRole('button', { name: '뒤로' })).toHaveCount(0);
+
+  const opened = context.waitForEvent('page');
+  await panel.getByRole('button', { name: 'ALink에서 열기' }).click();
+  await expect(await opened).toHaveURL(`${webOrigin}/links/1`);
+  const target = await service.evaluate(async (windowId) => {
+    const [tab] = await chrome.tabs.query({ active: true, windowId });
+    return { index: tab?.index, openerTabId: tab?.openerTabId };
+  }, source.windowId);
+  expect(target).toEqual({ index: source.index + 1, openerTabId: source.id });
 });
 
 test('shows only the cannot-save panel on restricted tabs', async ({ context, extensionId }) => {
