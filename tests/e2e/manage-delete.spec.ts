@@ -142,7 +142,7 @@ test('uses the remaining saved link on the next open', async ({
   await button(page, '삭제').click();
 
   await expect(dialog(page)).toHaveCount(0);
-  await expect(liner(page)).toHaveText('미분류');
+  await expect(liner(page)).toHaveAccessibleName('저장됨, 미분류');
   await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
   await expect(head(page)).toHaveCSS('background-image', /check\.png/);
   await mate(page).click();
