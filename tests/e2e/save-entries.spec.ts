@@ -388,6 +388,7 @@ test('confirms an indexed link without sending its URL until the form saves it a
     await expect(status(page)).toHaveText('링크 Edited link title 저장됨, 캠핑');
     await expect(dialog(page)).toHaveCount(0);
     await expect(outside(page)).toBeFocused();
+    await expect(page.locator('.archived-pill')).toHaveCount(0);
     await expect(linkLiner(page)).toBeVisible();
     await expect(linkLiner(page)).toHaveText('Edited lin...📁캠핑');
     await expect(linkLiner(page)).toHaveAccessibleName('링크 Edited link title 저장됨, 캠핑');
@@ -756,6 +757,7 @@ for (const [button, endpoint] of [
       await expect(liner(otherTab)).toHaveAttribute('data-shown', 'true');
       await expect(linkLiner(otherTab)).toHaveCount(0);
       await expect(status(otherTab)).toHaveText('');
+      await expect(page.locator('.archived-pill')).toHaveCount(0);
       await expect(linkLiner(page)).toBeVisible();
     } finally {
       response.resolve();
@@ -857,6 +859,7 @@ test('fits the link liner at both sizes and all edges in each theme and accent',
   await save(page).click();
   const line = linkLiner(page);
   const folderName = line.locator('.saved-liner-name');
+  await expect(line).toHaveAttribute('data-shown', 'true');
   await expect(line).toBeVisible();
   await expect(line).toHaveText(`겨울 캠핑👩‍👩‍👦 장비 ...🧭${folder.name}`);
   await expect(line.locator('svg')).toHaveCount(0);
@@ -998,6 +1001,7 @@ for (const ending of ['same folder', 'different folder', 'unsaved', 'reduced mot
     }
     await save(page).click();
     const line = linkLiner(page);
+    await expect(line).toHaveAttribute('data-shown', 'true');
     await expect(line).toBeVisible();
     const original = (await line.elementHandle())!;
     await line.hover();
@@ -1120,6 +1124,7 @@ for (const target of ['link', 'page', 'optimistic page'] as const) {
       }
       const line = target === 'link' ? linkLiner(page) : pageLiner(page);
       const savedUrl = target === 'link' ? article.href : fixture;
+      await expect(line).toHaveAttribute('data-shown', 'true');
       await expect(line).toBeVisible();
       const linkId = mockApi.indexDatasets.get('A')?.links.find(({ url }) => url === savedUrl)?.id;
       const url = `${webOrigin}/links/${linkId}`;
@@ -1208,6 +1213,7 @@ test('hides a link liner while unavailable and dismisses it on opening, navigati
   await title(page).fill('겨울 캠핑');
   await save(page).click();
   const line = linkLiner(page);
+  await expect(line).toHaveAttribute('data-shown', 'true');
   await expect(line).toBeVisible();
   await expect(line).toHaveText('겨울 캠핑🗂️미분류');
   await expect(stage(page)).toHaveAttribute('data-state', 'standing');
@@ -1257,6 +1263,7 @@ test('hides a link liner while unavailable and dismisses it on opening, navigati
 
   await openCursorLink(page, '#other');
   await save(page).click();
+  await expect(line).toHaveAttribute('data-shown', 'true');
   await expect(line).toBeVisible();
   await pageShortcut(page);
   await expect(dialog(page)).toBeVisible();
@@ -1265,6 +1272,7 @@ test('hides a link liner while unavailable and dismisses it on opening, navigati
 
   await openCursorLink(page, '#image');
   await save(page).click();
+  await expect(line).toHaveAttribute('data-shown', 'true');
   await expect(line).toBeVisible();
   await page.evaluate(() => history.pushState({}, '', '?next=1'));
   await expect(line).toHaveCount(0);
@@ -1272,6 +1280,7 @@ test('hides a link liner while unavailable and dismisses it on opening, navigati
   await openCursorLink(page);
   await confirmSave(page).click();
   await save(page).click();
+  await expect(line).toHaveAttribute('data-shown', 'true');
   await expect(line).toBeVisible();
   await auth.getByRole('button', { name: '로그아웃' }).click();
   await expect(line).toHaveCount(0);
