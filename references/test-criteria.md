@@ -1,12 +1,12 @@
-# 테스트 기준
+# Test Criteria
 
-## 형식
+## Format
 
-- 작업별 테스트 기준은 이슈 본문 `4. 테스트 기준`에 쓴다. 체크박스 한 줄에 관찰할 수 있는 결과 하나를 쓰고 함수명, 내부 상태명, HTTP 상태 코드와 시나리오 번호는 쓰지 않는다.
-- 실패할 수 있는 동작은 성공과 실패를 각각 확인하고 위에서부터 실행할 순서로 적는다. 각 줄 끝에 확인 범위를 붙인다. 범위는 `— 단위`, `— e2e`, `— 실제 사이트`, `— PR 검사` 중에서 고른다.
-- 이슈 템플릿의 커버리지 점검을 유지하고 해당하지 않는 항목은 `(Not Scope)`로 표시한다. 플랫폼 범위는 데스크톱 크롬이다.
+- Write task-specific criteria in the issue body under `4. 테스트 기준` from the [issue template](../.github/ISSUE_TEMPLATE/feature-flow.md). Write one observable result per checkbox and omit function names, internal state names, HTTP status codes, and scenario numbers.
+- Check success and failure separately for actions that can fail. List checks in execution order. End each line with one scope label from `— 단위`, `— e2e`, `— 실제 사이트`, or `— PR 검사`.
+- Keep the issue template's coverage checklist and mark items that do not apply with `(Not Scope)`. Limit platform coverage to desktop Chrome.
 
-## 실제 사이트와 증거
+## Real Sites and Evidence
 
-- 유튜브, 네이버, 지메일 로그인 화면, 노션, 상담 버튼이 있는 사이트에서 확인한다. 페이지 레이아웃, 스크롤, 상담 버튼 위치와 단축키가 유지되고 메이트가 한 곳에만 있으며 익스텐션 콘솔 오류가 없는지 본다.
-- 로그와 캡처 등 증거는 Git이 무시하는 `output/`에 둔다. PR에는 실제 확인한 항목과 증거 경로를 적는다.
+- Check YouTube, Naver, the Gmail sign-in screen, Notion, and a site with a support button. Verify that the page layout, scrolling, support button position, and shortcuts are preserved. Check that only one mate appears and the extension produces no console errors.
+- Keep logs, captures, and other evidence in the Git-ignored `output/` directory. Record the checks actually performed and their evidence paths in the PR.
