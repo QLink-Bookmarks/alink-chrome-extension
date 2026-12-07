@@ -8,7 +8,7 @@ const folder = { id: 4, name: '레시피', emoji: '🍳', isShared: true };
 const confirmTitle = '링크를 삭제할까요?';
 const successMessage = '링크를 삭제했어요';
 const failureMessage = '삭제에 실패했어요. 잠시 후 다시 시도해주세요';
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 const button = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name, exact: true });
@@ -142,7 +142,7 @@ test('uses the remaining saved link on the next open', async ({
   await button(page, '삭제').click();
 
   await expect(dialog(page)).toHaveCount(0);
-  await expect(liner(page)).toHaveAccessibleName('저장됨, 미분류');
+  await expect(liner(page).getByRole('button')).toHaveAccessibleName('저장됨, Link 1, 미분류');
   await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
   await expect(head(page)).toHaveCSS('background-image', /check\.png/);
   await mate(page).click();

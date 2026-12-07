@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { SavedFolder } from '@/features/url-index/messages';
 import { ManageActions, type ManageActionsHandle } from './manage-actions';
 import { ManageDelete } from './manage-delete';
 import { clearDraft, hasDraft, reconcileDrafts, type ManageDrafts } from './manage-drafts';
@@ -27,7 +28,7 @@ import {
   type ManageEntry,
   type ManageStack,
 } from './manage-route';
-import type { ManageDetailResult, ManageLink } from './messages';
+import type { ManageDetailResult, ManageLink, ManageLinkEntry } from './messages';
 import { useManageLinkQuery } from './use-manage-link-query';
 import { useManageLinksQuery } from './use-manage-links-query';
 
@@ -44,6 +45,8 @@ interface ManagePanelProps {
   url: string;
   authRevision: number;
   openCount: number;
+  entry?: ManageEntry;
+  optimisticLink?: SavedFolder & Pick<ManageLinkEntry, 'savedAt'>;
   drafts: ManageDrafts;
   onDraftsChange: Dispatch<SetStateAction<ManageDrafts>>;
   onActivity: (activity: 'saving' | 'archive_success' | 'error' | null) => void;
@@ -85,6 +88,8 @@ export function ManagePanel({
   url,
   authRevision,
   openCount,
+  entry: initialEntry,
+  optimisticLink,
   drafts,
   onDraftsChange,
   onActivity,
@@ -101,7 +106,9 @@ export function ManagePanel({
   const [returnTo, setReturnTo] = useState<string>();
   const [openedAt] = useState(Date.now);
   const entries = useManageLinksQuery(url, true, authRevision, openCount);
-  const links = entries.data?.status === 'ready' ? entries.data.links : undefined;
+  const indexedLinks = entries.data?.status === 'ready' ? entries.data.links : undefined;
+  const links =
+    indexedLinks?.length || !entries.isSuccess || !optimisticLink ? indexedLinks : [optimisticLink];
   const route = stack?.at(-1);
   const isRoot = route === rootOf(stack ?? []);
   const screen = route?.screen;
@@ -123,7 +130,9 @@ export function ManagePanel({
   const backFocus = missing || failed || (leaf && readOnly);
   const resolvedDrafts = link ? reconcileDrafts(drafts, link) : drafts;
 
-  if (!stack && (entries.isSuccess || entries.isError)) setStack(initialStack(links ?? []));
+  if (!stack && (entries.isSuccess || entries.isError)) {
+    setStack(initialStack(links ?? [], initialEntry));
+  }
 
   useEffect(() => {
     if (stack?.length === 0) onClose();
@@ -187,7 +196,9 @@ export function ManagePanel({
         ? screen === 'delete'
           ? '링크를 삭제할까요?'
           : screenTitles[screen]
-        : (link?.title ?? hostname);
+        : (link?.title ??
+          (indexed === optimisticLink ? optimisticLink?.title : undefined) ??
+          hostname);
   const subtitle = leaf && link ? `${folder} · ${link.title}` : hostname;
   const incomplete = link?.todos.filter(({ completedAt }) => !completedAt).length ?? 0;
   const memo = Array.from(link?.memo?.split(/\r?\n/, 1)[0] ?? '');
@@ -295,7 +306,7 @@ export function ManagePanel({
                 data-manage-opener={entry.linkId}
                 onClick={() => {
                   setReturnTo(undefined);
-                  setStack((current) => pickLink(current ?? [], entry.linkId));
+                  setStack((current) => pickLink(current ?? [], entry.linkId, initialEntry));
                 }}
               >
                 <span className="manage-emoji" aria-hidden="true">

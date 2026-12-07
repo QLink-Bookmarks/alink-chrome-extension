@@ -5,7 +5,7 @@ import { dialog, expect, mate, mockOrigin, stage, test, worker } from './support
 declare const chrome: typeof import('wxt/browser').browser;
 
 const fixture = `${mockOrigin}/fixture/page/saved-liner`;
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 const saveButton = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
@@ -40,7 +40,7 @@ async function bounds(locator: Locator) {
   return box!;
 }
 
-test('shows one silent link while saved, hovering and asleep', async ({
+test('shows one silent preview while saved, hovering and asleep', async ({
   context,
   extensionId,
   page,
@@ -52,13 +52,12 @@ test('shows one silent link while saved, hovering and asleep', async ({
   await page.bringToFront();
   const line = liner(page);
   await expect(line).toBeVisible();
-  await expect(line).toHaveText('🗂️미분류');
-  await expect(line).toHaveRole('link');
-  await expect(line).toHaveAccessibleName('저장됨, 미분류');
+  await expect(line).toHaveText('Link 1🗂️미분류');
+  await expect(line.locator('button')).toHaveAccessibleName('저장됨, Link 1, 미분류');
   await expect(line).not.toHaveAttribute('title');
-  await expect(line.locator('button, a, [tabindex]')).toHaveCount(0);
+  await expect(line.locator('button, a, [tabindex]')).toHaveCount(1);
   await expect(line).toHaveCSS('box-shadow', 'none');
-  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s, 0.12s');
+  await expect(line).toHaveCSS('transition-duration', '0.12s, 0.12s');
   await expect(status(page)).toBeEmpty();
   const requestCount = mockApi.requests.length;
 
@@ -129,14 +128,16 @@ test('positions both sizes on all rails and preserves the shared label and count
   await expect(line).toBeVisible();
   await expect(line).toHaveCSS('transition-duration', '0s');
   await expect(line).toHaveCSS('height', '24px');
-  await expect(line).toHaveCSS('width', '240px');
-  await expect(line.locator('.saved-liner-emoji + svg + .saved-liner-name')).toHaveText(longName);
+  await expect(line).toHaveCSS('width', '300px');
+  await expect(line.locator('.saved-preview-emoji + svg + .saved-preview-name')).toHaveText(
+    longName,
+  );
   await expect(mate(page)).toHaveAccessibleDescription(`저장됨, 공유 폴더 ${longName}, 외 1개`);
-  const name = line.locator('.saved-liner-name');
+  const name = line.locator('.saved-preview-name');
   await expect(name).toHaveCSS('text-overflow', 'ellipsis');
   expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-  await expect(line.locator('.saved-liner-more')).toHaveText('외 1개');
-  await expect(line.locator('.saved-liner-more')).toBeInViewport();
+  await expect(line.locator('.saved-preview-more')).toHaveText('외 1개');
+  await expect(line.locator('.saved-preview-more')).toBeInViewport();
 
   const background = await worker(context);
   for (const size of [32, 64]) {
@@ -179,7 +180,7 @@ test('positions both sizes on all rails and preserves the shared label and count
   );
   await expect(line).toHaveAttribute('data-side', 'below');
   await page.setViewportSize({ width: 820, height: 600 });
-  await expect(line).toHaveCSS('left', '572px');
+  await expect(line).toHaveCSS('left', '512px');
 
   for (const accent of ['gray', 'pink', 'blue']) {
     await background.evaluate(
@@ -188,7 +189,9 @@ test('positions both sizes on all rails and preserves the shared label and count
     );
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      const themed = page.locator(`[data-theme="${theme}"][data-accent="${accent}"] .saved-liner`);
+      const themed = page.locator(
+        `[data-theme="${theme}"][data-accent="${accent}"] .saved-preview`,
+      );
       await expect(themed).toBeVisible();
       await expect(themed).toHaveCSS('border-top-width', '1px');
       const colors = await themed.evaluate((element) => {
@@ -283,7 +286,7 @@ test('shows the selected folder on success, restores focus with its description 
     await expect(mate(page)).toBeFocused();
     await expect(mate(page)).toHaveCSS('outline-style', 'solid');
     await expect(mate(page)).toHaveAccessibleDescription('저장됨, 레시피');
-    await expect(liner(page)).toHaveText('🍳레시피');
+    await expect(liner(page)).toHaveText('Link fixtu...🍳레시피');
     await expect(status(page)).toBeEmpty();
     await expect(head(page)).toHaveCSS('background-image', /folder-check/);
     await expect(liner(other)).toHaveCount(0);
@@ -291,7 +294,7 @@ test('shows the selected folder on success, restores focus with its description 
     await expect(page.locator('.archived-pill')).toHaveCount(0);
     for (const tab of [page, other]) {
       await expect(liner(tab)).toBeVisible();
-      await expect(liner(tab).locator('.saved-liner-shared')).toBeVisible();
+      await expect(liner(tab).locator('.saved-preview-shared')).toBeVisible();
       await expect(mate(tab)).toHaveAccessibleDescription('저장됨, 공유 폴더 레시피');
       await expect(status(tab)).toBeEmpty();
     }
@@ -328,7 +331,7 @@ test('announces an uncategorized success once after the form has been closed', a
     await expect(status(page)).toHaveText('저장됨, 미분류');
     await expect(status(page)).toHaveCSS('clip-path', 'inset(50%)');
     await expect(outside).toBeFocused();
-    await expect(liner(page)).toHaveText('🗂️미분류');
+    await expect(liner(page)).toHaveText('Link fixtu...🗂️미분류');
     await expect(stage(page)).toHaveAttribute('data-state', 'archived_no_folder');
     await expect(head(page)).toHaveCSS('background-image', /\/check\.png/);
     await expect(status(page)).toBeEmpty();

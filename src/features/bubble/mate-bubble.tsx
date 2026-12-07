@@ -17,7 +17,11 @@ import manageActionsCss from '@/features/manage/manage-actions.css?inline';
 import type { ManageDrafts } from '@/features/manage/manage-drafts';
 import manageCss from '@/features/manage/manage-panel.css?inline';
 import { ManagePanel, manageTitleId, type ManagePanelHandle } from '@/features/manage/manage-panel';
+import type { ManageEntry } from '@/features/manage/manage-route';
 import type { mountMate } from '@/features/mate/mount-mate';
+import previewCss from '@/features/preview/saved-preview.css?inline';
+import { SavedPreview } from '@/features/preview/saved-preview';
+import { usePreviewSettings } from '@/features/preview/use-preview-settings';
 import archivedCss from '@/features/save/archived-pill.css?inline';
 import { ArchivedPill, placeArchivedPill } from '@/features/save/archived-pill';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
@@ -43,7 +47,11 @@ import {
 } from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
-import { urlIndexLookup, type UrlIndexResult } from '@/features/url-index/messages';
+import {
+  urlIndexLookup,
+  type SavedFolder,
+  type UrlIndexResult,
+} from '@/features/url-index/messages';
 import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
@@ -134,6 +142,7 @@ function MateBubble({
   subscribeToPage,
 }: MateBubbleProps) {
   const { status, checkFailed, recheck } = useAuthState();
+  const previewSettings = usePreviewSettings();
   const page = useSyncExternalStore(subscribeToPage, getPage);
   const [character, setCharacter] = useState(initialCharacter);
   const [phase, setPhase] = useState<Phase>('closed');
@@ -143,7 +152,11 @@ function MateBubble({
   const [pageForm, setPageForm] = useState<FormState>();
   const [linkForm, setLinkForm] = useState<FormState>();
   const [linkConfirmation, setLinkConfirmation] = useState<LinkConfirmation>();
-  const [manageOpen, setManageOpen] = useState({ count: 0, revision: page.revision });
+  const [manageOpen, setManageOpen] = useState<{
+    count: number;
+    revision: number;
+    entry?: ManageEntry;
+  }>({ count: 0, revision: page.revision });
   const [manageAuthRequired, setManageAuthRequired] = useState(false);
   const [manageDrafts, setManageDrafts] = useState<ManageDrafts>(() => ({
     revision: page.revision,
@@ -157,7 +170,8 @@ function MateBubble({
   const setForm = formKind === 'page' ? setPageForm : setLinkForm;
   const [optimisticSave, setOptimisticSave] = useState<{
     revision: number;
-    primary: SavedLinerFolder;
+    primary: SavedFolder;
+    savedAt?: string;
     othersCount: number;
   }>();
   const [linkLiner, setLinkLiner] = useState<{
@@ -187,7 +201,7 @@ function MateBubble({
   const tail = useRef<HTMLSpanElement>(null);
   const arrange = useRef<() => void>(undefined);
   const linkedLiner = useRef<HTMLAnchorElement>(null);
-  const pageLiner = useRef<HTMLAnchorElement>(null);
+  const pagePreview = useRef<HTMLDivElement>(null);
   const arrangeLiner = useRef<() => void>(undefined);
   const restoreSavedFocus = useRef(false);
   const openedFrom = useRef<{ kind: 'mate' } | { kind: 'entry'; previous: Element | null }>({
@@ -203,20 +217,16 @@ function MateBubble({
   const failed = status === 'checking' && !!checkFailed && !retrying;
   const checking = status === 'checking' && !failed;
   const optimistic = optimisticSave?.revision === page.revision ? optimisticSave : undefined;
+  const optimisticEntry = manageOpen.entry ? optimistic?.savedAt : undefined;
   const savedLink =
     page.result.status === 'saved'
       ? { primary: page.result.primary, othersCount: page.result.others.length }
       : optimistic;
   const saved = savedLink !== undefined;
-  const sameLinerFolder =
-    linkLiner !== undefined &&
-    savedLink !== undefined &&
-    linkLiner.folder.folderId === savedLink.primary.folderId &&
-    !savedLink.primary.isShared &&
-    savedLink.othersCount === 0;
   const crossfading = linkLiner?.phase === 'crossfading';
   const hasLinkLiner = status === 'signed-in' && !!linkLiner;
-  const hasPageLiner = status === 'signed-in' && saved && (!linkLiner || crossfading);
+  const previewEnabled = status === 'signed-in' && saved && previewSettings?.visible === true;
+  const hasPagePreview = previewEnabled && (!linkLiner || crossfading);
   const linerShown = phase === 'closed' && available && !archived;
   const formPanel = status === 'signed-in' && panel === 'save';
   const confirmPanel = status === 'signed-in' && panel === 'confirm-link';
@@ -341,6 +351,61 @@ function MateBubble({
     [linkForm, page.revision, pageForm],
   );
 
+  const confirm = useCallback(() => {
+    if (status === 'checking') setRetrying(true);
+    void recheck()
+      .catch(() => undefined)
+      .finally(() => setRetrying(false));
+  }, [recheck, status]);
+
+  const open = useCallback(
+    (input: Input, opener: 'mate' | 'entry') => {
+      if (opened) return;
+      handleArchivedFinished();
+      setLinkLiner(undefined);
+      const active = document.activeElement;
+      const previous = active === shadow.host ? shadow.activeElement : active;
+      if (opener === 'mate') openedFrom.current = { kind: 'mate' };
+      else if (phase !== 'closing' || !dialog.current?.contains(previous)) {
+        openedFrom.current = { kind: 'entry', previous };
+      }
+      mate.poseForPress(true);
+      keyboardFocus.current = input === 'keyboard';
+      keyboardOpened.current = keyboardFocus.current;
+      setPhase('open');
+    },
+    [handleArchivedFinished, mate, opened, phase, shadow],
+  );
+
+  const showPage = useCallback(
+    (input: Input, opener: 'mate' | 'entry', entry?: ManageEntry) => {
+      if (status === 'signed-in' && pending?.revision === page.revision) {
+        open(input, opener);
+        setPanel('save');
+        setFormKind(pending.formKind);
+        return;
+      }
+      if (status === 'signed-in' && saved && isHttpUrl(location.href)) {
+        if (opened && managePanel) return;
+        open(input, opener);
+        setPanel('manage');
+        setManageOpen((current) => ({ count: current.count + 1, revision: page.revision, entry }));
+        return;
+      }
+      open(input, opener);
+      if (status !== 'signed-in') {
+        setManageAuthRequired(false);
+        setPanel('auth');
+        confirm();
+      } else if (!isHttpUrl(location.href)) {
+        setPanel('cannot-save');
+      } else {
+        showForm('page');
+      }
+    },
+    [confirm, managePanel, open, opened, page.revision, pending, saved, showForm, status],
+  );
+
   if (opened && autoClosing) setPhase('closing');
   if (manageDrafts.revision !== page.revision || manageDrafts.authRevision !== page.authRevision) {
     setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
@@ -387,13 +452,20 @@ function MateBubble({
   }, [body, linerDescriptionId, opened, saved, status]);
 
   useLayoutEffect(() => {
-    if (managePanel && page.result.status === 'not-saved' && !manage.current?.showsMissingLink()) {
+    if (
+      managePanel &&
+      page.result.status === 'not-saved' &&
+      !optimisticEntry &&
+      !manage.current?.showsMissingLink()
+    ) {
       handleManageClose();
     }
-  }, [handleManageClose, managePanel, page.result.status]);
+  }, [handleManageClose, managePanel, optimisticEntry, page.result.status]);
 
   useLayoutEffect(() => {
-    const elements = [linkedLiner.current, pageLiner.current].filter((element) => element !== null);
+    const elements = [linkedLiner.current, pagePreview.current].filter(
+      (element) => element !== null,
+    );
     const pill = archivedPill.current;
     if (!elements.length && !pill) return;
     const place = () => {
@@ -419,7 +491,7 @@ function MateBubble({
       arrangeLiner.current = undefined;
       resize.disconnect();
     };
-  }, [archived, hasLinkLiner, hasPageLiner, mate, sameLinerFolder]);
+  }, [archived, hasLinkLiner, hasPagePreview, mate]);
 
   useEffect(() => {
     if (!linkLiner || linkLiner.phase === 'waiting') return;
@@ -433,12 +505,11 @@ function MateBubble({
         if (current !== linkLiner) return current;
         if (reduceMotion) return;
         if (phase === 'counting') return { ...current, phase: 'collapsing' };
-        if (phase === 'collapsing' && saved && !sameLinerFolder)
-          return { ...current, phase: 'crossfading' };
+        if (phase === 'collapsing' && previewEnabled) return { ...current, phase: 'crossfading' };
       });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [linkLiner, sameLinerFolder, saved]);
+  }, [linkLiner, previewEnabled]);
 
   useEffect(() => {
     if (!announcement) return;
@@ -473,60 +544,11 @@ function MateBubble({
       );
     }
 
-    function confirm() {
-      if (status === 'checking') setRetrying(true);
-      void recheck()
-        .catch(() => undefined)
-        .finally(() => setRetrying(false));
-    }
-
-    function open(input: Input, opener: 'mate' | 'entry') {
-      if (opened) return;
-      handleArchivedFinished();
-      setLinkLiner(undefined);
-      const active = document.activeElement;
-      const previous = active === shadow.host ? shadow.activeElement : active;
-      if (opener === 'mate') openedFrom.current = { kind: 'mate' };
-      else if (phase !== 'closing' || !dialog.current?.contains(previous)) {
-        openedFrom.current = { kind: 'entry', previous };
-      }
-      mate.poseForPress(true);
-      keyboardFocus.current = input === 'keyboard';
-      keyboardOpened.current = keyboardFocus.current;
-      setPhase('open');
-    }
-
     function close(input: Input) {
       if (openedFrom.current.kind === 'entry') returnEntryFocus();
       else focus(body, input === 'keyboard');
       mate.releasePressPose();
       setPhase('closing');
-    }
-
-    function showPage(input: Input, opener: 'mate' | 'entry') {
-      if (status === 'signed-in' && pending?.revision === page.revision) {
-        open(input, opener);
-        setPanel('save');
-        setFormKind(pending.formKind);
-        return;
-      }
-      if (status === 'signed-in' && saved && isHttpUrl(location.href)) {
-        if (opened && managePanel) return;
-        open(input, opener);
-        setPanel('manage');
-        setManageOpen((current) => ({ count: current.count + 1, revision: page.revision }));
-        return;
-      }
-      open(input, opener);
-      if (status !== 'signed-in') {
-        setManageAuthRequired(false);
-        setPanel('auth');
-        confirm();
-      } else if (!isHttpUrl(location.href)) {
-        setPanel('cannot-save');
-      } else {
-        showForm('page');
-      }
     }
 
     return connect({
@@ -616,6 +638,7 @@ function MateBubble({
   }, [
     available,
     body,
+    confirm,
     confirmPanel,
     connect,
     failed,
@@ -624,17 +647,16 @@ function MateBubble({
     handleArchivedFinished,
     linkConfirmation,
     linkForm,
-    managePanel,
     mate,
+    open,
     opened,
     page.revision,
     pending,
     phase,
-    recheck,
     returnEntryFocus,
     saved,
-    shadow,
     showForm,
+    showPage,
     startArchived,
     status,
   ]);
@@ -775,6 +797,7 @@ function MateBubble({
           const folder = options.data?.folders.find(({ id }) => id === reply.folderId);
           const selectedFolder = {
             linkId: reply.linkId,
+            title: request.title,
             folderId: reply.folderId,
             name: folder?.name ?? null,
             emoji: folder?.emoji ?? null,
@@ -809,7 +832,12 @@ function MateBubble({
             const primary = indexedFolder ?? selectedFolder;
             if (currentPage.result.status !== 'saved') {
               mate.setLinkLook(reply.folderId === null ? 'no-folder' : 'folder');
-              setOptimisticSave({ revision: attempt.revision, primary, othersCount: 0 });
+              setOptimisticSave({
+                revision: attempt.revision,
+                primary,
+                savedAt: new Date().toISOString(),
+                othersCount: 0,
+              });
             }
             restoreSavedFocus.current =
               openedFrom.current.kind === 'mate' &&
@@ -915,28 +943,26 @@ function MateBubble({
       )}
       {hasLinkLiner && linkLiner && (
         <SavedLiner
-          key={sameLinerFolder && !crossfading ? 'page' : 'link'}
           ref={linkedLiner}
           surface="mate"
           folder={linkLiner.folder}
           link={linkLiner}
           shown={linerShown}
           collapsing={linkLiner.phase === 'collapsing' || crossfading}
-          leaving={crossfading || (linkLiner.phase === 'collapsing' && !saved)}
+          leaving={crossfading || (linkLiner.phase === 'collapsing' && !previewEnabled)}
           onOpen={handleOpenLiner}
           onInteraction={handleLinerInteraction}
         />
       )}
-      {hasPageLiner && savedLink && (
-        <SavedLiner
-          key="page"
-          ref={pageLiner}
-          surface="mate"
+      {hasPagePreview && savedLink && previewSettings && (
+        <SavedPreview
+          ref={pagePreview}
           folder={savedLink.primary}
           othersCount={savedLink.othersCount}
+          settings={previewSettings}
           shown={linerShown}
           tabIndex={crossfading ? -1 : undefined}
-          onOpen={handleOpenLiner}
+          onOpen={(input, entry) => showPage(input, 'mate', entry)}
         />
       )}
       <span className="saved-liner-description" role="status" aria-atomic="true">
@@ -1014,6 +1040,12 @@ function MateBubble({
                   url={page.url}
                   authRevision={page.authRevision}
                   openCount={manageOpen.count}
+                  entry={manageOpen.entry}
+                  optimisticLink={
+                    optimisticEntry && optimistic
+                      ? { ...optimistic.primary, savedAt: optimisticEntry }
+                      : undefined
+                  }
                   drafts={manageDrafts}
                   onDraftsChange={handleManageDraftsChange}
                   onActivity={(activity) => {
@@ -1052,6 +1084,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     saveCss +
     confirmCss +
     linerCss +
+    previewCss +
     manageCss +
     manageActionsCss +
     archivedCss;

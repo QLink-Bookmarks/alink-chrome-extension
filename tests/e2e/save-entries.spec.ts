@@ -28,7 +28,7 @@ const save = (page: Page) => dialog(page).getByRole('button', { name: '저장', 
 const confirmation = (page: Page) => page.getByRole('alertdialog');
 const confirmSave = (page: Page) => confirmation(page).getByRole('button', { name: '저장' });
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const linkLiner = (page: Page) => liner(page).and(page.locator('[data-link]'));
 const pageLiner = (page: Page) => liner(page).and(page.locator(':not([data-link])'));
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
@@ -401,7 +401,7 @@ test('confirms an indexed link without sending its URL until the form saves it a
     await expect(linkLiner(page)).toHaveCount(0, { timeout: 6500 });
     expect(performance.now() - savedAt).toBeGreaterThanOrEqual(5000);
     await expect(liner(page)).toBeVisible();
-    await expect(liner(page)).toHaveText('🗂️미분류');
+    await expect(liner(page)).toHaveText('Link 1🗂️미분류');
     expect(targetRequests).toEqual(['POST']);
     expect(
       mockApi.indexDatasets.get('A')?.links.filter(({ url }) => url === article.href),
@@ -1003,7 +1003,6 @@ for (const ending of ['same folder', 'different folder', 'unsaved', 'reduced mot
     const line = linkLiner(page);
     await expect(line).toHaveAttribute('data-shown', 'true');
     await expect(line).toBeVisible();
-    const original = (await line.elementHandle())!;
     await line.hover();
     await line.focus();
     const clock = await context.newCDPSession(page);
@@ -1049,20 +1048,18 @@ for (const ending of ['same folder', 'different folder', 'unsaved', 'reduced mot
         if (ending === 'unsaved') await expect(line).toHaveAttribute('data-leaving', 'true');
         else await expect(line).not.toHaveAttribute('data-leaving');
         await advanceLinerClock(clock, 120);
-        if (ending === 'different folder') {
+        if (saved) {
           await expect(line).toHaveAttribute('data-leaving', 'true');
-          await expect(pageLiner(page)).toHaveText('🗂️미분류');
+          await expect(pageLiner(page)).toHaveText('Link 1🗂️미분류');
           await expect(line).not.toHaveAttribute('href', `${webOrigin}/links/1`);
-          await expect(pageLiner(page)).toHaveAttribute('href', `${webOrigin}/links/1`);
+          await expect(pageLiner(page).locator('button')).toHaveAttribute('tabindex', '-1');
           await advanceLinerClock(clock, 120);
         }
       }
       await expect(line).toHaveCount(0);
       if (saved) {
-        await expect(pageLiner(page)).toHaveAttribute('href', `${webOrigin}/links/1`);
-        await expect(pageLiner(page)).toHaveText('🗂️미분류');
-        expect(await original.evaluate((element) => element.isConnected)).toBe(sameFolder);
-        if (sameFolder) expect(await original.getAttribute('href')).toBe(`${webOrigin}/links/1`);
+        await expect(pageLiner(page)).toHaveText('Link 1🗂️미분류');
+        await expect(pageLiner(page).locator('button')).not.toHaveAttribute('tabindex');
       } else {
         await expect(liner(page)).toHaveCount(0);
       }
@@ -1073,7 +1070,7 @@ for (const ending of ['same folder', 'different folder', 'unsaved', 'reduced mot
 }
 
 for (const target of ['link', 'page', 'optimistic page'] as const) {
-  test(`opens the ${target} liner detail beside the original tab`, async ({
+  test(`opens saved ${target} details from the liner or preview`, async ({
     page,
     context,
     extensionId,
@@ -1086,9 +1083,13 @@ for (const target of ['link', 'page', 'optimistic page'] as const) {
       folders: [],
     });
     const detail = Promise.withResolvers<void>();
+    let heldIndexRefresh = false;
     if (!pageSaved) {
-      mockApi.indexBehavior.beforeResponse = (url) =>
-        url.pathname === '/api/links/1' ? detail.promise : Promise.resolve();
+      mockApi.indexBehavior.beforeResponse = (url) => {
+        if (url.pathname !== '/api/links/1' || heldIndexRefresh) return Promise.resolve();
+        heldIndexRefresh = true;
+        return detail.promise;
+      };
     }
     try {
       await signIn(context, extensionId);
@@ -1123,24 +1124,26 @@ for (const target of ['link', 'page', 'optimistic page'] as const) {
         await save(page).click();
       }
       const line = target === 'link' ? linkLiner(page) : pageLiner(page);
+      const control = target === 'link' ? line : line.getByRole('button');
       const savedUrl = target === 'link' ? article.href : fixture;
       await expect(line).toHaveAttribute('data-shown', 'true');
       await expect(line).toBeVisible();
       const linkId = mockApi.indexDatasets.get('A')?.links.find(({ url }) => url === savedUrl)?.id;
       const url = `${webOrigin}/links/${linkId}`;
-      await expect(line).toHaveAttribute('href', url);
-      await expect(line).toHaveRole('link');
       await expect(line).not.toHaveAttribute('aria-live');
       if (target === 'link') {
-        await expect(line).toHaveAccessibleName(`링크 ${articleTitle} 저장됨, 미분류`);
+        await expect(control).toHaveAttribute('href', url);
+        await expect(control).toHaveRole('link');
+        await expect(control).toHaveAccessibleName(`링크 ${articleTitle} 저장됨, 미분류`);
       } else {
-        await expect(line).toHaveAccessibleName('저장됨, 미분류');
+        const savedTitle = pageSaved ? 'Link 1' : 'Entry fixture';
+        await expect(control).toHaveAccessibleName(`저장됨, ${savedTitle}, 미분류`);
       }
       await mate(page).focus();
       await page.keyboard.press('Tab');
-      await expect(line).toBeFocused();
-      await expect(line).toHaveCSS('outline-width', '3px');
-      await expect(line).toHaveCSS('outline-color', await themeColor(line, '--ring'));
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS('outline-width', '3px');
+      await expect(control).toHaveCSS('outline-color', await themeColor(control, '--ring'));
       expect(context.pages()).toHaveLength(tabCount);
       expect(openMessages).toEqual([]);
       await page.evaluate(() =>
@@ -1158,9 +1161,21 @@ for (const target of ['link', 'page', 'optimistic page'] as const) {
           sentPageUrls.push(request.method());
         }
       });
+      if (target !== 'link') {
+        if (!pageSaved) expect(heldIndexRefresh).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect(dialog(page)).toHaveAccessibleName('저장된 링크 정보');
+        await expect(dialog(page).getByRole('textbox', { name: '제목' })).toHaveValue(
+          pageSaved ? 'Link 1' : 'Entry fixture',
+        );
+        await expect(line).toBeHidden();
+        expect(context.pages()).toHaveLength(tabCount);
+        expect(openMessages).toEqual([]);
+        expect(sentPageUrls).toEqual([]);
+        return;
+      }
       const opened = context.waitForEvent('page');
-      if (target === 'link') await line.click();
-      else await page.keyboard.press('Enter');
+      await line.click();
       const tab = await opened;
       await tab.waitForURL(url);
       const { index, openerTabId } = await background.evaluate(async (windowId) => {
@@ -1175,25 +1190,23 @@ for (const target of ['link', 'page', 'optimistic page'] as const) {
       await expect(line).toBeVisible();
       expect(openMessages).toEqual(['save/open-link']);
       expect(sentPageUrls).toEqual([]);
-      if (target === 'link') {
-        const clock = await context.newCDPSession(page);
-        let extensionWorld: number | undefined;
-        clock.on('Runtime.executionContextCreated', ({ context }) => {
-          if (context.origin === `chrome-extension://${extensionId}`) extensionWorld = context.id;
+      const clock = await context.newCDPSession(page);
+      let extensionWorld: number | undefined;
+      clock.on('Runtime.executionContextCreated', ({ context }) => {
+        if (context.origin === `chrome-extension://${extensionId}`) extensionWorld = context.id;
+      });
+      try {
+        await clock.send('Runtime.enable');
+        expect(extensionWorld).toBeDefined();
+        await clock.send('Runtime.evaluate', {
+          contextId: extensionWorld,
+          expression:
+            "Object.defineProperty(document, 'hidden', { value: true }); document.dispatchEvent(new Event('visibilitychange'));",
         });
-        try {
-          await clock.send('Runtime.enable');
-          expect(extensionWorld).toBeDefined();
-          await clock.send('Runtime.evaluate', {
-            contextId: extensionWorld,
-            expression:
-              "Object.defineProperty(document, 'hidden', { value: true }); document.dispatchEvent(new Event('visibilitychange'));",
-          });
-          await advanceLinerClock(clock, 5300);
-          await expect(line).toHaveCount(0);
-        } finally {
-          await clock.detach();
-        }
+        await advanceLinerClock(clock, 5300);
+        await expect(line).toHaveCount(0);
+      } finally {
+        await clock.detach();
       }
     } finally {
       detail.resolve();
