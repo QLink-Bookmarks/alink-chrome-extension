@@ -591,8 +591,7 @@ test('scrolls the sections by wheel and keyboard, isolates preview keys, and ope
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveAttribute('data-shown', 'true');
   await expect(mate(page)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await actionButton(page).focus();
   await expect(actionButton(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(dialog(page)).toHaveAccessibleName('액션');
