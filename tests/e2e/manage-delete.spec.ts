@@ -169,6 +169,9 @@ for (const status of [500, 403]) {
     const alert = dialog(page).getByRole('alert');
     await expect(alert).toHaveText(failureMessage);
     await expect(alert).toBeInViewport();
+    const alertBox = (await alert.boundingBox())!;
+    const deleteBox = (await button(page, '삭제').boundingBox())!;
+    expect(alertBox.y + alertBox.height).toBeLessThan(deleteBox.y);
     await expect(dialog(page)).toHaveAccessibleName(confirmTitle);
     await expect(button(page, '삭제')).toBeFocused();
     await expect(button(page, '삭제')).toBeEnabled();

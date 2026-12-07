@@ -45,7 +45,7 @@ export function ManageDelete({
       <div className="manage-body manage-delete-description">
         <p>삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.</p>
       </div>
-      <div className="manage-footer flex-col">
+      <div className="manage-footer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
         {failed && (
           <div className="save-failed" role="alert">
             <CircleAlert aria-hidden />
@@ -66,7 +66,7 @@ export function ManageDelete({
           <Button
             variant="destructive"
             size="sm"
-            className="flex-1 aria-busy:cursor-progress"
+            className="flex-1"
             aria-busy={deleting || undefined}
             aria-disabled={deleting || undefined}
             disabled={readOnly}
