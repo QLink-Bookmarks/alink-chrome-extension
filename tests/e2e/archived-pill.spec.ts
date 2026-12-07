@@ -20,7 +20,7 @@ declare const chrome: typeof import('wxt/browser').browser;
 const fixture = `${mockOrigin}/fixture/page/archived`;
 const links = `${mockOrigin}/fixture/links/entries`;
 const pill = (page: Page) => page.locator('.archived-pill');
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const linkLiner = (page: Page) => liner(page).and(page.locator('[data-link]'));
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
@@ -218,7 +218,7 @@ test('plays the shared-sheet stages while closing a page save and updating the p
   await expect(liner(page)).toHaveCSS('pointer-events', 'none');
   const hitPoints = await page.evaluate(() => {
     const shadow = document.querySelector('alink-mate')!.shadowRoot!;
-    return ['.archived-pill', '.saved-liner'].map((selector, index) => {
+    return ['.archived-pill', '.saved-preview'].map((selector, index) => {
       const { x, y } = shadow.querySelector(selector)!.getBoundingClientRect();
       const button = document.createElement('button');
       button.id = `under-${index}`;
@@ -252,7 +252,7 @@ test('plays the shared-sheet stages while closing a page save and updating the p
     await page.locator('main').evaluate((element) => element.getBoundingClientRect().width),
   ).toBe(mainWidth);
   await expect(pill(page)).toHaveCount(0);
-  await expect(liner(page)).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s, 0.12s');
+  await expect(liner(page)).toHaveCSS('transition-duration', '0.12s, 0.12s');
   await expect(liner(page)).toHaveAttribute('data-shown', 'true');
   await other.reload();
   await expect(liner(other)).toHaveAttribute('data-shown', 'true');

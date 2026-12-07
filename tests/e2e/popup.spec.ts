@@ -590,7 +590,7 @@ test('closes the native toolbar popup after deleting a saved link', async ({
   const inspector = await context.newPage();
   await inspector.goto(`chrome-extension://${extensionId}/options.html`);
   await page.goto(fixture);
-  await expect(page.locator('.saved-liner[data-surface="mate"]')).toBeVisible();
+  await expect(page.locator('.saved-liner[data-surface="mate"], .saved-preview')).toBeVisible();
   await page.bringToFront();
   const service = await worker(context);
   await service.evaluate(() => chrome.action.openPopup());

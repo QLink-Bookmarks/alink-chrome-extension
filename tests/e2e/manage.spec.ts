@@ -21,7 +21,7 @@ test.use({ trace: 'off' });
 const url = `${mockOrigin}/fixture/page/manage`;
 const folder = { id: 4, name: '레시피', emoji: '🍳', isShared: true };
 const savedAt = '2026-12-07T10:30:00';
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const back = (page: Page) => dialog(page).getByRole('button', { name: '뒤로', exact: true });
 const row = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });

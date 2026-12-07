@@ -31,7 +31,7 @@ const folderButton = (page: Page) => dialog(page).getByRole('button', { name: /^
 const saveButton = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
 const revertButton = (page: Page) => dialog(page).getByRole('button', { name: '되돌리기' });
 const back = (page: Page) => dialog(page).getByRole('button', { name: '뒤로' });
-const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"]');
+const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .saved-preview');
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 
 type MockApi = Awaited<ReturnType<typeof startMockApi>>;

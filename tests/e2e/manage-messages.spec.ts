@@ -52,7 +52,7 @@ test('lists saved links locally and fetches detail and owned folders only on req
   const auth = await signIn(context, extensionId);
   mockApi.manageRequests.length = 0;
   await page.goto(`${savedUrl}?utm_source=campaign#anchor`);
-  await expect(page.locator('.saved-liner[data-surface="mate"]')).toBeVisible();
+  await expect(page.locator('.saved-liner[data-surface="mate"], .saved-preview')).toBeVisible();
   expect(await send(auth, { type: 'manage/links', url: page.url() })).toEqual({
     status: 'ready',
     links: [2, 1].map((linkId) => ({

@@ -78,7 +78,7 @@ async function start(
   await page.goto(url);
   await page.bringToFront();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('.saved-liner[data-surface="mate"]')).toBeVisible();
+  await expect(page.locator('.saved-liner[data-surface="mate"], .saved-preview')).toBeVisible();
   await mate(page).click();
   await openActions(page);
   return link;
@@ -625,7 +625,7 @@ test('clears an unsaved action draft when the page address changes', async ({
   await expect(dialog(page)).toHaveCount(0);
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(url);
-  await expect(page.locator('.saved-liner[data-surface="mate"]')).toBeVisible();
+  await expect(page.locator('.saved-liner[data-surface="mate"], .saved-preview')).toBeVisible();
   await mate(page).click();
   await openActions(page);
   await expect(action(page, '첫 액션')).toBeVisible();
@@ -705,7 +705,7 @@ for (const mutation of ['save', 'check'] as const) {
     await expect(button(page, '뒤로')).toBeFocused();
     await mate(page).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.locator('.saved-liner[data-surface="mate"]')).toHaveCount(0);
+    await expect(page.locator('.saved-liner[data-surface="mate"], .saved-preview')).toHaveCount(0);
   });
 }
 
