@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SearchButton } from '@/features/search/search-button';
 import type { SavedFolder } from '@/features/url-index/messages';
 import { ManageActions, type ManageActionsHandle } from './manage-actions';
 import { ManageDelete } from './manage-delete';
@@ -54,6 +55,7 @@ interface ManagePanelProps {
   onOpenLink: (linkId: number) => void;
   onClose: () => void;
   onSignedOut: () => void;
+  onSearch?: () => void;
   portrait?: ReactNode;
 }
 
@@ -97,6 +99,7 @@ export function ManagePanel({
   onOpenLink,
   onClose,
   onSignedOut,
+  onSearch,
   portrait,
 }: ManagePanelProps) {
   const root = useRef<HTMLElement>(null);
@@ -275,6 +278,7 @@ export function ManagePanel({
           </h2>
           <p dir="auto">{subtitle}</p>
         </div>
+        {onSearch && isRoot && screen && !signedOut && <SearchButton onClick={onSearch} />}
         {linkId !== null && screen !== 'delete' && !missing && !signedOut && (
           <Button
             size="xs"

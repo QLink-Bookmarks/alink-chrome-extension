@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { FolderSelect } from '@/components/ui/folder-select';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SearchButton } from '@/features/search/search-button';
 import {
   saveLink,
   type SaveLinkRequest,
@@ -58,6 +59,7 @@ interface SaveFormProps {
   titleId?: string;
   onDraftChange: (draft: SaveDraft) => void;
   onSubmit: (request: SaveLinkRequest) => void;
+  onSearch?: () => void;
 }
 
 interface ProviderPickerProps {
@@ -234,6 +236,7 @@ export function SaveForm({
   portrait,
   onDraftChange,
   onSubmit,
+  onSearch,
 }: SaveFormProps) {
   const form = useRef<HTMLDivElement>(null);
   const folderField = useRef<HTMLDivElement>(null);
@@ -346,6 +349,7 @@ export function SaveForm({
             {page.hostname}
           </span>
         )}
+        {onSearch && <SearchButton onClick={onSearch} />}
       </div>
       <div className="save-fields">
         <Input
