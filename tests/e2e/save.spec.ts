@@ -106,6 +106,7 @@ test('opens with the page title and default folder, and supports the form keyboa
     toggle,
     saveButton(page),
     aiButton(page),
+    dialog(page).getByRole('button', { name: '링크 검색' }),
     titleInput(page),
   ]) {
     await page.keyboard.press('Tab');

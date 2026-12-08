@@ -182,7 +182,7 @@ test('opens only the member detail URL in the tab next to the sender', async ({
   );
 });
 
-test('registers the shortcut and falls back to the toolbar popup without a content handler', async ({
+test('registers the shortcut and falls back to the toolbar popup when the mate is hidden', async ({
   context,
   extensionId,
   mockApi,
@@ -204,6 +204,8 @@ test('registers the shortcut and falls back to the toolbar popup without a conte
     description: '링크 검색',
     shortcut: process.platform === 'darwin' ? '⌥⇧F' : 'Alt+Shift+F',
   });
+  await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.visible': false }));
+  await expect(mate(page)).toHaveCount(0);
 
   await service.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
