@@ -60,6 +60,7 @@ interface SaveFormProps {
   onDraftChange: (draft: SaveDraft) => void;
   onSubmit: (request: SaveLinkRequest) => void;
   onSearch?: () => void;
+  searchShortcut?: string;
 }
 
 interface ProviderPickerProps {
@@ -237,6 +238,7 @@ export function SaveForm({
   onDraftChange,
   onSubmit,
   onSearch,
+  searchShortcut,
 }: SaveFormProps) {
   const form = useRef<HTMLDivElement>(null);
   const folderField = useRef<HTMLDivElement>(null);
@@ -349,7 +351,7 @@ export function SaveForm({
             {page.hostname}
           </span>
         )}
-        {onSearch && <SearchButton onClick={onSearch} />}
+        {onSearch && <SearchButton onClick={onSearch} shortcut={searchShortcut} />}
       </div>
       <div className="save-fields">
         <Input

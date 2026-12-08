@@ -56,6 +56,7 @@ interface ManagePanelProps {
   onClose: () => void;
   onSignedOut: () => void;
   onSearch?: () => void;
+  searchShortcut?: string;
   portrait?: ReactNode;
 }
 
@@ -100,6 +101,7 @@ export function ManagePanel({
   onClose,
   onSignedOut,
   onSearch,
+  searchShortcut,
   portrait,
 }: ManagePanelProps) {
   const root = useRef<HTMLElement>(null);
@@ -278,7 +280,9 @@ export function ManagePanel({
           </h2>
           <p dir="auto">{subtitle}</p>
         </div>
-        {onSearch && isRoot && screen && !signedOut && <SearchButton onClick={onSearch} />}
+        {onSearch && isRoot && screen && !signedOut && (
+          <SearchButton onClick={onSearch} shortcut={searchShortcut} />
+        )}
         {linkId !== null && screen !== 'delete' && !missing && !signedOut && (
           <Button
             size="xs"

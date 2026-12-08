@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestManageDetail, requestManageLinks } from '@/features/manage/client/manage-client';
 import { ManagePanel } from '@/features/manage/manage-panel';
@@ -8,9 +8,6 @@ import { createSaveDraft, SaveForm } from '@/features/save/save-form';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { SearchButton } from './search-button';
 
-const getAll = vi.hoisted(() => vi.fn<() => Promise<{ name: string; shortcut: string }[]>>());
-
-vi.mock('wxt/browser', () => ({ browser: { commands: { getAll } } }));
 vi.mock('@/features/manage/client/manage-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/manage/client/manage-client')>()),
   requestManageDetail: vi.fn(),
@@ -46,7 +43,6 @@ function TestSaveForm({ target, onSearch }: { target: 'page' | 'link'; onSearch?
 }
 
 beforeEach(() => {
-  getAll.mockReset().mockResolvedValue([]);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -62,15 +58,14 @@ afterEach(() => {
 });
 
 describe('SearchButton', () => {
-  it.each(['Alt+Shift+F', ''])(
-    'uses the assigned shortcut (%s) without adding visible text',
-    async (shortcut) => {
-      getAll.mockResolvedValue([{ name: 'search-links', shortcut }]);
+  it.each(['Alt+Shift+F', '', undefined])(
+    'uses the supplied shortcut (%s) without adding visible text',
+    (shortcut) => {
       const onClick = vi.fn();
-      render(<SearchButton onClick={onClick} />);
+      render(<SearchButton onClick={onClick} shortcut={shortcut} />);
       const button = screen.getByRole('button', { name: '링크 검색' });
 
-      await waitFor(() => expect(button.getAttribute('aria-keyshortcuts')).toBe(shortcut || null));
+      expect(button.getAttribute('aria-keyshortcuts')).toBe(shortcut || null);
       expect(button.hasAttribute('data-search-opener')).toBe(true);
       expect(button.textContent).toBe('');
       fireEvent.click(button);
@@ -98,6 +93,7 @@ describe('SearchButton', () => {
       const button = screen.getByRole('button', { name: '링크 검색' });
       expect(button.parentElement?.className).toBe('save-form-header');
       expect(button.parentElement?.lastElementChild).toBe(button);
+      expect(button.hasAttribute('aria-keyshortcuts')).toBe(false);
       fireEvent.click(button);
       expect(onSearch).toHaveBeenCalledOnce();
     },
@@ -143,6 +139,7 @@ describe('SearchButton', () => {
       </QueryClientProvider>,
     );
     const button = await screen.findByRole('button', { name: '링크 검색' });
+    expect(button.hasAttribute('aria-keyshortcuts')).toBe(false);
     if (count === 2) {
       expect(button.parentElement?.lastElementChild).toBe(button);
     } else {
