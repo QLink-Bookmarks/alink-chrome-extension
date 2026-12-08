@@ -10,17 +10,11 @@ interface FolderPage {
 interface ProviderModels {
   providerId: number;
   providerType: string;
-  models: { id: number; priority: number; userProviderId: number | null }[];
+  models: { id: number; model: string; priority: number; userProviderId?: number | null }[];
 }
 
 interface UserSettings {
   ai?: { defaultProvider?: { id?: number | null }; defaultModel?: { id?: number | null } };
-}
-
-interface AiDefaultProviderModels {
-  providerId: number;
-  providerType: string;
-  models: { id: number; model: string; priority: number; userProviderId?: number | null }[];
 }
 
 const providerLabels = new Map([
@@ -50,35 +44,57 @@ export async function getSaveFolders(userId: string): Promise<SaveFolder[]> {
   }
 }
 
-export async function getSaveProviders(): Promise<SaveProvider[]> {
-  const [providers, settings] = await Promise.all([
-    apiRequest<ProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
-    apiRequest<UserSettings>('/api/users/me/settings').catch(() => undefined),
-  ]);
-  const defaultProviderId = settings?.ai?.defaultProvider?.id;
-  const defaultModelId = settings?.ai?.defaultModel?.id;
-  const available = providers.flatMap(({ providerId, providerType, models }) => {
-    const compatibleModels = models.filter(({ userProviderId }) => userProviderId != null);
-    const defaultModel =
-      providerId === defaultProviderId
-        ? compatibleModels.find(({ id }) => id === defaultModelId)
-        : undefined;
-    const model =
-      defaultModel ?? compatibleModels.sort((left, right) => left.priority - right.priority)[0];
-    if (model?.userProviderId == null) return [];
+function getAiProviderSettings({ ignoreSettingsError = false } = {}) {
+  const providers = apiRequest<ProviderModels[]>('/api/ai/providers/models', {
+    query: { isMine: true },
+  });
+  const settings = apiRequest<UserSettings>('/api/users/me/settings');
+  return Promise.all([providers, ignoreSettingsError ? settings.catch(() => undefined) : settings]);
+}
+
+function getCompatibleProviders(providers: ProviderModels[]) {
+  return providers.flatMap(({ providerId, providerType, models }) => {
+    const compatible = models
+      .filter(({ userProviderId }) => userProviderId != null)
+      .sort((left, right) => left.priority - right.priority);
+    if (!compatible.length) return [];
     return [
       {
         providerId,
-        provider: {
-          key: providerType,
-          label: providerLabels.get(providerType) ?? providerType,
-          kind: getProviderKind(providerType),
-          userProviderId: model.userProviderId,
-          modelId: model.id,
-        },
+        providerType,
+        label: providerLabels.get(providerType) ?? providerType,
+        models: compatible,
       },
     ];
   });
+}
+
+export async function getSaveProviders(): Promise<SaveProvider[]> {
+  const [providers, settings] = await getAiProviderSettings({ ignoreSettingsError: true });
+  const defaultProviderId = settings?.ai?.defaultProvider?.id;
+  const defaultModelId = settings?.ai?.defaultModel?.id;
+  const available = getCompatibleProviders(providers).flatMap(
+    ({ providerId, providerType, label, models }) => {
+      const defaultModel =
+        providerId === defaultProviderId
+          ? models.find(({ id }) => id === defaultModelId)
+          : undefined;
+      const model = defaultModel ?? models[0];
+      if (model?.userProviderId == null) return [];
+      return [
+        {
+          providerId,
+          provider: {
+            key: providerType,
+            label,
+            kind: getProviderKind(providerType),
+            userProviderId: model.userProviderId,
+            modelId: model.id,
+          },
+        },
+      ];
+    },
+  );
   const defaultIndex =
     defaultProviderId == null
       ? 0
@@ -93,55 +109,23 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
 }
 
 export async function getAiDefault() {
-  const [response, settings] = await Promise.all([
-    apiRequest<AiDefaultProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
-    apiRequest<UserSettings>('/api/users/me/settings'),
-  ]);
+  const [response, settings] = await getAiProviderSettings();
   const { defaultProvider, defaultModel } = settings?.ai ?? {};
   if (
-    !Array.isArray(response) ||
     !defaultProvider ||
-    typeof defaultProvider !== 'object' ||
-    Array.isArray(defaultProvider) ||
     !defaultModel ||
-    typeof defaultModel !== 'object' ||
-    Array.isArray(defaultModel) ||
     (defaultProvider.id != null && !Number.isSafeInteger(defaultProvider.id)) ||
     (defaultModel.id != null && !Number.isSafeInteger(defaultModel.id))
   ) {
     throw new Error('Invalid AI settings response');
   }
-  const providers = response.flatMap(({ providerId, providerType, models }) => {
-    if (
-      !Number.isSafeInteger(providerId) ||
-      typeof providerType !== 'string' ||
-      !Array.isArray(models)
-    ) {
-      throw new Error('Invalid AI provider response');
-    }
-    const compatible = models.filter(({ id, model, priority, userProviderId }) => {
-      if (
-        !Number.isSafeInteger(id) ||
-        typeof model !== 'string' ||
-        !Number.isInteger(priority) ||
-        (userProviderId != null && !Number.isSafeInteger(userProviderId))
-      ) {
-        throw new Error('Invalid AI model response');
-      }
-      return userProviderId != null;
-    });
-    if (!compatible.length) return [];
-    return [
-      {
-        providerId,
-        providerType,
-        label: providerLabels.get(providerType) ?? providerType,
-        models: compatible
-          .sort((left, right) => left.priority - right.priority)
-          .map(({ id, model }) => ({ id, model })),
-      },
-    ];
-  });
+  if (response.some(({ models }) => models.some(({ model }) => typeof model !== 'string'))) {
+    throw new Error('Invalid AI model response');
+  }
+  const providers = getCompatibleProviders(response).map(({ models, ...provider }) => ({
+    ...provider,
+    models: models.map(({ id, model }) => ({ id, model })),
+  }));
   const providerId = defaultProvider.id ?? null;
   return { providers, providerId, modelId: providerId === null ? null : (defaultModel.id ?? null) };
 }

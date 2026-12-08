@@ -1,7 +1,7 @@
 import { assertAuthSession, peekAuthView } from '@/features/auth/background/auth-session';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { getAiDefault, updateAiDefault } from '@/features/save/background/save-api';
-import type { AiDefaultResult } from '../ai-default-row';
+import type { AiDefaultResult } from '../messages';
 
 export function registerAiDefaultMessages(): void {
   registerMessageHandler('settings/ai-default/get', async (): Promise<AiDefaultResult> => {

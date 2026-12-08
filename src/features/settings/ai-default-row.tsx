@@ -5,109 +5,11 @@ import { browser } from 'wxt/browser';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AuthStatus } from '@/features/auth/messages';
+import type { AiDefaultResult, AiDefaultSelection } from './messages';
+import './ai-default-row.css';
 
 const aiDefaultKey = ['settings', 'ai-default'] as const;
 const label = '기본 제공자';
-type Selection = { providerId: number; modelId: number };
-
-const styles = `
-.settings-row.settings-ai-default {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-}
-.settings-ai-control {
-  display: flex;
-  min-height: 35px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.settings-ai-trigger {
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 260px;
-  height: 34px;
-  gap: 8px;
-  padding: 0 10px 0 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 10px;
-  background: hsl(var(--card));
-  font-size: 13px;
-  font-weight: 600;
-}
-.settings-ai-trigger[aria-expanded='true'] {
-  border-color: hsl(var(--ring));
-}
-.settings-ai-trigger[aria-disabled='true'] {
-  opacity: 0.5;
-}
-.settings-ai-trigger span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.settings-ai-trigger svg {
-  width: 14px;
-  height: 14px;
-}
-.settings-ai-options {
-  width: 260px;
-  max-width: 100%;
-  max-height: 280px;
-  margin: 0 0 4px auto;
-  padding: 6px;
-  overflow: auto;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  outline: none;
-  background: hsl(var(--popover));
-}
-.settings-ai-options [role='group'] + [role='group'] {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid hsl(var(--border-soft));
-}
-.settings-ai-options [role='group'] > span {
-  display: block;
-  padding: 4px 8px;
-  color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 700;
-}
-.settings-ai-options [role='option'] {
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.settings-ai-options [role='option']:hover {
-  background: hsl(var(--accent));
-}
-.settings-ai-options [aria-selected='true'] {
-  background: hsl(var(--primary) / 0.14);
-  font-weight: 700;
-}
-.settings-ai-options:focus-visible [data-active='true'] {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: -2px;
-}
-`;
-
-export type AiDefaultResult =
-  | {
-      status: 'ok';
-      providers: {
-        providerId: number;
-        providerType: string;
-        label: string;
-        models: { id: number; model: string }[];
-      }[];
-      providerId: number | null;
-      modelId: number | null;
-    }
-  | { status: 'signed-out' | 'error' };
 
 export function useAiDefaultQuery(status: AuthStatus) {
   const query = useQuery({
@@ -135,7 +37,7 @@ export function useUpdateAiDefaultMutation() {
   const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
-    mutationFn: async (selection: Selection) => {
+    mutationFn: async (selection: AiDefaultSelection) => {
       const previous = client.getQueryData<AiDefaultResult>(aiDefaultKey);
       const result = await browser.runtime.sendMessage({
         type: 'settings/ai-default/set',
@@ -154,8 +56,8 @@ export function useUpdateAiDefaultMutation() {
 
 export interface AiDefaultRowProps {
   result: AiDefaultResult | undefined;
-  pending: Selection | undefined;
-  onChange: (selection: Selection) => void;
+  pending: AiDefaultSelection | undefined;
+  onChange: (selection: AiDefaultSelection) => void;
 }
 
 export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
@@ -180,7 +82,7 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     return (
       <div className="settings-row" aria-busy="true">
         <span className="settings-label">{label}</span>
-        <Skeleton style={{ width: 160, maxWidth: '50%', height: 14 }} />
+        <Skeleton className="settings-ai-skeleton" />
       </div>
     );
   }
@@ -247,9 +149,6 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
       }}
       onKeyDown={handleKeyDown}
     >
-      <style href="settings-ai-default" precedence="default">
-        {styles}
-      </style>
       <div className="settings-ai-control">
         <span className="settings-label">{label}</span>
         <Button

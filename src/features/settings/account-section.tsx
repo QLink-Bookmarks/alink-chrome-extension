@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { openAuthPage, requestSignOut } from '@/features/auth/client/auth-client';
 import type { AuthStatus } from '@/features/auth/messages';
@@ -14,24 +14,17 @@ const statusLabels = {
 export function AccountSection({ status }: { status: AuthStatus }) {
   const signedIn = status === 'signed-in';
   const [signingOut, setSigningOut] = useState(false);
-  const signOutPending = useRef(false);
 
   function handleOpenPage() {
     void openAuthPage(signedIn ? 'auth/open-web' : 'auth/open-login').catch(() => undefined);
   }
 
-  async function handleSignOut() {
-    if (signOutPending.current) return;
-    signOutPending.current = true;
+  function handleSignOut() {
+    if (signingOut) return;
     setSigningOut(true);
-    try {
-      await requestSignOut();
-    } catch {
-      return;
-    } finally {
-      signOutPending.current = false;
-      setSigningOut(false);
-    }
+    void requestSignOut()
+      .catch(() => undefined)
+      .finally(() => setSigningOut(false));
   }
 
   return (
@@ -59,7 +52,7 @@ export function AccountSection({ status }: { status: AuthStatus }) {
             variant="outline"
             className="settings-button"
             disabled={signingOut}
-            onClick={() => void handleSignOut()}
+            onClick={handleSignOut}
           >
             로그아웃
           </Button>
