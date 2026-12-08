@@ -22,7 +22,13 @@ export function ThemeProvider({
   const theme = mode ?? (setting === 'system' ? undefined : setting);
 
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      const opacity = root.style.opacity;
+      root.style.setProperty('opacity', '0');
+      return () => {
+        root.style.setProperty('opacity', opacity);
+      };
+    }
     const preference = systemTheme();
     const syncTheme = () =>
       applyTheme(root, theme ?? (preference.matches ? 'dark' : 'light'), accent);
@@ -33,5 +39,5 @@ export function ThemeProvider({
     }
   }, [root, theme, accent, ready]);
 
-  return ready ? children : null;
+  return children;
 }

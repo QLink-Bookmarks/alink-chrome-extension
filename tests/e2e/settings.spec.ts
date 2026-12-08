@@ -80,25 +80,23 @@ test('loads saved values after the skeletons without writing settings or renewin
   }, values);
 
   const readPage = await context.newPage();
-  await readPage.addInitScript((themeKey) => {
-    let initialThemeRead = true;
+  await readPage.addInitScript((saveKey) => {
     const wait = new Promise<void>((resolve) => {
       window.addEventListener('release-settings', () => resolve(), { once: true });
     });
     chrome.storage.sync.get = new Proxy(chrome.storage.sync.get, {
       async apply(target, receiver, args) {
-        if (args[0] === themeKey && initialThemeRead) initialThemeRead = false;
-        else await wait;
+        if (args[0] === saveKey) await wait;
         return Reflect.apply(target, receiver, args);
       },
     });
-  }, settingsKeys.theme);
+  }, settingsKeys.generateTodo);
   const priorRequests = mockApi.requests.length;
   await readPage.goto(options);
-  await expect(readPage.locator('.settings-card[aria-busy="true"]')).toHaveCount(2);
+  await expect(radio(readPage, '다크')).toBeChecked();
+  await expect(readPage.locator('.settings-card[aria-busy="true"]')).toBeVisible();
   await expect(actionSwitch(readPage)).toHaveCount(0);
   await readPage.evaluate(() => window.dispatchEvent(new Event('release-settings')));
-  await expect(radio(readPage, '다크')).toBeChecked();
   await expect(actionSwitch(readPage)).toBeChecked();
   await readPage.getByRole('link', { name: '계정' }).click();
   await expect(readPage.getByRole('status')).toHaveText('로그인되어 있지 않아요');
