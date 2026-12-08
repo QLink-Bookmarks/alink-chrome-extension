@@ -44,6 +44,7 @@ const settingKeys = [
   settingsKeys.hiddenSites,
 ] as const;
 const mateSurfaces = '[data-mate-body], .mate-bubble, .saved-liner, .saved-preview';
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
@@ -110,7 +111,6 @@ export default defineContentScript({
 
     const stored: Record<string, unknown> = {};
     const host = siteHost(location.href);
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let displaySettings = readDisplaySettings(stored);
     let summoned = false;
     let entrance: Animation | undefined;
@@ -283,7 +283,7 @@ export default defineContentScript({
       const stage = mate?.body.parentElement;
       idle.dispose();
       if (!mate || !stage) return;
-      if (reducedMotion.matches || stage.hidden || document.hidden) {
+      if (matchMedia(reducedMotionQuery).matches || stage.hidden || document.hidden) {
         removeMate();
         return;
       }
@@ -353,7 +353,7 @@ export default defineContentScript({
       initialLinkLook = refreshLinkLook();
       if (displaySettings.display !== 'summoned') return;
       const stage = ui.mounted?.value?.body.parentElement;
-      if (stage && !stage.hidden && !reducedMotion.matches) {
+      if (stage && !stage.hidden && !matchMedia(reducedMotionQuery).matches) {
         entrance = stage.animate([{ opacity: 0 }, { opacity: 1 }], 120);
       }
       idle.start();
