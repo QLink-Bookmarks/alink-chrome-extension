@@ -107,6 +107,8 @@ test('opens with the page title and default folder, and supports the form keyboa
     saveButton(page),
     aiButton(page),
     dialog(page).getByRole('button', { name: '링크 검색' }),
+    dialog(page).getByRole('button', { name: '메이트 설정' }),
+    dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
     titleInput(page),
   ]) {
     await page.keyboard.press('Tab');
@@ -300,10 +302,15 @@ test('keeps the focused button and draft through failure, prevents duplicate sav
     ]) {
       await expect(target).toBeDisabled();
     }
-    await page.keyboard.press('Tab');
-    await expect(dialog(page).getByRole('button', { name: '링크 검색' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(busy).toBeFocused();
+    for (const target of [
+      dialog(page).getByRole('button', { name: '링크 검색' }),
+      dialog(page).getByRole('button', { name: '메이트 설정' }),
+      dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
+      busy,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+    }
     await busy.dispatchEvent('click');
     await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
     first.resolve(500);

@@ -215,7 +215,7 @@ test('preserves both drafts, switches the same card and clears the drafts on nav
 }) => {
   await signIn(context, extensionId);
   await openFixture(page);
-  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await pageShortcut(page);
   await expect(title(page)).toHaveValue('Entry fixture');
   await title(page).fill('Page draft');
@@ -448,7 +448,7 @@ test.describe('saved link confirmation', () => {
     await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   });
 
-  test('puts focus on the card, keeps Tab on Save and opens the same card by keyboard', async ({
+  test('puts focus on the card, tabs from Save to the option rail and opens the same card by keyboard', async ({
     page,
   }) => {
     for (const key of ['Enter', 'Space']) {
@@ -459,7 +459,7 @@ test.describe('saved link confirmation', () => {
         '이미 캠핑 외 2개에 저장된 링크가 있어요. 그래도 저장할까요?',
       );
       await expect(card.locator('strong')).toHaveText(folderName);
-      await expect(card.getByRole('button')).toHaveCount(1);
+      await expect(card.locator('.mate-bubble-scroll').getByRole('button')).toHaveCount(1);
       await expect(card).toBeFocused();
       await expect(card).toHaveCSS('outline-style', 'none');
       await expect(card).toHaveCSS('box-shadow', 'none');
@@ -477,9 +477,15 @@ test.describe('saved link confirmation', () => {
     await openCursorLink(page);
     const button = confirmSave(page);
     const ring = await themeColor(button, '--ring');
-    for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
+    const search = confirmation(page).getByRole('button', { name: '링크 검색' });
+    for (const [key, target] of [
+      ['Tab', button],
+      ['Tab', search],
+      ['Shift+Tab', button],
+    ] as const) {
       await page.keyboard.press(key);
-      await expect(button).toBeFocused();
+      await expect(target).toBeFocused();
+      if (target !== button) continue;
       await expect
         .poll(() => button.evaluate((element) => getComputedStyle(element).boxShadow))
         .toContain(`${ring} 0px 0px 0px 3px`);

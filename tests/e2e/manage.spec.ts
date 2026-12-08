@@ -215,6 +215,11 @@ test('keeps every matching link in index order and restores keyboard focus throu
   await expect(alink(page)).toHaveCount(0);
   const buttons = dialog(page).locator('.manage-list').getByRole('button');
   const search = dialog(page).getByRole('button', { name: '링크 검색' });
+  const settings = dialog(page).getByRole('button', { name: '메이트 설정' });
+  const hide = dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' });
+  await expect(
+    dialog(page).locator('.manage-header').getByRole('button', { name: '링크 검색' }),
+  ).toHaveCount(0);
   await expect(buttons).toHaveText([
     /🍳레시피12\.07 10:30/,
     /🍳레시피12\.07 09:15/,
@@ -225,14 +230,14 @@ test('keeps every matching link in index order and restores keyboard focus throu
   await expect(buttons.first()).not.toHaveCSS('box-shadow', 'none');
   expect(mockApi.manageRequests).toEqual([]);
 
-  await page.keyboard.press('Shift+Tab');
-  await expect(search).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(buttons.last()).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(search).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(buttons.first()).toBeFocused();
+  for (const target of [hide, settings, search, buttons.last()]) {
+    await page.keyboard.press('Shift+Tab');
+    await expect(target).toBeFocused();
+  }
+  for (const target of [search, settings, hide, buttons.first()]) {
+    await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+  }
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toHaveAccessibleName('Link 2');
