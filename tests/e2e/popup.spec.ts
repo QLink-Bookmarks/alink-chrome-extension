@@ -312,7 +312,8 @@ test('saves below the hidden notice, keeps input through failure and focuses one
     await expect(busy.locator('svg')).toHaveCSS('animation-name', 'save-spin');
     await expect(busy).toBeFocused();
     await busy.press('Tab');
-    await expect(busy).toBeFocused();
+    await expect(popup.getByRole('button', { name: '링크 검색' })).toBeFocused();
+    await popup.keyboard.press('Shift+Tab');
     await expect(input(popup)).toBeDisabled();
     await expect(action).toBeDisabled();
     await expect.poll(() => mockApi.saveRequests.filter(({ body }) => body).length).toBe(1);
@@ -645,7 +646,7 @@ test('shows only the cannot-save panel on restricted tabs', async ({ context, ex
       const popup = await openPopup(context, extensionId);
       await expect(popup.getByRole('heading')).toHaveText('이 페이지는 저장할 수 없어요');
       await expect(popup.locator('.popup-portrait')).toBeVisible();
-      await expect(popup.getByRole('button')).toHaveCount(0);
+      await expect(popup.getByRole('button')).toHaveAccessibleName('링크 검색');
       await expect(popup.locator('.popup-notice')).toHaveCount(0);
       await expect(popup.locator('main')).toBeFocused();
       await popup.close();

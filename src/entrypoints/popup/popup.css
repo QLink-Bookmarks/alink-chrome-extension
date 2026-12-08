@@ -31,6 +31,10 @@
   overscroll-behavior: contain;
 }
 
+.popup-search {
+  max-height: 480px;
+}
+
 .popup-saved {
   display: flex;
   align-items: center;
