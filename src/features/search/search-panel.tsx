@@ -194,8 +194,8 @@ export function SearchPanel({
       ? '검색 중…'
       : current && firstPageFailed && !searching
         ? '링크를 불러오지 못했어요'
-        : current && results.isSuccess && !links.length && !searching
-          ? `'${query}'에 맞는 링크가 없어요`
+        : resultsQuery && !links.length
+          ? `'${resultsQuery}'에 맞는 링크가 없어요`
           : undefined;
   const announcement = loadingMore
     ? '더 불러오는 중…'
@@ -263,12 +263,7 @@ export function SearchPanel({
         onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
       >
         <div role="status" aria-live="polite">
-          {status && (
-            <p className="search-status">
-              {searching && <LoaderCircle className="save-spinner" aria-hidden="true" />}
-              {status}
-            </p>
-          )}
+          {status && <p className="search-status">{status}</p>}
           {announcement && <span className="sr-only">{announcement}</span>}
         </div>
         <ul ref={list} id={listId} className="search-list" role="listbox">

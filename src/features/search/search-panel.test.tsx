@@ -196,6 +196,26 @@ describe('SearchPanel', () => {
     ]);
   });
 
+  it('keeps an empty result associated with its keyword until the next reply', async () => {
+    const pending = Promise.withResolvers<SearchLinksResult>();
+    request.mockResolvedValueOnce(page([])).mockReturnValueOnce(pending.promise);
+    const { input } = mountPanel();
+    const status = screen.getByRole('status');
+    fireEvent.change(input, { target: { value: 'pasta' } });
+    await advance(301);
+    expect(status.textContent).toBe("'pasta'에 맞는 링크가 없어요");
+
+    fireEvent.change(input, { target: { value: 'pasta recipes' } });
+    expect(status.textContent).toBe("'pasta'에 맞는 링크가 없어요");
+    await advance(301);
+    expect(status.textContent).toBe("'pasta'에 맞는 링크가 없어요");
+
+    pending.resolve(page([link(1, 'Pasta recipes')]));
+    await advance(1);
+    expect(status.textContent).toBe('링크 1개를 찾았어요');
+    expect(screen.getByRole('option', { name: 'Pasta recipes' })).toBeTruthy();
+  });
+
   it.each(['Enter', 'the same trimmed input', 'a replacement keyword'])(
     'retries a first-page failure through %s',
     async (retry) => {
