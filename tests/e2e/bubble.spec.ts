@@ -31,7 +31,7 @@ test('opens beside the mate, holds its active frame and preserves outside input'
   await mate(page).click();
   await expect(dialog(page)).toHaveAccessibleName(title);
   await expect(dialog(page)).not.toHaveAttribute('aria-describedby');
-  expect(await dialog(page).locator('button').count()).toBe(1);
+  await expect(dialog(page).locator('.mate-bubble-scroll').getByRole('button')).toHaveCount(1);
   await expect(dialog(page).locator('.mate-bubble-tail')).toBeVisible();
   const active = smallSprite.frames.find(
     ({ index }) => index === smallSprite.animations.active.frames.at(-1),
@@ -142,9 +142,15 @@ test('traps Tab, restores focus with the input modality and leaves capture-phase
   await expect(page.locator('button:focus-visible')).toHaveCount(1);
   await expect(mate(page)).toHaveAttribute('tabindex', '-1');
   await expect(mate(page)).toHaveAttribute('aria-expanded', 'true');
-  for (const key of ['Tab', 'Shift+Tab']) {
-    await page.keyboard.press(key);
-    await expect(login(page)).toBeFocused();
+  const settings = dialog(page).getByRole('button', { name: '메이트 설정' });
+  const hide = dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' });
+  for (const target of [settings, hide, login(page)]) {
+    await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+  }
+  for (const target of [hide, settings, login(page)]) {
+    await page.keyboard.press('Shift+Tab');
+    await expect(target).toBeFocused();
   }
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await page.keyboard.press('Escape');
@@ -158,7 +164,8 @@ test('traps Tab, restores focus with the input modality and leaves capture-phase
   await expect(login(page)).toBeFocused();
   await expect(page.locator('button:focus-visible')).toHaveCount(0);
   await page.keyboard.press('Tab');
-  await expect(login(page)).not.toHaveCSS('box-shadow', 'none');
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS('outline-width', '2px');
   await expect(dialog(page)).toHaveAttribute('data-keyboard', 'true');
   await mate(page).click();
   await expect(dialog(page)).toBeHidden();
