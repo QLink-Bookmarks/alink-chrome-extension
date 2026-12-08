@@ -108,11 +108,6 @@
   pointer-events: none;
 }
 
-[data-mate-stage][data-kind='circle'] [data-mate-body]:is(:hover, :focus-visible) > .mate-circle {
+[data-mate-body]:hover > .mate-circle {
   border-color: hsl(var(--ring));
-}
-
-[data-mate-stage][data-kind='circle'] [data-mate-body]:focus-visible {
-  outline-color: hsl(var(--ring));
-  box-shadow: none;
 }

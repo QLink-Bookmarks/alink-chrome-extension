@@ -34,6 +34,15 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   }
   await popup.goto(popupUrl(extensionId));
   await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /a-pink\/32\/atlas/);
+  await page.bringToFront();
+  await page.getByRole('textbox', { name: 'Text' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(mate(page)).toBeFocused();
+  const focusRing = await mate(page).evaluate((element) => {
+    const { boxShadow, outline } = getComputedStyle(element);
+    return { boxShadow, outline };
+  });
+  expect(focusRing.boxShadow).not.toBe('none');
   await service.evaluate(() =>
     chrome.storage.sync.set({ 'settings.mate.character': 'circle', 'settings.mate.size': 64 }),
   );
@@ -52,6 +61,9 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   await expect(portrait).toBeVisible();
   await expect(portrait).toHaveCSS('width', '16px');
   await expect(popup.locator('html')).toHaveAttribute('data-accent', 'gray');
+  await expect(mate(page)).toBeFocused();
+  await expect(mate(page)).toHaveCSS('outline', focusRing.outline);
+  await expect(mate(page)).toHaveCSS('box-shadow', focusRing.boxShadow);
 
   await page.bringToFront();
   const bounds = (await mate(page).boundingBox())!;
