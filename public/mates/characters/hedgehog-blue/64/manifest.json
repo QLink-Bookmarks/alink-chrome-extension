@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "hedgehog-blue",
-  "displayName": "고슴도치 파랑",
+  "displayName": "호기 파랑",
   "family": "hedgehog",
   "accent": "blue",
   "frameSize": 64,

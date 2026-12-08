@@ -16,6 +16,7 @@ import { matePing, type MatePingResponse } from '@/features/bubble/mate-ping';
 import type { ManageDrafts } from '@/features/manage/manage-drafts';
 import { ManagePanel, type ManagePanelHandle } from '@/features/manage/manage-panel';
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
+import { MatePortrait } from '@/features/mate/mate-portrait';
 import { CannotSavePanel } from '@/features/save/cannot-save-panel';
 import { requestPageInfo } from '@/features/save/client/save-client';
 import {
@@ -121,26 +122,6 @@ async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | un
   } finally {
     window.clearTimeout(timer);
   }
-}
-
-function Portrait({ assets }: { assets: MateAssets | undefined }) {
-  const frame = assets?.manifest.frames.find(
-    ({ index }) => index === assets.manifest.animations.standing?.frames[0],
-  );
-  return (
-    <div
-      aria-hidden="true"
-      className="popup-portrait"
-      style={
-        assets && frame
-          ? {
-              backgroundImage: `url("${assets.atlas}")`,
-              backgroundPosition: `${-frame.x}px ${-frame.y}px`,
-            }
-          : undefined
-      }
-    />
-  );
 }
 
 async function lookupPage(url: string): Promise<UrlIndexResult> {
@@ -581,7 +562,12 @@ function Popup() {
     };
   }, [character]);
 
-  const portrait = <Portrait assets={assets?.manifest.id === character ? assets : undefined} />;
+  const portrait = (
+    <MatePortrait
+      assets={assets?.manifest.id === character ? assets : undefined}
+      className="popup-portrait"
+    />
+  );
   return (
     <ThemeProvider accent={mateAccent(character)}>
       <main
