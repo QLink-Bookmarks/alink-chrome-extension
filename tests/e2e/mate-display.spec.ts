@@ -389,7 +389,6 @@ test('does not dismiss a summoned mate while a save is pending', async ({
 
 test('opens the popup for save and search when a summoned sprite cannot load', async ({
   build,
-  mockApi: _mockApi,
 }, testInfo) => {
   const extension = testInfo.outputPath('extension-with-missing-atlas');
   await cp(resolve(`.output/chrome-mv3-${build}`), extension, { recursive: true });
