@@ -24,7 +24,8 @@
   margin: 8px 0 0 8px;
 }
 
-.toolbar-popup .option-rail-label {
+.toolbar-popup .option-rail[data-variant='popup'] .option-rail-label {
+  top: calc(100% + 7px);
   padding-inline: 0;
   overflow-wrap: normal;
 }
