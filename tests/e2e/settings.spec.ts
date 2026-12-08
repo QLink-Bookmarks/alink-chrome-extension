@@ -283,7 +283,7 @@ test('shows only account status and opens the appropriate ALink tab', async ({
   await loginPage.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await loginPage.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(page.getByRole('status')).toHaveText('로그인되어 있어요');
-  await expect(page.locator('main')).toHaveText('계정로그인되어 있어요ALink 열기');
+  await expect(page.locator('main')).toHaveText('계정로그인되어 있어요ALink 열기로그아웃로그아웃');
   const [web] = await Promise.all([
     context.waitForEvent('page'),
     page.getByRole('button', { name: 'ALink 열기' }).click(),

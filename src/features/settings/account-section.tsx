@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { openAuthPage } from '@/features/auth/client/auth-client';
+import { openAuthPage, requestSignOut } from '@/features/auth/client/auth-client';
 import type { AuthStatus } from '@/features/auth/messages';
 import { SettingsSection } from './settings-section';
 
@@ -12,9 +13,25 @@ const statusLabels = {
 
 export function AccountSection({ status }: { status: AuthStatus }) {
   const signedIn = status === 'signed-in';
+  const [signingOut, setSigningOut] = useState(false);
+  const signOutPending = useRef(false);
 
   function handleOpenPage() {
     void openAuthPage(signedIn ? 'auth/open-web' : 'auth/open-login').catch(() => undefined);
+  }
+
+  async function handleSignOut() {
+    if (signOutPending.current) return;
+    signOutPending.current = true;
+    setSigningOut(true);
+    try {
+      await requestSignOut();
+    } catch {
+      return;
+    } finally {
+      signOutPending.current = false;
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -35,6 +52,19 @@ export function AccountSection({ status }: { status: AuthStatus }) {
           </Button>
         )}
       </div>
+      {signedIn && (
+        <div className="settings-row">
+          <span className="settings-label">로그아웃</span>
+          <Button
+            variant="outline"
+            className="settings-button"
+            disabled={signingOut}
+            onClick={() => void handleSignOut()}
+          >
+            로그아웃
+          </Button>
+        </div>
+      )}
     </SettingsSection>
   );
 }

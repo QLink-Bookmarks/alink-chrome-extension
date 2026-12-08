@@ -20,3 +20,9 @@ export type AuthChanged = AuthView & { type: 'auth/changed' };
 export interface AuthOpenPage {
   type: 'auth/open-login' | 'auth/open-web';
 }
+
+export interface AuthSignOut {
+  type: 'auth/sign-out';
+}
+
+export type AuthSignOutResult = { ok: true } | { ok: false; reason: 'network' };

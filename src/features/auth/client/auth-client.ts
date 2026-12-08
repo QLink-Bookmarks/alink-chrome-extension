@@ -1,5 +1,13 @@
 import { browser } from 'wxt/browser';
-import type { AuthChanged, AuthGetState, AuthOpenPage, AuthPeekState, AuthView } from '../messages';
+import type {
+  AuthChanged,
+  AuthGetState,
+  AuthOpenPage,
+  AuthPeekState,
+  AuthSignOut,
+  AuthSignOutResult,
+  AuthView,
+} from '../messages';
 
 export function openAuthPage(type: AuthOpenPage['type']): Promise<unknown> {
   return browser.runtime.sendMessage({ type } satisfies AuthOpenPage);
@@ -12,6 +20,10 @@ export function requestAuthView(fresh?: true): Promise<AuthView> {
 
 export function requestAuthSnapshot(): Promise<AuthView> {
   return browser.runtime.sendMessage({ type: 'auth/peek-state' } satisfies AuthPeekState);
+}
+
+export function requestSignOut(): Promise<AuthSignOutResult> {
+  return browser.runtime.sendMessage({ type: 'auth/sign-out' } satisfies AuthSignOut);
 }
 
 export function subscribeToAuthView(listener: (view: AuthView) => void): () => void {
