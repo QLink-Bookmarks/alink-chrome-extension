@@ -63,7 +63,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: chromium-e2e-${{ matrix.shard }}
+          name: chromium-e2e-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             output/playwright-report/
             output/logs/playwright.log
