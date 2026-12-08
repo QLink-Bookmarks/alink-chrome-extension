@@ -313,6 +313,7 @@ test('saves below the hidden notice, keeps input through failure and focuses one
     await expect(busy).toBeFocused();
     await busy.press('Tab');
     await expect(popup.getByRole('button', { name: '링크 검색' })).toBeFocused();
+    await popup.keyboard.press('Shift+Tab');
     await expect(input(popup)).toBeDisabled();
     await expect(action).toBeDisabled();
     await expect.poll(() => mockApi.saveRequests.filter(({ body }) => body).length).toBe(1);
