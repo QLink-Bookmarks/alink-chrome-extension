@@ -106,7 +106,7 @@ interface MockSearchPage {
 interface MockProviderModels {
   providerId: number;
   providerType: string;
-  models: { id: number; priority: number; userProviderId: number | null }[];
+  models: { id: number; model?: string; priority: number; userProviderId: number | null }[];
 }
 
 export const mockSaveProviders: MockProviderModels[] = [
@@ -114,21 +114,32 @@ export const mockSaveProviders: MockProviderModels[] = [
     providerId: 1,
     providerType: 'CLAUDE',
     models: [
-      { id: 15, priority: 2, userProviderId: 10 },
-      { id: 5, priority: 1, userProviderId: 10 },
+      { id: 15, model: 'claude-sonnet-4', priority: 2, userProviderId: 10 },
+      { id: 5, model: 'claude-haiku-4.5', priority: 1, userProviderId: 10 },
     ],
   },
   {
     providerId: 2,
     providerType: 'OPENAI',
-    models: [{ id: 6, priority: 1, userProviderId: 11 }],
+    models: [{ id: 6, model: 'gpt-4o-mini', priority: 1, userProviderId: 11 }],
   },
   {
     providerId: 3,
     providerType: 'GEMINI',
-    models: [{ id: 7, priority: 1, userProviderId: 12 }],
+    models: [{ id: 7, model: 'gemini-2.0-flash', priority: 1, userProviderId: 12 }],
   },
 ];
+
+interface MockSettings {
+  theme: string;
+  accent: string;
+  allowsReminder: boolean;
+  defaultModelId: number | null;
+}
+
+type MockSettingsPatch = Partial<{ [Key in keyof MockSettings]: MockSettings[Key] | null }> & {
+  defaultProviderId?: number | null;
+};
 
 interface MockSaveBody extends Record<string, unknown> {
   url: string;
@@ -159,11 +170,14 @@ export async function startMockApi() {
   } = {};
   const providerModels = new Map<string, MockProviderModels[]>();
   const defaultProviderIds = new Map<string, number>();
+  const accountSettings = new Map<string, MockSettings>();
+  const settingsWrites: (RecordedRequest & { body: MockSettingsPatch })[] = [];
   const saveRequests: (RecordedRequest & {
     query: Record<string, string>;
     body?: MockSaveBody;
   })[] = [];
-  const saveBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
+  const saveBehavior: { beforeResponse?: (url: URL, method?: string) => Promise<number | void> } =
+    {};
   const grace = new Map<string, number>();
   const accessTokens = new Map<string, string>();
   const behavior = {
@@ -391,6 +405,32 @@ export async function startMockApi() {
     const organizeLink = path === '/api/links/ai' && req.method === 'PUT';
     const listProviders = path === '/api/ai/providers/models' && req.method === 'GET';
     const getSettings = path === '/api/users/me/settings' && req.method === 'GET';
+    const updateSettings = path === '/api/users/me/settings' && req.method === 'PATCH';
+    if (updateSettings) {
+      const viewer = authorization && accessTokens.get(authorization);
+      if (!viewer) return fail(401, 'AUTH_401_0001');
+      let body: MockSettingsPatch;
+      try {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk);
+        body = JSON.parse(Buffer.concat(chunks).toString());
+      } catch {
+        return fail(400, 'INVALID_BODY');
+      }
+      settingsWrites.push({ ...recordedRequest, body });
+      const status = await saveBehavior.beforeResponse?.(url, req.method);
+      if (res.destroyed) return;
+      if (status) return fail(status, 'SERVER_ERROR');
+      const saved = accountSettings.get(viewer);
+      accountSettings.set(viewer, {
+        theme: body.theme ?? saved?.theme ?? 'light',
+        accent: body.accent ?? saved?.accent ?? 'pink',
+        allowsReminder: body.allowsReminder ?? saved?.allowsReminder ?? true,
+        defaultModelId: body.defaultModelId ?? saved?.defaultModelId ?? null,
+      });
+      if (body.defaultProviderId != null) defaultProviderIds.set(viewer, body.defaultProviderId);
+      return succeed({});
+    }
     if (createLink || organizeLink || listProviders || getSettings) {
       let body: MockSaveBody | undefined;
       if (createLink || organizeLink) {
@@ -406,12 +446,32 @@ export async function startMockApi() {
       saveRequests.push({ ...recordedRequest, query: Object.fromEntries(url.searchParams), body });
       const viewer = authorization && accessTokens.get(authorization);
       if (!viewer) return fail(401, 'AUTH_401_0001');
-      const status = await saveBehavior.beforeResponse?.(url);
+      const status = await saveBehavior.beforeResponse?.(url, req.method);
       if (res.destroyed) return;
       if (status === 401) return fail(status, 'AUTH_401_0001');
       if (status) return fail(status, 'SERVER_ERROR');
       if (getSettings) {
-        return succeed({ ai: { defaultProvider: { id: defaultProviderIds.get(viewer) ?? null } } });
+        const settings = accountSettings.get(viewer);
+        const providerId = defaultProviderIds.get(viewer) ?? null;
+        const modelId = settings?.defaultModelId ?? null;
+        const providers = providerModels.get(viewer) ?? [];
+        return succeed({
+          display: { theme: settings?.theme ?? 'light', accent: settings?.accent ?? 'pink' },
+          behavior: { allowsReminderNotification: settings?.allowsReminder ?? true },
+          ai: {
+            defaultProvider: {
+              id: providerId,
+              type: providers.find(({ providerId: id }) => id === providerId)?.providerType ?? null,
+            },
+            defaultModel: {
+              id: modelId,
+              model:
+                providers.flatMap(({ models }) => models).find(({ id }) => id === modelId)?.model ??
+                null,
+            },
+          },
+          providers: [],
+        });
       }
       if (!body) return succeed(providerModels.get(viewer) ?? []);
 
@@ -664,6 +724,8 @@ export async function startMockApi() {
     manageBehavior,
     providerModels,
     defaultProviderIds,
+    accountSettings,
+    settingsWrites,
     saveRequests,
     saveBehavior,
     behavior,
