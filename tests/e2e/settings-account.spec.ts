@@ -87,13 +87,14 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await expect(defaultProvider(page)).toHaveCount(0);
   reading.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
+  await expect(row.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
   const providerLabel = await row.getByText('기본 제공자', { exact: true }).boundingBox();
   const actionLabel = await page.getByText('액션 자동 추가', { exact: true }).boundingBox();
   expect(providerLabel!.x).toBe(actionLabel!.x);
   const providerControl = await defaultProvider(page).boundingBox();
   const actionControl = await page.getByRole('switch', { name: '액션 자동 추가' }).boundingBox();
   expect(providerControl!.x + providerControl!.width).toBe(actionControl!.x + actionControl!.width);
-  await page.getByRole('link', { name: '계정' }).click();
+  await page.getByRole('link', { name: '메이트' }).click();
   await page.getByRole('link', { name: '일반' }).click();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
   expect(mockApi.saveRequests).toHaveLength(2);
@@ -109,17 +110,9 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await page.keyboard.press('Enter');
   const list = page.getByRole('listbox', { name: '기본 제공자' });
   await expect(list).toBeFocused();
-  await expect(list.getByRole('option')).toHaveCount(3);
-  await expect(list.getByRole('option', { name: 'Claude' })).toHaveAccessibleDescription(
-    'claude-haiku-4.5 · claude-sonnet-4',
-  );
-  await expect(list.getByRole('option', { name: 'OpenAI' })).toHaveAccessibleDescription(
-    'gpt-4o-mini',
-  );
-  await expect(list.getByRole('option', { name: 'Gemini' })).toHaveAccessibleDescription(
-    'gemini-2.0-flash',
-  );
-  await expect(list.getByText('claude-haiku-4.5 · claude-sonnet-4', { exact: true })).toBeVisible();
+  await expect(list.getByRole('option')).toHaveText(['Claude', 'OpenAI', 'Gemini']);
+  await expect(list.getByText('gpt-4o-mini', { exact: true })).toHaveCount(0);
+  await expect(row.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
   await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('OpenAI');
   await page.keyboard.press('ArrowUp');
   await expect(list.getByRole('option', { name: 'Claude' })).toHaveCSS('outline-width', '2px');
@@ -128,6 +121,13 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await expect(list).toHaveCount(0);
   await expect(defaultProvider(page)).toBeDisabled();
   await expect(defaultProvider(page)).toHaveText('Claude');
+  const models = row.getByText('claude-haiku-4.5 · claude-sonnet-4', { exact: true });
+  await expect(models).toBeVisible();
+  const selectedControl = (await defaultProvider(page).boundingBox())!;
+  expect((await models.boundingBox())!.y).toBeGreaterThanOrEqual(
+    selectedControl.y + selectedControl.height,
+  );
+  await expect(row.getByText('gpt-4o-mini', { exact: true })).toHaveCount(0);
   await expect
     .poll(() => mockApi.settingsWrites.map(({ body }) => body))
     .toEqual([{ defaultProviderId: 1, defaultModelId: 5 }]);
@@ -135,6 +135,7 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   writing.release();
   await expect(defaultProvider(page)).toBeEnabled();
   await expect(defaultProvider(page)).toHaveText('Claude');
+  await expect(models).toBeVisible();
   expect(mockApi.saveRequests).toHaveLength(2);
 
   await web.goto(mockOrigin);
@@ -191,8 +192,10 @@ test('quietly restores the previous provider if account settings cannot be saved
   await expect(defaultProvider(page)).toHaveCSS('outline-style', 'none');
   await page.getByRole('option', { name: 'Gemini' }).click();
   await expect(defaultProvider(page)).toHaveText('Gemini');
+  await expect(page.getByText('gemini-2.0-flash', { exact: true })).toBeVisible();
   writing.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
+  await expect(page.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(mockApi.settingsWrites).toHaveLength(1);
   expect(mockApi.accountSettings.get('A')).toEqual(accountSettings);
@@ -205,9 +208,8 @@ test('hides only the provider row when signed out, when there are no models, or 
   page,
   mockApi,
 }) => {
-  await page.goto(`${optionsUrl(extensionId)}#account`);
+  await page.goto(`${optionsUrl(extensionId)}#general`);
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
-  await page.getByRole('link', { name: '일반' }).click();
   await expect(page.getByRole('switch', { name: '액션 자동 추가' })).toBeVisible();
   await expect(page.getByText('기본 제공자', { exact: true })).toHaveCount(0);
   expect(mockApi.saveRequests).toHaveLength(0);
@@ -246,11 +248,13 @@ test('signs out the shared web session and updates the mate in every open tab', 
     await mate(tab).click();
     await expect(dialog(tab).getByRole('textbox', { name: '제목' })).toBeVisible();
   }
-  await page.goto(`${optionsUrl(extensionId)}#account`);
+  await page.goto(`${optionsUrl(extensionId)}#general`);
   await expect(page.getByRole('status')).toHaveText('로그인되어 있어요');
   await signOut(page).dblclick();
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
-  await expect(page.getByRole('button')).toHaveText(['ALink 로그인']);
+  await expect(page.getByRole('region', { name: '계정' }).getByRole('button')).toHaveText([
+    'ALink 로그인',
+  ]);
   expect(mockApi.requests.filter(({ path }) => path === logoutPath)).toHaveLength(1);
 
   for (const tab of tabs) {
@@ -283,7 +287,7 @@ test('blocks repeated sign-out while pending and quietly re-enables it on a netw
   await signIn(context, extensionId);
   mockApi.behavior.signOut = 'disconnect';
   mockApi.behavior.signOutDelay = 1_000;
-  await page.goto(`${optionsUrl(extensionId)}#account`);
+  await page.goto(`${optionsUrl(extensionId)}#general`);
   await signOut(page).dblclick();
   await expect(signOut(page)).toBeDisabled();
   await expect(signOut(page)).toBeEnabled();

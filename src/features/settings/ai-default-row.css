@@ -65,10 +65,9 @@
 }
 
 .settings-ai-models {
-  display: block;
   color: hsl(var(--muted-foreground));
   font-size: 11px;
-  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .settings-ai-options [role='option'] {

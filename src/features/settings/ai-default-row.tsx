@@ -91,7 +91,7 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
   const selectedIndex = providers.findIndex(
     ({ providerId }) => providerId === (pending ?? result).providerId,
   );
-  const display = providers[selectedIndex]?.label;
+  const selected = providers[selectedIndex];
 
   function handleClose() {
     setActive(null);
@@ -149,7 +149,7 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
           ref={trigger}
           variant="outline"
           className="settings-ai-trigger"
-          aria-label={display ? `${label}, ${display}` : label}
+          aria-label={selected ? `${label}, ${selected.label}` : label}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? id : undefined}
@@ -158,10 +158,15 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
             if (!pending) setActive(open ? null : Math.max(0, selectedIndex));
           }}
         >
-          {display && <span>{display}</span>}
+          {selected && <span>{selected.label}</span>}
           <ChevronDown aria-hidden="true" />
         </Button>
       </div>
+      {selected && (
+        <p className="settings-ai-models">
+          {selected.models.map(({ model }) => model).join(' · ')}
+        </p>
+      )}
       {open && (
         <div
           ref={list}
@@ -172,22 +177,17 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
           tabIndex={-1}
           className="settings-ai-options"
         >
-          {providers.map(({ providerId, label, models }, index) => (
+          {providers.map(({ providerId, label }, index) => (
             <div
               key={providerId}
               id={`${id}-${index}`}
               role="option"
-              aria-labelledby={`${id}-${index}-label`}
-              aria-describedby={`${id}-${index}-models`}
               aria-selected={index === selectedIndex}
               data-active={index === active}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => handleSelect(index)}
             >
-              <span id={`${id}-${index}-label`}>{label}</span>
-              <span id={`${id}-${index}-models`} className="settings-ai-models">
-                {models.map(({ model }) => model).join(' · ')}
-              </span>
+              {label}
             </div>
           ))}
         </div>

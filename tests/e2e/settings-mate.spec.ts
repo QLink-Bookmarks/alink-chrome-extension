@@ -128,7 +128,7 @@ test('plays and interrupts the real poses without changing storage or another ta
   );
   await expect(figure(page)).toHaveText('32px · 실제 크기서 있기');
 
-  await page.getByRole('link', { name: '계정' }).focus();
+  await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await expect(player(page)).toHaveAttribute('data-state', 'hover');
@@ -225,7 +225,7 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
     'height',
     '160px',
   );
-  await page.getByRole('link', { name: '계정' }).focus();
+  await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await page.keyboard.press('Tab');

@@ -1,4 +1,4 @@
-import { Settings, Smile, UserRound } from 'lucide-react';
+import { Settings, Smile } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { requestAuthSnapshot } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
@@ -12,16 +12,28 @@ import { ThemeSection } from './theme-section';
 const sections = [
   { id: 'mate', title: '메이트', icon: Smile },
   { id: 'general', title: '일반', icon: Settings },
-  { id: 'account', title: '계정', icon: UserRound },
 ] as const;
 
+function sectionHash() {
+  const { hash } = window.location;
+  return hash === '#account' ? '#general' : hash;
+}
+
 function subscribeToHash(listener: () => void) {
-  window.addEventListener('hashchange', listener);
-  return () => window.removeEventListener('hashchange', listener);
+  function handleHashChange() {
+    const hash = sectionHash();
+    if (hash !== window.location.hash) window.history.replaceState(window.history.state, '', hash);
+    listener();
+  }
+
+  window.addEventListener('hashchange', handleHashChange);
+  handleHashChange();
+  return () => window.removeEventListener('hashchange', handleHashChange);
 }
 
 function currentSection() {
-  return sections.find(({ id }) => window.location.hash === `#${id}`) ?? sections[0];
+  const hash = sectionHash();
+  return sections.find(({ id }) => hash === `#${id}`) ?? sections[0];
 }
 
 export function SettingsPage() {
@@ -68,9 +80,9 @@ export function SettingsPage() {
               onChange={updateAiDefault.mutate}
             />
             <ShortcutsSection />
+            <AccountSection status={status} />
           </>
         )}
-        {section.id === 'account' && <AccountSection status={status} />}
       </main>
     </div>
   );

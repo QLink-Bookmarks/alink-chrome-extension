@@ -28,7 +28,7 @@ export function AccountSection({ status }: { status: AuthStatus }) {
   }
 
   return (
-    <SettingsSection>
+    <SettingsSection title="계정">
       <div className="settings-row">
         <p className="settings-account-status settings-label" role="status">
           <span aria-hidden="true" data-status={status} />
