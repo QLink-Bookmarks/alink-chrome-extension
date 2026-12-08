@@ -37,8 +37,11 @@ test.use({ trace: 'off' });
 
 async function signIn(context: BrowserContext, extensionId: string) {
   const auth = await context.newPage();
+  const authUrl = `chrome-extension://${extensionId}/dev-auth.html`;
+  await auth.goto(authUrl);
+  await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
   await auth.goto(`${mockOrigin}/fixture/login`);
-  await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
+  await auth.goto(authUrl);
   await auth.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(auth.getByRole('status')).toHaveText('로그인됨');
   return auth;
