@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
 import type { ManageLink, ManageTodo } from '../../../src/features/manage/messages';
+import type { SearchLink } from '../../../src/features/search/messages';
 import type {
   LinkDetail,
   ListedFolder,
@@ -92,6 +93,16 @@ interface IndexDataset {
   folders: (ListedFolder & { ownerId?: number | string })[];
 }
 
+interface MockSearchPage {
+  cursor?: string;
+  contents: (Pick<SearchLink, 'title' | 'url' | 'folderName' | 'folderEmoji'> & {
+    id: number;
+    contentSnippet?: SearchLink['snippet'];
+  })[];
+  nextCursor: string | null;
+  hasNext: boolean;
+}
+
 interface MockProviderModels {
   providerId: number;
   providerType: string;
@@ -135,6 +146,10 @@ export async function startMockApi() {
   const versionBehavior: { beforeResponse?: () => Promise<number | 'disconnect' | void> } = {};
   const indexDatasets = new Map<string, IndexDataset>();
   const indexBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
+  const searchRequests: (RecordedRequest & { query: Record<string, string>; hasBody: boolean })[] =
+    [];
+  const searchPages = new Map<string, MockSearchPage[]>();
+  const searchBehavior: { beforeResponse?: (url: URL) => Promise<number | void> } = {};
   const manageRequests: (RecordedRequest & {
     query: Record<string, string>;
     body?: MockManageBody;
@@ -553,6 +568,27 @@ export async function startMockApi() {
         res.setHeader('Cache-Control', 'private, no-cache');
         return succeed({ version });
       }
+      const keyword = path === '/api/links' && url.searchParams.get('query');
+      if (typeof keyword === 'string') {
+        searchRequests.push({
+          ...recordedRequest,
+          query: Object.fromEntries(url.searchParams),
+          hasBody: Boolean(
+            Number(req.headers['content-length']) || req.headers['transfer-encoding'],
+          ),
+        });
+        const status = await searchBehavior.beforeResponse?.(url);
+        if (res.destroyed) return;
+        if (status === 401) return fail(status, 'AUTH_401_0001');
+        if (status) return fail(status, 'SERVER_ERROR');
+        const cursor = url.searchParams.get('cursor') ?? undefined;
+        const page = searchPages.get(keyword)?.find((page) => page.cursor === cursor);
+        if (page) {
+          const { contents, hasNext, nextCursor } = page;
+          return succeed({ contents, hasNext, nextCursor });
+        }
+        return succeed({ contents: [], hasNext: false, nextCursor: null });
+      }
       indexRequests.push({
         ...recordedRequest,
         query: Object.fromEntries(url.searchParams),
@@ -621,6 +657,9 @@ export async function startMockApi() {
     versionBehavior,
     indexDatasets,
     indexBehavior,
+    searchRequests,
+    searchPages,
+    searchBehavior,
     manageRequests,
     manageBehavior,
     providerModels,
