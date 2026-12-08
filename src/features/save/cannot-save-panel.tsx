@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react';
 
-export function CannotSavePanel({
-  titleId,
-  portrait,
-}: {
-  titleId?: string;
-  portrait?: ReactNode;
-}) {
+export function CannotSavePanel({ titleId, portrait }: { titleId?: string; portrait?: ReactNode }) {
   return (
     <section className="cannot-save-panel">
       {portrait}
