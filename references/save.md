@@ -13,7 +13,7 @@
 
 ## Management
 
-- Make no management API calls on page load or URL changes alone. Read the management list from the current account's URL index. Fetch details and the folder list when the user opens the relevant screen.
+- Make no management API calls on page load or URL changes alone, except to fetch link details for the saved-state preview on a saved page when its actions or note option is enabled. Use only the link ID from the URL index for the preview request. Read the management list from the current account's URL index. Fetch details and the folder list when the user opens the relevant screen.
 - Require the server's member detail for management and exclude responses containing only public detail. Shared-folder members may read management details. Only the link owner may change the title, folder, or note, delete the link, or create an action (“액션”). Only the action owner may edit, delete, or complete the action. Have the server check write access to the destination folder when saving a title or moving a link.
 - Follow [Messages](#messages) when opening link details from within the page.
 - Read the latest member detail for whole-link updates and preserve fields the user did not change. Send each step of a batch action save after the preceding step succeeds. If only some steps succeed, update the index to reflect the applied changes.

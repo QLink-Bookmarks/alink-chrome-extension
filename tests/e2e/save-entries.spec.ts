@@ -212,7 +212,9 @@ test('preserves both drafts, switches the same card and clears the drafts on nav
 }) => {
   await signIn(context, extensionId);
   await openFixture(page);
+  await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   await pageShortcut(page);
+  await expect(title(page)).toHaveValue('Entry fixture');
   await title(page).fill('Page draft');
   const card = await dialog(page).elementHandle();
   await openCursorLink(page);

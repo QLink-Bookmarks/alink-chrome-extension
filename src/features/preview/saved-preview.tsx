@@ -1,19 +1,344 @@
-import { Users } from 'lucide-react';
-import type { MouseEvent, ReactNode, Ref } from 'react';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
+import { AlarmClock, Check, CircleAlert, Clock, Repeat, SquareCheck, Users } from 'lucide-react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { requestCompleteTodo } from '@/features/manage/client/manage-client';
 import type { ManageEntry } from '@/features/manage/manage-route';
+import type {
+  ManageCompleteTodoRequest,
+  ManageDetailResult,
+  ManageLink,
+  ManageTodo,
+} from '@/features/manage/messages';
+import { formatTodoSchedule } from '@/features/manage/todo-drafts';
+import { useCompleteTodoMutation } from '@/features/manage/use-complete-todo-mutation';
 import type { SavedFolder } from '@/features/url-index/messages';
-import { previewTitle } from './preview-content';
+import { previewTitle, shortenMemo, summarizeTodos } from './preview-content';
+import { fitPreviewList } from './preview-layout';
 import type { PreviewSettings } from './preview-settings';
+import { previewLinkKey } from './use-preview-link-query';
 
 interface SavedPreviewProps {
   ref?: Ref<HTMLDivElement>;
   folder: SavedFolder;
   othersCount: number;
-  settings: Pick<PreviewSettings, 'title' | 'folder'>;
+  settings: PreviewSettings;
   shown: boolean;
   tabIndex?: number;
-  sections?: ReactNode;
+  detail?: ManageLink;
+  loading?: boolean;
+  openActions?: number;
+  authRevision: number;
+  now: number;
   onOpen: (input: 'pointer' | 'keyboard', entry: ManageEntry) => void;
+}
+
+const listMaxHeight = 160;
+const scrollKeys = 'ArrowUp ArrowDown PageUp PageDown Home End';
+
+function markScroll(scroll: HTMLElement) {
+  scroll.toggleAttribute('data-more-above', scroll.scrollTop > 0);
+  scroll.toggleAttribute(
+    'data-more-below',
+    scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1,
+  );
+}
+
+export function fitSavedPreview(card: HTMLElement, maxHeight: number) {
+  const list = card.querySelector<HTMLElement>('.saved-preview-scroll[data-kind="actions"]');
+  const memo = card.querySelector<HTMLElement>('.saved-preview-scroll[data-kind="memo"]');
+  const skeleton = card.querySelector<HTMLElement>('.saved-preview-skeletons');
+  const listTop = list?.scrollTop ?? 0;
+  const memoTop = memo?.scrollTop ?? 0;
+  card.style.maxHeight = 'none';
+  memo?.style.removeProperty('max-height');
+  skeleton?.style.removeProperty('max-height');
+
+  if (list) {
+    fitPreviewList(list, listMaxHeight);
+    const overflow = card.offsetHeight - maxHeight;
+    if (overflow > 0) fitPreviewList(list, list.offsetHeight - overflow);
+  } else if (skeleton && card.offsetHeight > maxHeight) {
+    skeleton.style.maxHeight = `${Math.max(24, maxHeight - card.offsetHeight + skeleton.offsetHeight)}px`;
+  }
+
+  const overflow = card.offsetHeight - maxHeight;
+  if (memo && overflow > 0) {
+    const lines = Math.max(1, Math.floor((memo.offsetHeight - overflow - 2 - 10) / 16));
+    memo.style.maxHeight = `${2 + lines * 16 + 10}px`;
+  }
+  card.style.maxHeight = `${maxHeight}px`;
+  if (list) {
+    list.scrollTop = listTop;
+    markScroll(list);
+  }
+  if (memo) {
+    memo.scrollTop = memoTop;
+    markScroll(memo);
+  }
+}
+
+interface PreviewSectionProps {
+  kind: 'actions' | 'memo';
+  label: string;
+  loading: boolean;
+  scroll?: boolean;
+  tabIndex?: number;
+  onOpen: SavedPreviewProps['onOpen'];
+  children: ReactNode;
+}
+
+function PreviewSection({
+  kind,
+  label,
+  loading,
+  scroll,
+  tabIndex,
+  onOpen,
+  children,
+}: PreviewSectionProps) {
+  const area = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const resize = new ResizeObserver(() => {
+      const card = element.closest<HTMLElement>('.saved-preview');
+      const maxHeight = Number.parseFloat(card?.style.maxHeight ?? '');
+      if (card && Number.isFinite(maxHeight)) fitSavedPreview(card, maxHeight);
+      else markScroll(element);
+    });
+    resize.observe(element);
+    for (const content of element.children) resize.observe(content);
+    return () => resize.disconnect();
+  }, [children, scroll]);
+
+  function handleOpen(event: MouseEvent<HTMLElement>) {
+    if (event.isTrusted) onOpen(event.detail === 0 ? 'keyboard' : 'pointer', kind);
+  }
+
+  function handleScrollClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.target instanceof Element && event.target.closest('.saved-preview-check')) return;
+    handleOpen(event);
+  }
+
+  function handleScrollKey(event: KeyboardEvent<HTMLButtonElement>) {
+    const element = area.current;
+    if (!element || !event.isTrusted) return;
+    const line = kind === 'actions' ? 24 : 16;
+    const page = Math.max(0, element.clientHeight - line);
+    switch (event.key) {
+      case 'ArrowUp':
+        element.scrollTop -= line;
+        break;
+      case 'ArrowDown':
+        element.scrollTop += line;
+        break;
+      case 'PageUp':
+        element.scrollTop -= page;
+        break;
+      case 'PageDown':
+        element.scrollTop += page;
+        break;
+      case 'Home':
+        element.scrollTop = 0;
+        break;
+      case 'End':
+        element.scrollTop = element.scrollHeight;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return (
+    <>
+      <div className="saved-preview-divider" aria-hidden="true" />
+      <div
+        className="saved-preview-section"
+        data-kind={kind}
+        data-checks={(scroll && kind === 'actions') || undefined}
+      >
+        {!loading && (
+          <button
+            type="button"
+            className="saved-preview-open"
+            aria-label={label}
+            aria-haspopup="dialog"
+            aria-keyshortcuts={scroll ? scrollKeys : undefined}
+            tabIndex={tabIndex}
+            onClick={handleOpen}
+            onKeyDown={scroll ? handleScrollKey : undefined}
+          />
+        )}
+        {scroll ? (
+          <div
+            ref={area}
+            className="saved-preview-scroll"
+            data-kind={kind}
+            role={kind === 'actions' ? 'list' : undefined}
+            tabIndex={-1}
+            onClick={handleScrollClick}
+            onScroll={(event) => markScroll(event.currentTarget)}
+          >
+            {children}
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+    </>
+  );
+}
+
+function PreviewActions({
+  link,
+  full,
+  authRevision,
+  now,
+  tabIndex,
+}: {
+  link: ManageLink;
+  full: boolean;
+  authRevision: number;
+  now: number;
+  tabIndex?: number;
+}) {
+  const queryClient = useQueryClient();
+  const { mutateAsync: complete } = useCompleteTodoMutation();
+  const [failures, setFailures] = useState<number[]>([]);
+  const timers = useRef(new Map<number, number>());
+  const mounted = useRef(false);
+  const checks = useMutationState({
+    filters: {
+      status: 'pending',
+      predicate: ({ options, state }) =>
+        options.mutationFn === requestCompleteTodo &&
+        (state.variables as ManageCompleteTodoRequest).linkId === link.id,
+    },
+    select: ({ state }) => state.variables as ManageCompleteTodoRequest,
+  });
+
+  useEffect(() => {
+    mounted.current = true;
+    const activeTimers = timers.current;
+    return () => {
+      mounted.current = false;
+      for (const timer of activeTimers.values()) window.clearTimeout(timer);
+      activeTimers.clear();
+    };
+  }, []);
+
+  async function handleComplete(event: MouseEvent<HTMLButtonElement>, todo: ManageTodo) {
+    if (
+      !event.isTrusted ||
+      !link.isOwner ||
+      queryClient.isMutating({
+        predicate: ({ options, state }) =>
+          options.mutationFn === requestCompleteTodo &&
+          (state.variables as ManageCompleteTodoRequest).todoId === todo.id,
+      })
+    )
+      return;
+
+    window.clearTimeout(timers.current.get(todo.id));
+    timers.current.delete(todo.id);
+    setFailures((current) => current.filter((id) => id !== todo.id));
+    const result = await complete({
+      linkId: link.id,
+      todoId: todo.id,
+      isCompleted: !todo.completedAt,
+    }).catch(() => ({ status: 'failed' as const }));
+
+    if (result.status === 'saved') {
+      queryClient.setQueriesData<ManageDetailResult>(
+        { queryKey: ['manage', 'link', link.id, authRevision] },
+        (current) =>
+          current?.status === 'ready'
+            ? {
+                ...current,
+                link: {
+                  ...current.link,
+                  todos: current.link.todos.map((item) =>
+                    item.id === todo.id ? { ...item, completedAt: result.completedAt } : item,
+                  ),
+                },
+              }
+            : current,
+      );
+    } else if (result.status === 'not-found') {
+      void queryClient.invalidateQueries({ queryKey: previewLinkKey(link.id, authRevision) });
+    } else if (result.status !== 'signed-out' && mounted.current) {
+      setFailures((current) => [...current, todo.id]);
+      timers.current.set(
+        todo.id,
+        window.setTimeout(() => {
+          timers.current.delete(todo.id);
+          setFailures((current) => current.filter((id) => id !== todo.id));
+        }, 3000),
+      );
+    }
+  }
+
+  return link.todos.map((todo) => {
+    const pending = checks.find(({ todoId }) => todoId === todo.id);
+    const completed = pending?.isCompleted ?? Boolean(todo.completedAt);
+    const schedule = full
+      ? formatTodoSchedule(
+          {
+            ...todo,
+            completedAt: completed ? (todo.completedAt ?? new Date(now).toISOString()) : null,
+          },
+          now,
+        )
+      : undefined;
+    return (
+      <div className="saved-preview-todo" role="listitem" data-completed={completed} key={todo.id}>
+        <button
+          type="button"
+          className="saved-preview-check"
+          role="checkbox"
+          aria-label={todo.title}
+          aria-checked={completed}
+          disabled={!link.isOwner}
+          tabIndex={tabIndex}
+          onClick={(event) => void handleComplete(event, todo)}
+        >
+          <span className="saved-preview-box" aria-hidden="true">
+            {completed && <Check />}
+          </span>
+        </button>
+        <div className="saved-preview-todo-text">
+          <span className="saved-preview-todo-title" dir="auto">
+            {todo.title}
+          </span>
+          {failures.includes(todo.id) ? (
+            <span className="saved-preview-alert" role="alert">
+              완료 표시를 바꾸지 못했어요
+            </span>
+          ) : (
+            schedule && (
+              <span className="saved-preview-schedule" data-overdue={schedule.overdue}>
+                {schedule.repeat ? <Repeat aria-hidden="true" /> : <Clock aria-hidden="true" />}
+                <span className="saved-preview-schedule-label">{schedule.label}</span>
+                {schedule.overdue && <span className="saved-preview-late"> (지남)</span>}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+    );
+  });
 }
 
 export function SavedPreview({
@@ -23,10 +348,22 @@ export function SavedPreview({
   settings,
   shown,
   tabIndex,
-  sections,
+  detail,
+  loading = false,
+  openActions = 0,
+  authRevision,
+  now,
   onOpen,
 }: SavedPreviewProps) {
-  const shape = sections ? 'card' : settings.title || settings.folder ? 'line' : 'dot';
+  const summary =
+    settings.actions && settings.actionsStyle === 'summary' && detail
+      ? summarizeTodos(detail.todos, now)
+      : null;
+  const showActions = settings.actions && (loading || !!detail?.todos.length);
+  const memo = settings.memo && detail?.memo?.trim() ? detail.memo : null;
+  const showMemo = settings.memo && (loading || memo !== null);
+  const shape =
+    showActions || showMemo ? 'card' : settings.title || settings.folder ? 'line' : 'dot';
   const folderName = folder.name ?? '미분류';
   const more = othersCount > 0 ? `외 ${othersCount}개` : '';
   const description = [
@@ -78,7 +415,107 @@ export function SavedPreview({
           </>
         )}
       </button>
-      {sections}
+      {showActions && (
+        <PreviewSection
+          kind="actions"
+          label={summary ? `액션 보기, ${summary.label}` : '액션 보기'}
+          loading={loading}
+          scroll={!loading && settings.actionsStyle !== 'summary'}
+          tabIndex={tabIndex}
+          onOpen={onOpen}
+        >
+          {loading ? (
+            settings.actionsStyle === 'summary' ? (
+              <span className="saved-preview-skeleton" aria-hidden="true" />
+            ) : (
+              <div className="saved-preview-skeletons" aria-hidden="true">
+                {Array.from(
+                  {
+                    length: Math.min(
+                      Math.max(openActions, 1),
+                      Math.ceil(listMaxHeight / (settings.actionsStyle === 'full' ? 38 : 24)),
+                    ),
+                  },
+                  (_, index) => (
+                    <div
+                      className="saved-preview-skeleton-row"
+                      data-full={settings.actionsStyle === 'full'}
+                      key={index}
+                    >
+                      <span className="saved-preview-skeleton" />
+                      {settings.actionsStyle === 'full' && (
+                        <span className="saved-preview-skeleton" />
+                      )}
+                    </div>
+                  ),
+                )}
+              </div>
+            )
+          ) : summary ? (
+            <div className="saved-preview-summary" aria-hidden="true">
+              {summary.normal > 0 && (
+                <span data-count="normal">
+                  <SquareCheck />
+                  {summary.normal}
+                </span>
+              )}
+              {summary.dueSoon > 0 && (
+                <span data-count="soon">
+                  <AlarmClock />
+                  {summary.dueSoon}
+                </span>
+              )}
+              {summary.overdue > 0 && (
+                <span data-count="overdue">
+                  <CircleAlert />
+                  {summary.overdue}
+                </span>
+              )}
+              {summary.allDone && (
+                <span data-count="done">
+                  <Check />
+                  모두 완료
+                </span>
+              )}
+            </div>
+          ) : (
+            detail && (
+              <PreviewActions
+                key={detail.id}
+                link={detail}
+                full={settings.actionsStyle === 'full'}
+                authRevision={authRevision}
+                now={now}
+                tabIndex={tabIndex}
+              />
+            )
+          )}
+        </PreviewSection>
+      )}
+      {showMemo && (
+        <PreviewSection
+          kind="memo"
+          label="메모 보기"
+          loading={loading}
+          scroll={!loading && settings.memoStyle === 'full'}
+          tabIndex={tabIndex}
+          onOpen={onOpen}
+        >
+          {loading ? (
+            <span className="saved-preview-skeleton" aria-hidden="true" />
+          ) : (
+            memo && (
+              <p
+                className="saved-preview-memo"
+                data-full={settings.memoStyle === 'full'}
+                dir="auto"
+              >
+                {settings.memoStyle === 'full' ? memo : shortenMemo(memo)}
+              </p>
+            )
+          )}
+        </PreviewSection>
+      )}
     </div>
   );
 }
