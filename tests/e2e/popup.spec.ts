@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import {
   checking,
+  dialog,
   expect,
   expectSaveInputFocus,
   failedTitle,
@@ -50,7 +51,8 @@ async function openPopup(context: BrowserContext, extensionId: string) {
     popupUrl(extensionId),
   );
   const popup = await opened;
-  await expect(popup.locator('main')).toHaveCSS('width', '320px');
+  await expect(popup.locator('main')).toHaveCSS('width', '368px');
+  await expect(popup.locator('.popup-panel')).toHaveCSS('width', '320px');
   return popup;
 }
 
@@ -86,7 +88,7 @@ test('opens the native toolbar popup and Chrome closes it when login opens', asy
         };
       }),
     )
-    .toEqual({ width: 320, notice: '이 페이지에는 메이트를 띄울 수 없어요', heading: title });
+    .toEqual({ width: 368, notice: '이 페이지에는 메이트를 띄울 수 없어요', heading: title });
   const opened = context.waitForEvent('page');
   await page.evaluate(() => {
     const [popup] = chrome.extension.getViews({ type: 'popup' }) as unknown as Window[];
@@ -190,6 +192,101 @@ test('shows hidden and unsupported strips independently of the auth panel', asyn
   await expect(login(unavailable)).toBeVisible();
 });
 
+test('keeps the hidden-site notice on write failure and restores only the current site', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await signIn(context, extensionId);
+  const key = 'settings.mate.hiddenSites';
+  const service = await worker(context);
+  await service.evaluate(
+    (key) => chrome.storage.sync.set({ [key]: ['localhost', 'example.com'] }),
+    key,
+  );
+  await context.addInitScript(
+    ({ origin, key }) => {
+      if (location.origin !== origin || location.pathname !== '/popup.html') return;
+      const set = chrome.storage.sync.set.bind(chrome.storage.sync);
+      chrome.storage.sync.set = async (values) => {
+        if (key in values) {
+          const root = document.documentElement.dataset;
+          root.writeAttempts = String(Number(root.writeAttempts ?? 0) + 1);
+          if (!root.allowWrite) throw new Error('Storage is unavailable');
+        }
+        await set(values);
+      };
+    },
+    { origin: `chrome-extension://${extensionId}`, key },
+  );
+  const sameSite = await context.newPage();
+  await sameSite.goto(`${fixture}-other`);
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const notice = popup.locator('.popup-hidden-site');
+  const restore = notice.getByRole('button', { name: '다시 보이기' });
+  await expect(notice).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
+  await expect(restore).toHaveCSS('width', '28px');
+  await expect(mate(page)).toHaveCount(0);
+  await expect(mate(sameSite)).toHaveCount(0);
+  await restore.click();
+  await expect(popup.locator('html')).toHaveAttribute('data-write-attempts', '1');
+  await expect(notice).toBeVisible();
+  await expect(popup.getByRole('alert')).toHaveCount(0);
+  await expect(mate(page)).toHaveCount(0);
+  await popup.evaluate(() => {
+    document.documentElement.dataset.allowWrite = 'true';
+  });
+  await restore.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(popup.locator('html')).toHaveAttribute('data-write-attempts', '2');
+  await expect(notice).toHaveCount(0);
+  await expect(mate(page)).toBeVisible();
+  await expect(mate(sameSite)).toBeVisible();
+  expect(await service.evaluate((key) => chrome.storage.sync.get(key), key)).toEqual({
+    [key]: ['example.com'],
+  });
+});
+
+test('waits to summon a mate on a restored site until the toolbar popup opens again', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await signIn(context, extensionId);
+  const service = await worker(context);
+  await service.evaluate(() =>
+    chrome.storage.sync.set({
+      'settings.mate.display': 'summoned',
+      'settings.mate.hiddenSites': ['localhost'],
+    }),
+  );
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const restore = popup.getByRole('button', { name: '다시 보이기' });
+  await expect(restore).toBeVisible();
+  await expect(mate(page)).toHaveCount(0);
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect
+    .poll(() =>
+      service.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        return chrome.tabs.sendMessage(tab!.id!, { type: 'mate/ping' });
+      }),
+    )
+    .toEqual({ mounted: false, reason: 'summoned' });
+  await popup.close();
+  await page.bringToFront();
+  await openPopup(context, extensionId);
+  await expect(mate(page)).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test('drops the unsupported strip after reloading a page that predates extension installation', async () => {
   const fresh = await chromium.launchPersistentContext('', {
     channel: 'chromium',
@@ -263,7 +360,9 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   mockApi.indexDatasets.set('A', { links: [], folders: [folder] });
   await signIn(context, extensionId);
   const service = await worker(context);
-  await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.visible': false }));
+  await service.evaluate(() =>
+    chrome.storage.sync.set({ 'settings.mate.hiddenSites': ['localhost'] }),
+  );
   await page.route(fixture, (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -274,7 +373,8 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   await page.bringToFront();
   const popup = await openPopup(context, extensionId);
   await expect(popup.locator('.popup-notice + div .save-form-header')).toContainText('localhost');
-  await expect(popup.locator('.popup-notice')).toHaveText('메이트가 숨겨져 있어요');
+  await expect(popup.locator('.popup-notice')).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
+  await expect(popup.getByRole('button', { name: '다시 보이기' })).toBeVisible();
   await expect(popup.locator('.save-form-header .popup-portrait')).toHaveCSS('width', '32px');
   await expect(input(popup)).toHaveValue('OG popup title');
   await expectSaveInputFocus(input(popup));
@@ -332,7 +432,8 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   await expect(line(popup).locator('.saved-liner-content')).toHaveText('저장됨·🍳레시피');
   await expect(line(popup)).toMatchAriaSnapshot(`- text: 저장됨, 레시피`);
   await expect(popup.getByRole('status')).toHaveCount(0);
-  await expect(popup.getByRole('button')).toHaveCount(0);
+  await expect(popup.locator('.option-rail').getByRole('button')).toHaveCount(2);
+  await expect(popup.locator('.popup-saved').getByRole('button')).toHaveCount(0);
   await expect(popup.locator('.popup-notice')).toHaveCount(0);
   expect(mockApi.saveRequests.filter(({ body }) => body).map(({ body }) => body)).toEqual([
     expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
@@ -352,7 +453,7 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   await page.goto(fixture);
   await page.bringToFront();
   const popup = await openPopup(context, extensionId);
-  await popup.setViewportSize({ width: 320, height: 480 });
+  await popup.setViewportSize({ width: 368, height: 480 });
   const trigger = popup.getByRole('button', { name: /^AI 제공자,/ });
   await expect(trigger).toHaveText('OpenAI기본');
   await trigger.click();
@@ -377,15 +478,60 @@ test('fits the provider picker in the 320px popup in both themes', async ({
     ).toHaveCount(1);
     await expect(panel.locator('.save-provider-notice')).toBeInViewport();
     const bounds = (await panel.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x).toBeGreaterThanOrEqual(48);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(368);
     expect(bounds.y + bounds.height).toBeLessThan((await trigger.boundingBox())!.y);
   }
   await openai.click();
   await expect(trigger).toHaveText('OpenAI기본');
   await expect(trigger).toBeFocused();
   await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
+});
+
+test('applies the live action default to both save forms and submits a form override', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.providerModels.set('A', mockSaveProviders);
+  await signIn(context, extensionId);
+  const other = await context.newPage();
+  const otherUrl = `${fixture}-action-default`;
+  await other.goto(otherUrl);
+  await mate(other).click();
+  const bubbleSwitch = dialog(other).getByRole('switch', { name: '액션 자동 추가' });
+  await expect(bubbleSwitch).not.toBeChecked();
+  const service = await worker(context);
+  await service.evaluate(() => chrome.storage.sync.set({ 'settings.save.generateTodo': true }));
+  await expect(bubbleSwitch).toBeChecked();
+
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const popupSwitch = popup.getByRole('switch', { name: '액션 자동 추가' });
+  await expect(popupSwitch).toBeChecked();
+  await popupSwitch.click();
+  await expect(popupSwitch).not.toBeChecked();
+  await service.evaluate(() => chrome.storage.sync.set({ 'settings.save.generateTodo': false }));
+  await expect(bubbleSwitch).not.toBeChecked();
+  await service.evaluate(() => chrome.storage.sync.set({ 'settings.save.generateTodo': true }));
+  await expect(bubbleSwitch).toBeChecked();
+  await expect(popupSwitch).not.toBeChecked();
+
+  await popup.getByRole('button', { name: 'AI 정리', exact: true }).click();
+  await expect(line(popup)).toBeVisible();
+  await dialog(other).getByRole('button', { name: 'AI 정리', exact: true }).click();
+  await expect(dialog(other)).toHaveCount(0);
+  expect(mockApi.saveRequests.filter(({ path }) => path === '/api/links/ai')).toEqual([
+    expect.objectContaining({
+      body: expect.objectContaining({ url: fixture, generateTodo: false }),
+    }),
+    expect.objectContaining({
+      body: expect.objectContaining({ url: otherUrl, generateTodo: true }),
+    }),
+  ]);
 });
 
 test('opens the saved link picker and shared management screens in the popup', async ({
@@ -646,7 +792,8 @@ test('shows only the cannot-save panel on restricted tabs', async ({ context, ex
       const popup = await openPopup(context, extensionId);
       await expect(popup.getByRole('heading')).toHaveText('이 페이지는 저장할 수 없어요');
       await expect(popup.locator('.popup-portrait')).toBeVisible();
-      await expect(popup.getByRole('button')).toHaveAccessibleName('링크 검색');
+      await expect(popup.locator('.cannot-save-panel').getByRole('button')).toHaveCount(0);
+      await expect(popup.locator('.option-rail').getByRole('button')).toHaveCount(2);
       await expect(popup.locator('.popup-notice')).toHaveCount(0);
       await expect(popup.locator('main')).toBeFocused();
       await popup.close();
@@ -672,8 +819,7 @@ test.describe('slow or failed refresh', () => {
     await expect(popup.getByRole('alert')).toHaveText(
       `${failedTitle}잠시 뒤 다시 열어 확인해주세요`,
     );
-    await expect(popup.getByRole('button')).toHaveText('ALink 열기');
-    await expect(popup.getByRole('button')).toHaveClass(/bg-secondary/);
+    await expect(popup.getByRole('button', { name: 'ALink 열기' })).toHaveClass(/bg-secondary/);
   });
 });
 

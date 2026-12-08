@@ -59,6 +59,9 @@ test('restores the popup save draft and search opener with Escape and Back', asy
   const signedOut = await openPopup(context, extensionId);
   await expect(login(signedOut)).toBeVisible();
   await expect(opener(signedOut)).toHaveCount(0);
+  await expect(signedOut.locator('.option-rail').getByRole('button')).toHaveAccessibleName(
+    '메이트 설정',
+  );
   await signedOut.close();
 
   await signIn(context, extensionId);
@@ -69,6 +72,7 @@ test('restores the popup save draft and search opener with Escape and Back', asy
   const action = popup.getByRole('textbox', { name: '액션' });
   await expect(opener(popup)).toBeVisible();
   await expect(opener(popup)).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+F');
+  await expect(popup.locator('.save-form-header').getByRole('button')).toHaveCount(0);
   await title.fill('수정한 제목');
   await popup.getByRole('button', { name: '폴더, 미분류' }).click();
   await popup.getByRole('option', { name: folder.name }).click();
@@ -76,15 +80,18 @@ test('restores the popup save draft and search opener with Escape and Back', asy
   await memo.fill('작성 중인 메모');
   await action.fill('작성 중인 액션');
 
-  for (const exit of ['Escape', 'Back']) {
+  for (const exit of ['Escape', 'Back', 'Toggle']) {
     await opener(popup).click();
+    await expect(opener(popup)).toHaveAttribute('aria-pressed', 'true');
     await expect(input(popup)).toBeFocused();
     await expect(input(popup)).toHaveValue('');
     await expect(title).toBeHidden();
     await expect(popup.getByRole('listbox')).toBeEmpty();
     expect(mockApi.searchRequests).toEqual([]);
     if (exit === 'Escape') await input(popup).press('Escape');
-    else await popup.getByRole('button', { name: '뒤로' }).click();
+    else if (exit === 'Back') await popup.getByRole('button', { name: '뒤로' }).click();
+    else await opener(popup).click();
+    await expect(opener(popup)).toHaveAttribute('aria-pressed', 'false');
     await expect(opener(popup)).toBeFocused();
     await expect(title).toHaveValue('수정한 제목');
     await expect(popup.getByRole('button', { name: '폴더, 작업' })).toBeVisible();
@@ -94,7 +101,11 @@ test('restores the popup save draft and search opener with Escape and Back', asy
 
   await popup.getByRole('button', { name: '저장', exact: true }).click();
   await expect(popup.locator('.saved-liner')).toBeVisible();
-  await expect(opener(popup)).toHaveCount(0);
+  await expect(opener(popup)).toBeVisible();
+  await opener(popup).click();
+  await expect(input(popup)).toBeFocused();
+  await input(popup).press('Escape');
+  await expect(popup.locator('.saved-liner')).toBeVisible();
 });
 
 test.describe('while checking the session', () => {
@@ -104,10 +115,13 @@ test.describe('while checking the session', () => {
     const popup = await openPopup(context, extensionId);
     await expect(popup.getByRole('status')).toHaveText(checking);
     await expect(opener(popup)).toHaveCount(0);
+    await expect(popup.locator('.option-rail').getByRole('button')).toHaveAccessibleName(
+      '메이트 설정',
+    );
   });
 });
 
-test('shows the search opener at the management root and returns to the same menu', async ({
+test('shows the search opener in the capsule and returns to the same management menu', async ({
   context,
   extensionId,
   mockApi,
@@ -141,8 +155,11 @@ test('shows the search opener at the management root and returns to the same men
   }
   const menu = popup.locator('.manage-panel');
   await expect(menu.getByRole('heading')).toHaveText('저장한 링크');
-  await expect(opener(popup).locator('xpath=following-sibling::button[1]')).toHaveAccessibleName(
+  await expect(menu.locator('.manage-header').getByRole('button')).toHaveAccessibleName(
     'ALink에서 열기',
+  );
+  await expect(popup.locator('.option-rail').getByRole('button').first()).toHaveAccessibleName(
+    '링크 검색',
   );
   await opener(popup).click();
   await expect(menu).toBeHidden();
@@ -213,7 +230,23 @@ for (const accent of ['gray', 'pink', 'blue'] as const) {
         'background-color',
         await themeColor(opener(popup), '--accent'),
       );
+      const capsule = popup.locator('.option-rail');
+      const settings = capsule.getByRole('button', { name: '메이트 설정' });
+      const label = opener(popup).locator('.option-rail-label');
+      await expect(capsule).toHaveCSS('box-shadow', 'none');
+      await expect(label).toBeVisible();
+      await expect(label).toHaveText('링크 검색');
+      await expect(label).toHaveCSS('box-shadow', 'none');
+      await expect
+        .poll(async () => {
+          const railBounds = (await capsule.boundingBox())!;
+          const tagBounds = (await label.boundingBox())!;
+          return [tagBounds.x, tagBounds.y - railBounds.y - railBounds.height, tagBounds.width];
+        })
+        .toEqual([8, 6, 40]);
       await title.press('Shift+Tab');
+      await expect(settings).toBeFocused();
+      await settings.press('Shift+Tab');
       await expect(opener(popup)).toBeFocused();
       await expect(opener(popup)).toHaveCSS('outline-style', 'solid');
       await opener(popup).press('Enter');
