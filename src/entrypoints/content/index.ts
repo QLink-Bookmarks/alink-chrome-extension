@@ -269,7 +269,7 @@ export default defineContentScript({
         if (message.type === 'auth/changed') {
           entryRevision++;
           ui.mounted?.value?.setLinkLook('unknown');
-          ui.mounted?.value?.bubble.handleAuthChange();
+          ui.mounted?.value?.bubble.handleAuthChange(message.status === 'signed-out');
         }
         void refreshLinkLook();
         return;

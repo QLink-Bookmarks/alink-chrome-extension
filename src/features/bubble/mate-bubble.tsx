@@ -87,6 +87,7 @@ interface PageSnapshot {
   result: UrlIndexResult;
   revision: number;
   authRevision: number;
+  authSignedOut?: boolean;
 }
 
 interface FormState {
@@ -443,7 +444,12 @@ function MateBubble({
     [confirm, managePanel, open, opened, page.revision, pending, saved, showForm, status],
   );
 
-  if (opened && autoClosing) setPhase('closing');
+  if (opened && search && seenAuth !== page.authRevision && page.authSignedOut) {
+    setPanel('auth');
+    setManageAuthRequired(true);
+  } else if (opened && autoClosing) {
+    setPhase('closing');
+  }
   if (manageDrafts.revision !== page.revision || manageDrafts.authRevision !== page.authRevision) {
     setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
   }
@@ -1426,12 +1432,13 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
         result: sameLink ? page.result : { status: 'unknown' },
         revision: page.revision + 1,
       }),
-    handleAuthChange: () =>
+    handleAuthChange: (authSignedOut: boolean) =>
       updatePage({
         ...page,
         result: { status: 'unknown' },
         revision: page.revision + 1,
         authRevision: page.authRevision + 1,
+        authSignedOut,
       }),
     dispose() {
       inputEvents.abort();

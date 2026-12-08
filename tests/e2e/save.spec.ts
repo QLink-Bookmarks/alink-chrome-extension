@@ -301,6 +301,8 @@ test('keeps the focused button and draft through failure, prevents duplicate sav
       await expect(target).toBeDisabled();
     }
     await page.keyboard.press('Tab');
+    await expect(dialog(page).getByRole('button', { name: '링크 검색' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(busy).toBeFocused();
     await busy.dispatchEvent('click');
     await expect(head(page)).toHaveCSS('background-image', /saving-chain/);

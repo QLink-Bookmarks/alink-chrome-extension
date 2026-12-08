@@ -213,7 +213,8 @@ test('keeps every matching link in index order and restores keyboard focus throu
   await expectManageHeader(page);
   await expect(back(page)).toHaveCount(0);
   await expect(alink(page)).toHaveCount(0);
-  const buttons = dialog(page).getByRole('button');
+  const buttons = dialog(page).locator('.manage-list').getByRole('button');
+  const search = dialog(page).getByRole('button', { name: '링크 검색' });
   await expect(buttons).toHaveText([
     /🍳레시피12\.07 10:30/,
     /🍳레시피12\.07 09:15/,
@@ -225,7 +226,11 @@ test('keeps every matching link in index order and restores keyboard focus throu
   expect(mockApi.manageRequests).toEqual([]);
 
   await page.keyboard.press('Shift+Tab');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(buttons.first()).toBeFocused();
   await page.keyboard.press('Tab');
