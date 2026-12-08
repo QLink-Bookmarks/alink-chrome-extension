@@ -50,6 +50,32 @@ const notices = {
   unavailable: '이 페이지에는 메이트를 띄울 수 없어요',
   hidden: '메이트가 숨겨져 있어요',
 };
+const ariaShortcutKeys: Readonly<Record<string, string>> = {
+  '⌃': 'Control',
+  '⌥': 'Alt',
+  '⇧': 'Shift',
+  '⌘': 'Meta',
+  Ctrl: 'Control',
+  Search: 'Meta',
+  '←': 'ArrowLeft',
+  '→': 'ArrowRight',
+  '↑': 'ArrowUp',
+  '↓': 'ArrowDown',
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown',
+  '⇞': 'PageUp',
+  '⇟': 'PageDown',
+  'Page Up': 'PageUp',
+  'Page Down': 'PageDown',
+  '↖': 'Home',
+  '↗': 'Home',
+  '↘': 'End',
+  '↙': 'End',
+  Comma: ',',
+  Period: '.',
+};
 type Notice = keyof typeof notices;
 
 async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | undefined> {
@@ -467,8 +493,15 @@ function Popup() {
     void browser.commands
       .getAll()
       .then((commands) => {
-        if (active)
-          setSearchShortcut(commands.find(({ name }) => name === 'search-links')?.shortcut);
+        const shortcut = commands.find(({ name }) => name === 'search-links')?.shortcut;
+        if (!active || !shortcut) return;
+        setSearchShortcut(
+          shortcut
+            .replace(/[⌃⌥⇧⌘]/g, '$&+')
+            .split('+')
+            .map((key) => ariaShortcutKeys[key] ?? key)
+            .join('+'),
+        );
       })
       .catch(() => undefined);
     return () => {

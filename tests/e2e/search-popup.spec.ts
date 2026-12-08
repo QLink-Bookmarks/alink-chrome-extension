@@ -68,12 +68,7 @@ test('restores the popup save draft and search opener with Escape and Back', asy
   const memo = popup.getByRole('textbox', { name: '메모' });
   const action = popup.getByRole('textbox', { name: '액션' });
   await expect(opener(popup)).toBeVisible();
-  const service = await worker(context);
-  const commands = await service.evaluate(() => chrome.commands.getAll());
-  await expect(opener(popup)).toHaveAttribute(
-    'aria-keyshortcuts',
-    commands.find(({ name }) => name === 'search-links')!.shortcut!,
-  );
+  await expect(opener(popup)).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+F');
   await title.fill('수정한 제목');
   await popup.getByRole('button', { name: '폴더, 미분류' }).click();
   await popup.getByRole('option', { name: folder.name }).click();
