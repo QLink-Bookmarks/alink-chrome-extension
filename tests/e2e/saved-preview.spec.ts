@@ -144,21 +144,38 @@ test('renders summary counts, the representative link and both management entrie
   ]);
   mockApi.indexDatasets.set('A', { links: [other, representative], folders: [folder] });
   await signIn(context, extensionId);
-  await setPreview(context, { actions: true, memo: true });
   await page.goto(fixture);
+  const header = head(page);
+  const headerOffsets = () =>
+    header.evaluate((row) => {
+      const dot = row.querySelector('.saved-preview-dot')!.getBoundingClientRect();
+      const titleText = document.createRange();
+      titleText.selectNodeContents(row.querySelector('.saved-preview-title')!);
+      const folder = row.querySelector('.saved-preview-more')!.getBoundingClientRect();
+      const style = getComputedStyle(row);
+      const innerRight =
+        row.getBoundingClientRect().right -
+        Number.parseFloat(style.borderRightWidth) -
+        Number.parseFloat(style.paddingRight);
+      return {
+        titleGap: titleText.getBoundingClientRect().left - dot.right,
+        folder: folder.right - innerRight,
+      };
+    });
+  await expect(preview(page)).toHaveAttribute('data-shape', 'line');
+  await expect(header.locator('.saved-preview-title')).toHaveText('Link 2');
+  await expect(header.locator('.saved-preview-more')).toHaveText('외 1개');
+  const line = await headerOffsets();
+
+  await setPreview(context, { actions: true, memo: true });
   await expect(preview(page)).toHaveCSS('width', '260px');
   await expect(preview(page)).toHaveAttribute('data-shape', 'card');
-  const header = head(page);
   await expect(header.locator('.saved-preview-title')).toHaveText('Link 2');
   await expect(header.locator('.saved-preview-name')).toHaveText('레시피');
   await expect(header.locator('.saved-preview-more')).toHaveText('외 1개');
-  const row = (await header.boundingBox())!;
-  const title = (await header.locator('.saved-preview-title').boundingBox())!;
-  const emoji = (await header.locator('.saved-preview-emoji').boundingBox())!;
-  const more = (await header.locator('.saved-preview-more').boundingBox())!;
-  expect(title.x - row.x).toBe(19);
-  expect(emoji.x - title.x - title.width).toBeCloseTo(4);
-  expect(row.x + row.width - more.x - more.width).toBeCloseTo(7);
+  const card = await headerOffsets();
+  expect(Math.abs(card.titleGap - line.titleGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(card.folder)).toBeLessThanOrEqual(1);
   await expect(actionButton(page)).toMatchAriaSnapshot(
     '- button "액션 보기, 액션 2개, 임박 1개, 기한 지남 1개"',
   );
@@ -210,12 +227,16 @@ test('keeps every action in the list, wraps titles, and uses the schedule line o
   todos[1]!.title = '가'.repeat(48);
   todos[2]!.title = `https://example.com/${'a'.repeat(70)}`;
   Object.assign(todos[3]!, { repeatDays: daily, repeatTime: '09:00', repeatUntil: '2099-12-12' });
-  mockApi.indexDatasets.set('A', { links: [withDetail(1, todos)], folders: [] });
+  const link = withDetail(1, todos);
+  link.detail.title = savedTitle.repeat(3);
+  mockApi.indexDatasets.set('A', { links: [link], folders: [] });
   await signIn(context, extensionId);
   await setPreview(context, { actions: true, actionsStyle: 'titles' });
   await page.goto(fixture);
-  await expect(head(page).locator('.saved-preview-title')).toHaveText(savedTitle);
-  await expect(head(page).locator('.saved-preview-title')).toHaveCSS('text-overflow', 'ellipsis');
+  const linkTitle = head(page).locator('.saved-preview-title');
+  await expect(linkTitle).toHaveText(link.detail.title);
+  await expect(linkTitle).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await linkTitle.evaluate((title) => title.scrollWidth > title.clientWidth)).toBe(true);
   await expect(checks(page)).toHaveCount(9);
   await expect(actionList(page).getByRole('listitem')).toHaveCount(9);
   const ordered = [...todos.slice(1, 8), todos[0]!, todos[8]!];
