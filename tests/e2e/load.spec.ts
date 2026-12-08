@@ -20,11 +20,9 @@ test('registers the extension service worker and loads popup and options', async
   for (const path of ['popup.html', 'options.html']) {
     const response = await page.goto(`chrome-extension://${extensionId}/${path}`);
     expect(response?.ok()).toBe(true);
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-accent',
-      path === 'popup.html' ? 'pink' : 'gray',
-    );
-    if (path === 'options.html') await expect(page.locator('#root')).toBeEmpty();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'pink');
+    if (path === 'options.html')
+      await expect(page.getByRole('heading', { name: '메이트' })).toBeVisible();
     else await expect(page.locator('main')).toHaveCSS('width', '320px');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
