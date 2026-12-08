@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Extension checks, builds and Chromium tests
+  verify:
+    name: Extension static checks and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,9 +28,55 @@ jobs:
       - run: bun run lint
       - run: bun run format:check
       - run: bun run test:unit
+
+  e2e:
+    name: Chromium E2E (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - run: bunx --no-install playwright install --with-deps chromium
       - run: bun run build:e2e
       - run: bun run build:dev
       - run: bun run build
       - run: bun run check:bundle
-      - run: bun run test:e2e
+      - name: Run Chromium E2E shard
+        shell: bash
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: output/playwright-report
+        run: |
+          mkdir -p output/logs
+          bun run test:e2e --shard=${{ matrix.shard }}/2 --reporter=list,html 2>&1 | tee output/logs/playwright.log
+      - name: Upload Chromium E2E results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: chromium-e2e-${{ matrix.shard }}
+          path: |
+            output/playwright-report/
+            output/logs/playwright.log
+
+  checks:
+    name: Extension checks, builds and Chromium tests
+    needs: [verify, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check verification and shard results
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: test "$VERIFY_RESULT" = success && test "$E2E_RESULT" = success
