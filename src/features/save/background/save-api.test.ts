@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { saveLink, type SaveLinkRequest } from '../messages';
-import { createSavedLink, getSaveFolders, getSaveProviders } from './save-api';
+import { createSavedLink, getAiDefault, getSaveFolders, getSaveProviders } from './save-api';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/api-client', () => ({ apiRequest: request }));
@@ -211,3 +211,89 @@ it('sends null for a blank memo and the endpoint-specific empty action value', a
     ],
   ]);
 });
+
+const aiDefaultProviderModels = [
+  {
+    providerId: 2,
+    providerType: 'OPENAI',
+    models: [
+      { id: 12, model: 'second', priority: 2, userProviderId: 20 },
+      { id: 13, model: 'unregistered', priority: 0, userProviderId: null },
+      { id: 11, model: 'first', priority: 1, userProviderId: 20 },
+    ],
+  },
+  {
+    providerId: 3,
+    providerType: 'GEMINI',
+    models: [{ id: 21, model: 'unregistered', priority: 1 }],
+  },
+  {
+    providerId: 4,
+    providerType: 'CLAUDE',
+    models: [{ id: 31, model: 'other provider', priority: 1, userProviderId: 40 }],
+  },
+];
+
+it('groups registered providers, sorts compatible models and leaves a missing default unselected', async () => {
+  request.mockResolvedValueOnce(aiDefaultProviderModels).mockResolvedValueOnce({
+    ai: { defaultProvider: { id: null }, defaultModel: { id: 12 } },
+  });
+
+  await expect(getAiDefault()).resolves.toEqual({
+    providerId: null,
+    modelId: null,
+    providers: [
+      {
+        providerId: 2,
+        providerType: 'OPENAI',
+        label: 'OpenAI',
+        models: [
+          { id: 11, model: 'first' },
+          { id: 12, model: 'second' },
+        ],
+      },
+      {
+        providerId: 4,
+        providerType: 'CLAUDE',
+        label: 'Claude',
+        models: [{ id: 31, model: 'other provider' }],
+      },
+    ],
+  });
+});
+
+it.each([
+  [{ models: [] }, { ai: { defaultProvider: {}, defaultModel: {} } }],
+  [aiDefaultProviderModels, {}],
+  [aiDefaultProviderModels, { ai: { defaultProvider: { id: '2' }, defaultModel: {} } }],
+  [
+    [{ providerId: 2, providerType: 'OPENAI', models: [{ id: 1 }] }],
+    { ai: { defaultProvider: {}, defaultModel: {} } },
+  ],
+])(
+  'rejects unsupported provider or account settings response shapes',
+  async (providers, settings) => {
+    request.mockResolvedValueOnce(providers).mockResolvedValueOnce(settings);
+    await expect(getAiDefault()).rejects.toThrow();
+  },
+);
+
+it.each([
+  [12, 12],
+  [13, 11],
+  [31, 11],
+  [null, 11],
+])(
+  'uses the saved model %s for the default provider when compatible',
+  async (modelId, expected) => {
+    request.mockResolvedValueOnce(aiDefaultProviderModels).mockResolvedValueOnce({
+      ai: { defaultProvider: { id: 2 }, defaultModel: { id: modelId } },
+    });
+    const providers = await getSaveProviders();
+    expect(providers.find(({ isDefault }) => isDefault)).toMatchObject({
+      key: 'OPENAI',
+      modelId: expected,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  },
+);
