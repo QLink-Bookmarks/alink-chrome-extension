@@ -231,11 +231,13 @@ test.describe('initial session check', () => {
   test('shows settings and hide while sign-in status is being checked', async ({ page }) => {
     await visit(page);
     await mate(page).click();
+    await expect(dialog(page)).toBeFocused();
     await expect(dialog(page).getByText(checking)).toHaveCount(1);
     await expect(rail(page).getByRole('button')).toHaveCount(2);
     await expect(settings(page)).toBeVisible();
     await expect(hide(page)).toBeVisible();
     await expect(login(page)).toBeVisible();
+    await expect(login(page)).toBeFocused();
     await expect(search(page)).toHaveCount(0);
   });
 });

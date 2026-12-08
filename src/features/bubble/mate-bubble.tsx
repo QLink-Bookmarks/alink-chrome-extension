@@ -139,7 +139,7 @@ function bubbleFocusTarget(element: HTMLElement) {
   return (
     element.querySelector<HTMLElement>('[data-manage-focus]') ??
     element.querySelector<HTMLElement>('[aria-busy="true"], [data-save-title]:not(:disabled)') ??
-    element.querySelector('button') ??
+    element.querySelector('.mate-bubble-scroll button') ??
     element
   );
 }
