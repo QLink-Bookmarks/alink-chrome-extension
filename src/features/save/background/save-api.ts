@@ -14,7 +14,7 @@ interface ProviderModels {
 }
 
 interface UserSettings {
-  ai?: { defaultProvider?: { id?: number | null } };
+  ai?: { defaultProvider?: { id?: number | null }; defaultModel?: { id?: number | null } };
 }
 
 const providerLabels = new Map([
@@ -49,10 +49,16 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
     apiRequest<ProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
     apiRequest<UserSettings>('/api/users/me/settings').catch(() => undefined),
   ]);
+  const defaultProviderId = settings?.ai?.defaultProvider?.id;
+  const defaultModelId = settings?.ai?.defaultModel?.id;
   const available = providers.flatMap(({ providerId, providerType, models }) => {
-    const model = [...models]
-      .sort((left, right) => left.priority - right.priority)
-      .find((entry) => entry.userProviderId != null);
+    const compatibleModels = models.filter(({ userProviderId }) => userProviderId != null);
+    const defaultModel =
+      providerId === defaultProviderId
+        ? compatibleModels.find(({ id }) => id === defaultModelId)
+        : undefined;
+    const model =
+      defaultModel ?? compatibleModels.sort((left, right) => left.priority - right.priority)[0];
     if (model?.userProviderId == null) return [];
     return [
       {
@@ -67,7 +73,6 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
       },
     ];
   });
-  const defaultProviderId = settings?.ai?.defaultProvider?.id;
   const defaultIndex =
     defaultProviderId == null
       ? 0
