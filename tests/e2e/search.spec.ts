@@ -608,6 +608,45 @@ test('reopens with fresh results after a background save and after editing the s
   }
 });
 
+test('keeps the search keyword and results when switching tabs and returning', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  mockApi.searchPages.set('여행', [
+    { contents: [result(1, '여행 계획')], hasNext: false, nextCursor: null },
+  ]);
+  await signIn(context, extensionId);
+  const other = await context.newPage();
+  await visit(page);
+  await command(page);
+  await input(page).fill('여행');
+  await expect(options(page)).toHaveAccessibleName('여행 계획');
+
+  const cdp = await context.newCDPSession(page);
+  let extensionWorld: number | undefined;
+  cdp.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.origin === `chrome-extension://${extensionId}`) extensionWorld = context.id;
+  });
+  await cdp.send('Runtime.enable');
+  expect(extensionWorld).toBeDefined();
+  async function setHidden(hidden: boolean) {
+    await cdp.send('Runtime.evaluate', {
+      contextId: extensionWorld,
+      expression: `Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));`,
+    });
+  }
+
+  await other.bringToFront();
+  await setHidden(true);
+  await page.bringToFront();
+  await setHidden(false);
+
+  await expect(input(page)).toHaveValue('여행');
+  await expect(options(page)).toHaveAccessibleName('여행 계획');
+});
+
 test('discards search after outside, mate, navigation and fullscreen dismissal', async ({
   page,
   context,
