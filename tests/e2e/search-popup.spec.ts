@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
+  checking,
   expect,
   login,
   mockOrigin,
@@ -101,6 +102,16 @@ test('restores the popup save draft and search opener with Escape and Back', asy
   await expect(opener(popup)).toHaveCount(0);
 });
 
+test.describe('while checking the session', () => {
+  test.use({ initialRefresh: { delay: 1200 } });
+
+  test('keeps the search opener out of the loading popup', async ({ context, extensionId }) => {
+    const popup = await openPopup(context, extensionId);
+    await expect(popup.getByRole('status')).toHaveText(checking);
+    await expect(opener(popup)).toHaveCount(0);
+  });
+});
+
 test('shows the search opener at the management root and returns to the same menu', async ({
   context,
   extensionId,
@@ -130,7 +141,6 @@ test('shows the search opener at the management root and returns to the same men
   try {
     popup = await openPopup(context, extensionId);
     await expect(popup.getByRole('status')).toHaveText('저장 여부를 확인하고 있어요');
-    await expect(opener(popup)).toHaveCount(0);
   } finally {
     indexReady.resolve();
   }
@@ -246,12 +256,14 @@ test('consumes the shortcut fallback and opens a search result next to the activ
   await inspector.goto(`chrome-extension://${extensionId}/options.html`);
   await page.bringToFront();
   const service = await worker(context);
-  await service.evaluate(async () => {
+  const origin = await service.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) throw new Error('The source tab is missing');
     const command = chrome.commands.onCommand as typeof chrome.commands.onCommand & {
       dispatch(command: string, target: typeof tab): void;
     };
     command.dispatch('search-links', tab);
+    return tab;
   });
   await expect
     .poll(() =>
@@ -321,7 +333,6 @@ test('consumes the shortcut fallback and opens a search result next to the activ
     .poll(() => inspector.evaluate(() => chrome.extension.getViews({ type: 'popup' }).length))
     .toBe(0);
   const tabs = await service.evaluate(() => chrome.tabs.query({ currentWindow: true }));
-  const origin = tabs.find(({ url }) => url === page.url())!;
   const destinations = tabs.filter(({ url }) => url === savedUrl);
   expect(destinations).toHaveLength(1);
   expect(destinations[0]).toMatchObject({
