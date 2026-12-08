@@ -192,6 +192,24 @@ test('shows hidden and unsupported strips independently of the auth panel', asyn
   await expect(login(unavailable)).toBeVisible();
 });
 
+test('restores a hidden site from the signed-out popup', async ({ page, context, extensionId }) => {
+  const service = await worker(context);
+  await service.evaluate(() =>
+    chrome.storage.sync.set({ 'settings.mate.hiddenSites': ['localhost'] }),
+  );
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  await expect(login(popup)).toBeVisible();
+  const notice = popup.locator('.popup-panel > .popup-hidden-site:first-child');
+  await expect(notice).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
+  await expect(mate(page)).toHaveCount(0);
+  await notice.getByRole('button', { name: '다시 보이기' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(login(popup)).toBeVisible();
+  await expect(mate(page)).toBeVisible();
+});
+
 test('keeps the hidden-site notice on write failure and restores only the current site', async ({
   page,
   context,
@@ -814,6 +832,37 @@ test('shows only the cannot-save panel on restricted tabs', async ({ context, ex
       await page.close();
     });
   }
+});
+
+test('restores a hidden site from the cannot-save popup', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await signIn(context, extensionId);
+  const key = 'settings.mate.hiddenSites';
+  const service = await worker(context);
+  await service.evaluate(
+    (key) => chrome.storage.sync.set({ [key]: ['localhost', 'example.com'] }),
+    key,
+  );
+  const pdf = `${mockOrigin}/fixture/popup.pdf`;
+  await context.route(pdf, (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' }),
+  );
+  await page.goto(pdf, { waitUntil: 'domcontentloaded' });
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const heading = popup.getByRole('heading', { name: '이 페이지는 저장할 수 없어요' });
+  await expect(heading).toBeVisible();
+  const notice = popup.locator('.popup-panel > .popup-hidden-site:first-child');
+  await expect(notice).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
+  await notice.getByRole('button', { name: '다시 보이기' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(heading).toBeVisible();
+  expect(await service.evaluate((key) => chrome.storage.sync.get(key), key)).toEqual({
+    [key]: ['example.com'],
+  });
 });
 
 test.describe('slow or failed refresh', () => {
