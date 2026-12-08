@@ -192,22 +192,42 @@ test('shows hidden and unsupported strips independently of the auth panel', asyn
   await expect(login(unavailable)).toBeVisible();
 });
 
-test('restores a hidden site from the signed-out popup', async ({ page, context, extensionId }) => {
+test('restores a hidden site from the signed-out popup without access to the tab URL', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const url = 'https://www.hidden-site.test/popup-save';
+  await page.route(url, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Hidden site</title>' }),
+  );
+  await page.goto(url);
+  await expect(mate(page)).toBeVisible();
   const service = await worker(context);
   await service.evaluate(() =>
-    chrome.storage.sync.set({ 'settings.mate.hiddenSites': ['localhost'] }),
+    chrome.storage.sync.set({ 'settings.mate.hiddenSites': ['hidden-site.test', 'example.com'] }),
   );
-  await page.goto(fixture);
+  await expect(mate(page)).toHaveCount(0);
   await page.bringToFront();
   const popup = await openPopup(context, extensionId);
+  const tab = await popup.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return { id: tab?.id, url: tab?.url };
+  });
+  expect(tab.id).toEqual(expect.any(Number));
+  expect(tab.url).toBeUndefined();
   await expect(login(popup)).toBeVisible();
   const notice = popup.locator('.popup-panel > .popup-hidden-site:first-child');
   await expect(notice).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
-  await expect(mate(page)).toHaveCount(0);
   await notice.getByRole('button', { name: '다시 보이기' }).click();
   await expect(notice).toHaveCount(0);
   await expect(login(popup)).toBeVisible();
   await expect(mate(page)).toBeVisible();
+  expect(
+    await service.evaluate(() => chrome.storage.sync.get('settings.mate.hiddenSites')),
+  ).toEqual({
+    'settings.mate.hiddenSites': ['example.com'],
+  });
 });
 
 test('keeps the hidden-site notice on write failure and restores only the current site', async ({

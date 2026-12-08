@@ -108,7 +108,9 @@ export function toAriaKeyShortcut(shortcut: string | undefined): string | undefi
   return [...modifiers, key].join('+');
 }
 
-async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | undefined> {
+async function checkMate(
+  tab: Browser.tabs.Tab | undefined,
+): Promise<{ notice?: Notice; hiddenHost?: string } | undefined> {
   if (tab?.id === undefined) return;
   let timer: number | undefined;
   try {
@@ -116,14 +118,15 @@ async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | un
       timer = window.setTimeout(resolve, 1000);
     });
     const answer = await Promise.race<MatePingResponse | undefined>([
-      browser.tabs.sendMessage(tab.id, { type: matePing }),
+      browser.tabs.sendMessage(tab.id, { type: matePing }, { frameId: 0 }),
       timeout,
     ]);
-    if (tab.status !== 'loading' && answer?.mounted === false && answer.reason === 'hidden') {
-      return 'hidden';
+    if (answer?.mounted === false) {
+      if (answer.reason === 'site-hidden') return { hiddenHost: answer.host };
+      if (answer.reason === 'hidden' && tab.status !== 'loading') return { notice: 'hidden' };
     }
   } catch {
-    if (tab.status === 'complete') return 'unavailable';
+    if (tab.status === 'complete') return { notice: 'unavailable' };
   } finally {
     window.clearTimeout(timer);
   }
@@ -480,7 +483,7 @@ function SavePanel({
 
 function Popup() {
   const { status, checkFailed, recheck } = useAuthState();
-  const [notice, setNotice] = useState<Notice>();
+  const [mateStatus, setMateStatus] = useState<Awaited<ReturnType<typeof checkMate>>>();
   const [tab, setTab] = useState<Browser.tabs.Tab | null>();
   const [authRevision, setAuthRevision] = useState(0);
   const [startSearch, setStartSearch] = useState<boolean>();
@@ -493,7 +496,8 @@ function Popup() {
   );
   const [assets, setAssets] = useState<MateAssets>();
   const [hiddenSites, setHiddenSites] = useState<string[]>([]);
-  const host = tab?.url && siteHost(tab.url);
+  const notice = mateStatus?.notice;
+  const host = (tab?.url ? siteHost(tab.url) : undefined) ?? mateStatus?.hiddenHost;
   const siteHidden = !!host && hiddenSites.includes(host);
 
   if (status === 'signed-out' && startSearch) setStartSearch(false);
@@ -577,7 +581,7 @@ function Popup() {
             .catch(() => undefined);
         }
         const next = await checkMate(tab);
-        if (active) setNotice(next);
+        if (active) setMateStatus(next);
       })
       .catch(() => {
         if (active) setTab(null);
