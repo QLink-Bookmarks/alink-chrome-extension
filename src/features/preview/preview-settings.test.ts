@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readPreviewSettings } from './preview-settings';
+import { readPreviewSettings, type PreviewSettings } from './preview-settings';
 
 describe('readPreviewSettings', () => {
   it('defaults to a visible title and folder with actions and memo off', () => {
     expect(readPreviewSettings({})).toEqual({
       visible: true,
       title: true,
-      folder: true,
+      folderStyle: 'always',
       actions: false,
       memo: false,
       actionsStyle: 'summary',
@@ -27,8 +27,26 @@ describe('readPreviewSettings', () => {
         'settings.preview.title': title,
         'settings.preview.folder': folder,
       }),
-    ).toMatchObject({ visible, title, folder, actions: false, memo: false });
+    ).toMatchObject({
+      visible,
+      title,
+      folderStyle: folder ? 'always' : 'off',
+      actions: false,
+      memo: false,
+    });
   });
+
+  it.each(['always', 'hover', 'off'] satisfies PreviewSettings['folderStyle'][])(
+    'prefers the explicit folder style %s over the legacy toggle',
+    (folderStyle) => {
+      expect(
+        readPreviewSettings({
+          'settings.preview.folder': folderStyle === 'off',
+          'settings.preview.folderStyle': folderStyle,
+        }).folderStyle,
+      ).toBe(folderStyle);
+    },
+  );
 
   it.each([
     ['summary', 'preview'],
@@ -58,7 +76,7 @@ describe('readPreviewSettings', () => {
     ).toEqual({
       visible: false,
       title: true,
-      folder: true,
+      folderStyle: 'always',
       actions: false,
       memo: true,
       actionsStyle: 'summary',

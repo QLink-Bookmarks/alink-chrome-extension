@@ -50,7 +50,7 @@ describe('SavedPreview', () => {
       <SavedPreview
         folder={folder}
         othersCount={1}
-        settings={{ ...defaultPreviewSettings, title, folder: showFolder }}
+        settings={{ ...defaultPreviewSettings, title, folderStyle: showFolder ? 'always' : 'off' }}
         shown
         authRevision={0}
         now={0}

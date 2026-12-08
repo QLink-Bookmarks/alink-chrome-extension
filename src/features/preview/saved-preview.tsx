@@ -32,6 +32,7 @@ interface SavedPreviewProps {
   othersCount: number;
   settings: PreviewSettings;
   shown: boolean;
+  inert?: boolean;
   tabIndex?: number;
   detail?: ManageLink;
   loading?: boolean;
@@ -347,6 +348,7 @@ export function SavedPreview({
   othersCount,
   settings,
   shown,
+  inert = false,
   tabIndex,
   detail,
   loading = false,
@@ -355,6 +357,11 @@ export function SavedPreview({
   now,
   onOpen,
 }: SavedPreviewProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const showFolder =
+    settings.folderStyle === 'always' ||
+    (settings.folderStyle === 'hover' && shown && (hovered || focused));
   const summary =
     settings.actions && settings.actionsStyle === 'summary' && detail
       ? summarizeTodos(detail.todos, now)
@@ -362,15 +369,15 @@ export function SavedPreview({
   const showActions = settings.actions && (loading || !!detail?.todos.length);
   const memo = settings.memo && detail?.memo?.trim() ? detail.memo : null;
   const showMemo = settings.memo && (loading || memo !== null);
-  const shape =
-    showActions || showMemo ? 'card' : settings.title || settings.folder ? 'line' : 'dot';
+  const shape = showActions || showMemo ? 'card' : settings.title || showFolder ? 'line' : 'dot';
   const folderName = folder.name ?? '미분류';
   const more = othersCount > 0 ? `외 ${othersCount}개` : '';
   const description = [
     '저장됨',
     folder.title,
-    `${folder.isShared ? '공유 폴더 ' : ''}${folderName}`,
-    more,
+    (showFolder || settings.folderStyle === 'off') &&
+      `${folder.isShared ? '공유 폴더 ' : ''}${folderName}`,
+    (showFolder || settings.folderStyle === 'off') && more,
   ]
     .filter(Boolean)
     .join(', ');
@@ -386,7 +393,13 @@ export function SavedPreview({
       data-surface="mate"
       data-shape={shape}
       data-shown={shown}
-      inert={!shown}
+      inert={inert || !shown}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
     >
       <button
         type="button"
@@ -402,11 +415,15 @@ export function SavedPreview({
             {shape === 'card' ? folder.title : previewTitle(folder.title)}
           </span>
         )}
-        {settings.folder && (
+        {showFolder && (
           <>
-            <span className="saved-preview-emoji" aria-hidden="true">
-              {folder.emoji ?? (folder.folderId === null ? '🗂️' : '📁')}
-            </span>
+            {settings.folderStyle === 'always' ? (
+              <span className="saved-preview-emoji" aria-hidden="true">
+                {folder.emoji ?? (folder.folderId === null ? '🗂️' : '📁')}
+              </span>
+            ) : (
+              settings.title && <span aria-hidden="true">·</span>
+            )}
             {folder.isShared && <Users className="saved-preview-shared" aria-hidden="true" />}
             <span className="saved-preview-name" dir="auto">
               {folderName}
