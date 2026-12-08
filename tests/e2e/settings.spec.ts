@@ -80,17 +80,19 @@ test('loads saved values after the skeletons without writing settings or renewin
   }, values);
 
   const readPage = await context.newPage();
-  await readPage.addInitScript(() => {
+  await readPage.addInitScript((themeKey) => {
+    let initialThemeRead = true;
     const wait = new Promise<void>((resolve) => {
       window.addEventListener('release-settings', () => resolve(), { once: true });
     });
     chrome.storage.sync.get = new Proxy(chrome.storage.sync.get, {
       async apply(target, receiver, args) {
-        await wait;
+        if (args[0] === themeKey && initialThemeRead) initialThemeRead = false;
+        else await wait;
         return Reflect.apply(target, receiver, args);
       },
     });
-  });
+  }, settingsKeys.theme);
   const priorRequests = mockApi.requests.length;
   await readPage.goto(options);
   await expect(readPage.locator('.settings-card[aria-busy="true"]')).toHaveCount(2);
@@ -168,6 +170,32 @@ test('defaults an invalid theme and updates the action default live across open 
   await expect(actionSwitch(page)).not.toBeChecked();
 });
 
+test('uses the saved theme from the first popup paint', async ({ page, context, extensionId }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await (
+    await worker(context)
+  ).evaluate((key) => chrome.storage.sync.set({ [key]: 'light' }), settingsKeys.theme);
+  await page.addInitScript(() => {
+    const documentTheme = new MutationObserver((records) => {
+      for (const { target, oldValue } of records) {
+        if (oldValue === 'dark' || (target as Element).getAttribute('data-theme') === 'dark') {
+          document.documentElement.dataset.paintedDark = 'true';
+        }
+      }
+    });
+    documentTheme.observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['data-theme'],
+    });
+  });
+  await page.goto(popupUrl(extensionId));
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.locator('html').getAttribute('data-painted-dark')).toBeNull();
+});
+
 test('rolls a failed write back quietly and preserves the previous theme in other tabs', async ({
   page,
   context,
@@ -217,15 +245,15 @@ test('shows the registered keycaps, supports unassigned commands and opens Chrom
   await page.evaluate((commands) => {
     chrome.commands.getAll = async () =>
       commands.map((command) => {
-        if (command.name === 'save-page') return { ...command, shortcut: '⌥⇧T' };
+        if (command.name === 'save-page') return { ...command, shortcut: '⌘⇧T' };
         if (command.name === 'save-link-under-cursor')
           return { ...command, shortcut: 'Alt+Shift+U' };
         return { ...command, shortcut: '' };
       });
     document.dispatchEvent(new Event('visibilitychange'));
   }, commands);
-  await expect(page.getByRole('img', { name: 'Alt+Shift+T' }).locator('kbd')).toHaveText([
-    '⌥',
+  await expect(page.getByRole('img', { name: 'Command+Shift+T' }).locator('kbd')).toHaveText([
+    '⌘',
     '⇧',
     'T',
   ]);
@@ -284,9 +312,10 @@ test('navigates the general settings by keyboard and draws outline focus only fo
   extensionId,
 }) => {
   await page.goto(optionsUrl(extensionId));
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
   const general = page.getByRole('link', { name: '일반' });
+  await expect(general).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await expect(general).toBeFocused();
   await expect(general).toHaveCSS('outline-width', '2px');
   await expect(general).toHaveCSS('outline-offset', '2px');

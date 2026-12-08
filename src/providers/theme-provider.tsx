@@ -18,9 +18,11 @@ export function ThemeProvider({
   accent = 'gray',
 }: ThemeProviderProps) {
   const [setting] = useSyncSetting(mode ? undefined : settingsKeys.theme, readThemeSetting);
+  const ready = mode !== undefined || setting !== undefined;
   const theme = mode ?? (setting === 'system' ? undefined : setting);
 
   useLayoutEffect(() => {
+    if (!ready) return;
     const preference = systemTheme();
     const syncTheme = () =>
       applyTheme(root, theme ?? (preference.matches ? 'dark' : 'light'), accent);
@@ -29,7 +31,7 @@ export function ThemeProvider({
       preference.addEventListener('change', syncTheme);
       return () => preference.removeEventListener('change', syncTheme);
     }
-  }, [root, theme, accent]);
+  }, [root, theme, accent, ready]);
 
-  return children;
+  return ready ? children : null;
 }

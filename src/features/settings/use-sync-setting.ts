@@ -27,12 +27,12 @@ export function useSyncSetting<T>(
     browser.storage.sync.onChanged.addListener(handleChange);
     void browser.storage.sync
       .get(key)
+      .catch(() => ({}))
       .then((values) => {
         if (!active || storageRevision > 0) return;
         stored = { value: read(values) };
         setValue(stored.value);
-      })
-      .catch(() => undefined);
+      });
 
     write.current = (next) => {
       if (!stored) return;

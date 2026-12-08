@@ -9,7 +9,7 @@ const readableKeys: Record<string, string> = {
   '⌃': 'Control',
   '⌥': 'Alt',
   '⇧': 'Shift',
-  '⌘': 'Meta',
+  '⌘': 'Command',
   '←': 'ArrowLeft',
   '→': 'ArrowRight',
   '↑': 'ArrowUp',
