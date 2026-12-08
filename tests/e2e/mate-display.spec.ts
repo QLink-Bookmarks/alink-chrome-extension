@@ -269,7 +269,7 @@ test('keeps a hidden site across browser restarts', async ({ build }, testInfo) 
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
     try {
-      const [page] = context.pages();
+      const page = context.pages()[0] ?? (await context.newPage());
       if (firstRun) await hiddenSites(context, ['localhost']);
       await page.goto(fixture);
       await expect
