@@ -64,18 +64,11 @@
   background: hsl(var(--popover));
 }
 
-.settings-ai-options [role='group'] + [role='group'] {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid hsl(var(--border-soft));
-}
-
-.settings-ai-options [role='group'] > span {
+.settings-ai-models {
   display: block;
-  padding: 4px 8px;
   color: hsl(var(--muted-foreground));
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .settings-ai-options [role='option'] {

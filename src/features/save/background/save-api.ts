@@ -14,7 +14,7 @@ interface ProviderModels {
 }
 
 interface UserSettings {
-  ai?: { defaultProvider?: { id?: number | null }; defaultModel?: { id?: number | null } };
+  ai?: { defaultProvider?: { id?: number | null } };
 }
 
 const providerLabels = new Map([
@@ -72,14 +72,9 @@ function getCompatibleProviders(providers: ProviderModels[]) {
 export async function getSaveProviders(): Promise<SaveProvider[]> {
   const [providers, settings] = await getAiProviderSettings({ ignoreSettingsError: true });
   const defaultProviderId = settings?.ai?.defaultProvider?.id;
-  const defaultModelId = settings?.ai?.defaultModel?.id;
   const available = getCompatibleProviders(providers).flatMap(
     ({ providerId, providerType, label, models }) => {
-      const defaultModel =
-        providerId === defaultProviderId
-          ? models.find(({ id }) => id === defaultModelId)
-          : undefined;
-      const model = defaultModel ?? models[0];
+      const model = models[0];
       if (model?.userProviderId == null) return [];
       return [
         {
@@ -110,12 +105,10 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
 
 export async function getAiDefault() {
   const [response, settings] = await getAiProviderSettings();
-  const { defaultProvider, defaultModel } = settings?.ai ?? {};
+  const defaultProvider = settings?.ai?.defaultProvider;
   if (
     !defaultProvider ||
-    !defaultModel ||
-    (defaultProvider.id != null && !Number.isSafeInteger(defaultProvider.id)) ||
-    (defaultModel.id != null && !Number.isSafeInteger(defaultModel.id))
+    (defaultProvider.id != null && !Number.isSafeInteger(defaultProvider.id))
   ) {
     throw new Error('Invalid AI settings response');
   }
@@ -126,8 +119,7 @@ export async function getAiDefault() {
     ...provider,
     models: models.map(({ id, model }) => ({ id, model })),
   }));
-  const providerId = defaultProvider.id ?? null;
-  return { providers, providerId, modelId: providerId === null ? null : (defaultModel.id ?? null) };
+  return { providers, providerId: defaultProvider.id ?? null };
 }
 
 export async function updateAiDefault(providerId: number, modelId: number): Promise<void> {

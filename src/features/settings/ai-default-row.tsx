@@ -46,9 +46,9 @@ export function useUpdateAiDefaultMutation() {
       if (!result?.ok) throw new Error('AI default update failed');
       return previous;
     },
-    onSuccess: (previous, selection) => {
+    onSuccess: (previous, { providerId }) => {
       client.setQueryData<AiDefaultResult>(aiDefaultKey, (current) =>
-        current === previous && current?.status === 'ok' ? { ...current, ...selection } : current,
+        current === previous && current?.status === 'ok' ? { ...current, providerId } : current,
       );
     },
   });
@@ -88,16 +88,10 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
   }
   if (result.status !== 'ok' || !providers.length) return null;
 
-  const selection = pending ?? result;
-  const choices = providers.flatMap(({ providerId, label, models }) =>
-    models.map(({ id: modelId, model }) => ({ providerId, modelId, model, label })),
+  const selectedIndex = providers.findIndex(
+    ({ providerId }) => providerId === (pending ?? result).providerId,
   );
-  const selectedIndex = choices.findIndex(
-    ({ providerId, modelId }) =>
-      providerId === selection.providerId && modelId === selection.modelId,
-  );
-  const current = choices[selectedIndex];
-  const display = current ? `${current.label} · ${current.model}` : undefined;
+  const display = providers[selectedIndex]?.label;
 
   function handleClose() {
     setActive(null);
@@ -105,10 +99,11 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
   }
 
   function handleSelect(index: number) {
-    const choice = choices[index];
+    const provider = providers[index];
+    const model = provider?.models[0];
     handleClose();
-    if (!pending && choice && index !== selectedIndex) {
-      onChange({ providerId: choice.providerId, modelId: choice.modelId });
+    if (!pending && provider && model && index !== selectedIndex) {
+      onChange({ providerId: provider.providerId, modelId: model.id });
     }
   }
 
@@ -118,17 +113,17 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     if (key === 'ArrowUp' || key === 'ArrowDown') {
       event.preventDefault();
       const step = key === 'ArrowDown' ? 1 : -1;
-      const first = step === 1 ? 0 : choices.length - 1;
+      const first = step === 1 ? 0 : providers.length - 1;
       setActive(
         active === null
           ? selectedIndex === -1
             ? first
             : selectedIndex
-          : Math.max(0, Math.min(active + step, choices.length - 1)),
+          : Math.max(0, Math.min(active + step, providers.length - 1)),
       );
     } else if (open && (key === 'Home' || key === 'End')) {
       event.preventDefault();
-      setActive(key === 'Home' ? 0 : choices.length - 1);
+      setActive(key === 'Home' ? 0 : providers.length - 1);
     } else if (open && key === 'Escape') {
       event.preventDefault();
       handleClose();
@@ -140,7 +135,6 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     }
   }
 
-  let index = 0;
   return (
     <div
       className="settings-row settings-ai-default"
@@ -178,25 +172,22 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
           tabIndex={-1}
           className="settings-ai-options"
         >
-          {providers.map(({ providerId, label, models }) => (
-            <div key={providerId} role="group" aria-label={label}>
-              <span aria-hidden="true">{label}</span>
-              {models.map(({ id: modelId, model }) => {
-                const option = index++;
-                return (
-                  <div
-                    key={modelId}
-                    id={`${id}-${option}`}
-                    role="option"
-                    aria-selected={option === selectedIndex}
-                    data-active={option === active}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => handleSelect(option)}
-                  >
-                    {model}
-                  </div>
-                );
-              })}
+          {providers.map(({ providerId, label, models }, index) => (
+            <div
+              key={providerId}
+              id={`${id}-${index}`}
+              role="option"
+              aria-labelledby={`${id}-${index}-label`}
+              aria-describedby={`${id}-${index}-models`}
+              aria-selected={index === selectedIndex}
+              data-active={index === active}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => handleSelect(index)}
+            >
+              <span id={`${id}-${index}-label`}>{label}</span>
+              <span id={`${id}-${index}-models`} className="settings-ai-models">
+                {models.map(({ model }) => model).join(' · ')}
+              </span>
             </div>
           ))}
         </div>

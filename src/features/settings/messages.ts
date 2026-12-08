@@ -13,6 +13,5 @@ export type AiDefaultResult =
         models: { id: number; model: string }[];
       }[];
       providerId: number | null;
-      modelId: number | null;
     }
   | { status: 'signed-out' | 'error' };

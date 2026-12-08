@@ -241,7 +241,6 @@ it('groups registered providers, sorts compatible models and leaves a missing de
 
   await expect(getAiDefault()).resolves.toEqual({
     providerId: null,
-    modelId: null,
     providers: [
       {
         providerId: 2,
@@ -278,21 +277,16 @@ it.each([
   },
 );
 
-it.each([
-  [12, 12],
-  [13, 11],
-  [31, 11],
-  [null, 11],
-])(
-  'uses the saved model %s for the default provider when compatible',
-  async (modelId, expected) => {
+it.each([12, 13, 31, null])(
+  'uses the default provider’s first compatible model with account model %s',
+  async (modelId) => {
     request.mockResolvedValueOnce(aiDefaultProviderModels).mockResolvedValueOnce({
       ai: { defaultProvider: { id: 2 }, defaultModel: { id: modelId } },
     });
     const providers = await getSaveProviders();
     expect(providers.find(({ isDefault }) => isDefault)).toMatchObject({
       key: 'OPENAI',
-      modelId: expected,
+      modelId: 11,
     });
     expect(request).toHaveBeenCalledTimes(2);
   },
