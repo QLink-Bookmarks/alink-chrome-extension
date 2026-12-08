@@ -369,7 +369,7 @@ export default defineContentScript({
         removeMate();
       } else if (isSiteHidden()) {
         summoned = false;
-        if (!host || !previous.hiddenSites.includes(host)) hideMate(240);
+        if (host && !previous.hiddenSites.includes(host)) hideMate(240);
       } else if (displaySettings.display === 'always') {
         summoned = false;
         idle.dispose();

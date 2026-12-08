@@ -92,7 +92,6 @@ async function advanceTime(clock: CDPSession, budget: number) {
   );
   await clock.send('Emulation.setVirtualTimePolicy', { policy: 'advance', budget });
   await elapsed;
-  await clock.send('Emulation.setVirtualTimePolicy', { policy: 'advance' });
 }
 
 function savedLink(url: string, id: number) {
@@ -249,6 +248,7 @@ test('starts hidden on new documents and preserves a summon across a same-docume
     await advanceTime(clock, 31_000);
     await expect(mate(page)).toHaveCount(0);
   } finally {
+    await clock.send('Emulation.setVirtualTimePolicy', { policy: 'advance' });
     await clock.detach();
   }
   await send(page, 'mate/summon');
@@ -257,6 +257,47 @@ test('starts hidden on new documents and preserves a summon across a same-docume
   await send(page, 'mate/summon');
   await page.goto(`${mockOrigin}/fixture/links/other`);
   await expect.poll(() => send(page, 'mate/ping').catch(() => undefined)).toEqual(waiting);
+});
+
+test('keeps a hidden site across browser restarts', async ({ build }, testInfo) => {
+  const extension = resolve(`.output/chrome-mv3-${build}`);
+  const profile = testInfo.outputPath('hidden-site-profile');
+  for (const firstRun of [true, false]) {
+    const context = await chromium.launchPersistentContext(profile, {
+      channel: 'chromium',
+      headless: true,
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+    });
+    try {
+      const [page] = context.pages();
+      if (firstRun) await hiddenSites(context, ['localhost']);
+      await page.goto(fixture);
+      await expect
+        .poll(() => send(page, 'mate/ping').catch(() => undefined))
+        .toEqual({
+          mounted: false,
+          reason: 'site-hidden',
+        });
+      await expect(mate(page)).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('uses the default mate and display when the stored settings are invalid', async ({
+  page,
+  context,
+}) => {
+  await writeSettings(context, {
+    [settingsKeys.character]: 'unknown',
+    [settingsKeys.size]: 48,
+    [settingsKeys.display]: 'unknown',
+    [settingsKeys.hiddenSites]: ['http://localhost'],
+  });
+  await page.goto(fixture);
+  await expect(mate(page)).toBeVisible();
+  await expect(mate(page)).toHaveCSS('background-image', /a-pink\/32\/atlas\.png/);
 });
 
 for (const entry of ['save-page', 'save-link-under-cursor', 'menu-link', 'search-links'] as const) {
@@ -357,7 +398,8 @@ test('does not dismiss a summoned mate while a save is pending', async ({
   mockApi,
 }) => {
   const saving = Promise.withResolvers<void>();
-  mockApi.saveBehavior.beforeResponse = () => saving.promise;
+  mockApi.saveBehavior.beforeResponse = (url) =>
+    url.pathname === '/api/links' ? saving.promise : Promise.resolve();
   await signIn(context, extensionId);
   await display(context, 'summoned');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -368,17 +410,19 @@ test('does not dismiss a summoned mate while a save is pending', async ({
       mounted: false,
       reason: 'summoned',
     });
-  await enter(page, 'save-page');
-  await dialog(page).getByRole('button', { name: '저장', exact: true }).click();
-  await expect(stage(page)).toHaveAttribute('data-state', 'saving');
-  await page.locator('#section').hover();
   const clock = await context.newCDPSession(page);
   try {
+    await enter(page, 'save-page');
+    await dialog(page).getByRole('button', { name: '저장', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-state', 'saving');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await page.locator('#section').hover();
     await advanceTime(clock, 31_000);
     await expect(stage(page)).toHaveAttribute('data-state', 'saving');
     await expect(mate(page)).toBeVisible();
     saving.resolve();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(stage(page)).not.toHaveAttribute('data-state', 'saving');
     await advanceTime(clock, 31_000);
     await expect(mate(page)).toHaveCount(0);
   } finally {

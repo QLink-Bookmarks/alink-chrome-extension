@@ -5,21 +5,21 @@ interface IdleTimers {
 
 export function createSummonIdle(
   onIdle: () => void,
-  timers: IdleTimers = { set: setTimeout, clear: clearTimeout },
+  { set, clear: clearTimer }: IdleTimers = { set: setTimeout, clear: clearTimeout },
 ) {
   let running = false;
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function clear() {
-    if (timer !== undefined) timers.clear(timer);
+    if (timer !== undefined) clearTimer(timer);
     timer = undefined;
   }
 
   function touch() {
     clear();
     if (!running || held) return;
-    timer = timers.set(() => {
+    timer = set(() => {
       timer = undefined;
       running = false;
       onIdle();
