@@ -101,6 +101,10 @@ test('plays and interrupts the real poses without changing storage or another ta
   mockApi,
 }) => {
   const web = await context.newPage();
+  const auth = await context.newPage();
+  await auth.goto(`chrome-extension://${extensionId}/dev-auth.html`);
+  await expect(auth.getByRole('status')).toHaveText('로그인 안 됨');
+  await auth.close();
   await web.goto(fixture);
   await expect(mate(web)).toBeVisible();
   const originalMate = await mate(web).boundingBox();

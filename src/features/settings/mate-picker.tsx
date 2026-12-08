@@ -57,7 +57,7 @@ export function MatePicker({ character, onCharacterChange }: MatePickerProps) {
   const id = useId();
   return (
     <section className="settings-mate-picker" aria-labelledby={id}>
-      <h2 id={id}>메이트 고르기</h2>
+      <p id={id}>메이트 고르기</p>
       {character ? (
         <div className="settings-mate-tiles" role="radiogroup" aria-labelledby={id}>
           {families.map((family) => (

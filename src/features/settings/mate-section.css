@@ -233,7 +233,7 @@
   font-size: 12px;
 }
 
-.settings-mate-picker h2 {
+.settings-mate-picker > p {
   margin-bottom: 8px;
   font-size: 13px;
   font-weight: 700;
