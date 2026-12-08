@@ -1,6 +1,8 @@
+import { animations } from '../../../public/mates/characters/a-pink/32/manifest.json';
+import type { MateManifest } from '@/lib/mates/manifest';
 import type { MateAssets } from './assets';
 import mateCss from './mate.css?inline';
-import { createMateMotion, type HeadImage } from './motion';
+import { createMateMotion, type HeadImage, type LinkLook, type MateActivity } from './motion';
 import {
   clampDrag,
   closestPosition,
@@ -28,6 +30,15 @@ interface MatePressHandlers {
 
 const activityEvents = ['pointermove', 'pointerdown', 'wheel', 'scroll', 'keydown'] as const;
 const passiveCapture = { capture: true, passive: true };
+const errorDurationMs = animations.error.durationsMs.reduce(
+  (total, duration) => total + duration,
+  0,
+);
+
+export function circleDot(look: LinkLook, activity: MateActivity) {
+  if (activity === 'saving' || activity === 'error') return activity;
+  return look === 'folder' || look === 'no-folder' ? 'saved' : 'idle';
+}
 
 function setRect(style: CSSStyleDeclaration, rect: readonly number[], scale: number) {
   const [x, y, width, height] = rect.map((value) => value * scale);
@@ -64,6 +75,8 @@ export function mountMate(
   body.setAttribute('role', 'button');
   body.setAttribute('aria-label', '에이링크 메이트');
   body.tabIndex = 0;
+  const circle = document.createElement('span');
+  circle.className = 'mate-circle';
   const rays = document.createElement('div');
   rays.dataset.mateRays = '';
   rays.hidden = true;
@@ -87,22 +100,49 @@ export function mountMate(
   let placed = { x: 0, y: 0 };
   let placedViewport: ReturnType<typeof viewport>;
   let headImage: HeadImage = null;
-  const motion = createMateMotion(
-    assets.manifest,
-    reducedMotion.matches,
-    (state, nextFrame) => {
-      stage.dataset.state = state;
-      frame = nextFrame;
-      drawFrame();
-    },
-    (image) => {
-      if (headImage === image) return;
-      headImage = image;
-      drawHead();
-    },
-  );
+  let look: LinkLook = 'unknown';
+  let circleActivity: 'saving' | 'error' | null = null;
+  let errorTimer: ReturnType<typeof setTimeout> | undefined;
+  let heldPress = false;
+  let motion = assets.kind === 'sprite' ? startMotion(assets.manifest) : undefined;
+
+  function startMotion(manifest: MateManifest) {
+    return createMateMotion(
+      manifest,
+      reducedMotion.matches,
+      (state, nextFrame) => {
+        stage.dataset.state = state;
+        frame = nextFrame;
+        drawFrame();
+      },
+      (image) => {
+        if (headImage === image) return;
+        headImage = image;
+        drawHead();
+      },
+    );
+  }
+
+  function drawCircle() {
+    stage.dataset.state = pointer?.drag ? 'dragging' : (circleActivity ?? 'standing');
+    circle.dataset.dot = circleDot(look, circleActivity);
+  }
+
+  function setActivity(next: MateActivity) {
+    if (motion) {
+      motion.setActivity(next);
+      return;
+    }
+    clearTimeout(errorTimer);
+    circleActivity = next === 'saving' || next === 'error' ? next : null;
+    if (circleActivity === 'error') {
+      errorTimer = setTimeout(() => setActivity(null), errorDurationMs);
+    }
+    drawCircle();
+  }
 
   function drawFrame() {
+    if (assets.kind !== 'sprite') return;
     const current = assets.manifest.frames.find(({ index }) => index === frame);
     if (current) {
       body.style.backgroundPosition = `${-current.x * scale}px ${-current.y * scale}px`;
@@ -110,6 +150,7 @@ export function mountMate(
   }
 
   function drawHead() {
+    if (assets.kind !== 'sprite') return;
     rays.hidden = headImage !== 'hover-rays';
     head.hidden = headImage === null || !rays.hidden;
     head.style.backgroundImage =
@@ -131,7 +172,7 @@ export function mountMate(
     const fits = fitsViewport(area, stageSize);
     const hidden = !fits || document.fullscreenElement !== null;
     const paused = hidden || document.hidden;
-    motion.setPaused(paused);
+    motion?.setPaused(paused);
     if (paused) finishGesture();
     stage.hidden = hidden;
     if (fits) place(pointer?.drag ?? dockedPoint(position, area, stageSize));
@@ -140,21 +181,33 @@ export function mountMate(
   }
 
   function drawAssets() {
-    const { manifest, layout, atlas, hoverRays } = assets;
+    const { layout } = assets;
     dpr = devicePixelRatio;
-    scale = Math.max(1, Math.round(dpr)) / dpr;
+    scale = assets.kind === 'sprite' ? Math.max(1, Math.round(dpr)) / dpr : 1;
     stageSize = layout.stageSize * scale;
+    stage.dataset.kind = assets.kind;
     stage.style.width = `${stageSize}px`;
     stage.style.height = `${stageSize}px`;
-    setRect(body.style, layout.rects.body, scale);
-    setRect(rays.style, layout.rects.hoverRays, scale);
-    setRect(head.style, layout.rects.headBadge, scale);
-    body.style.backgroundImage = `url("${atlas}")`;
-    body.style.backgroundSize = `${manifest.atlasColumns * manifest.frameSize * scale}px ${manifest.atlasRows * manifest.frameSize * scale}px`;
-    rays.style.backgroundImage = `url("${hoverRays}")`;
-    rays.style.backgroundSize = '100% 100%';
-    drawFrame();
-    drawHead();
+    if (assets.kind === 'circle') {
+      setRect(body.style, [0, 0, stageSize, stageSize], scale);
+      body.style.backgroundImage = '';
+      rays.hidden = true;
+      head.hidden = true;
+      body.append(circle);
+      drawCircle();
+    } else {
+      circle.remove();
+      const { manifest, atlas, hoverRays } = assets;
+      setRect(body.style, layout.rects.body, scale);
+      setRect(rays.style, assets.layout.rects.hoverRays, scale);
+      setRect(head.style, assets.layout.rects.headBadge, scale);
+      body.style.backgroundImage = `url("${atlas}")`;
+      body.style.backgroundSize = `${manifest.atlasColumns * manifest.frameSize * scale}px ${manifest.atlasRows * manifest.frameSize * scale}px`;
+      rays.style.backgroundImage = `url("${hoverRays}")`;
+      rays.style.backgroundSize = '100% 100%';
+      drawFrame();
+      drawHead();
+    }
     updatePlacement();
   }
 
@@ -183,23 +236,23 @@ export function mountMate(
 
   function handleMotionChange() {
     if (reducedMotion.matches) stage.style.transition = '';
-    motion.setReducedMotion(reducedMotion.matches);
+    motion?.setReducedMotion(reducedMotion.matches);
   }
 
   function handleActivity(event: Event) {
-    if (event.isTrusted) motion.recordInput();
+    if (event.isTrusted) motion?.recordInput();
   }
 
   function handlePointerEnter(event: PointerEvent) {
     if (!event.isTrusted || event.pointerType === 'touch') return;
     hovered = true;
-    if (!pointer) motion.setInteraction(true, 'none');
+    if (!pointer) motion?.setInteraction(true, 'none');
   }
 
   function handlePointerLeave(event: PointerEvent) {
     if (!event.isTrusted || event.pointerType === 'touch') return;
     hovered = false;
-    if (!pointer) motion.setInteraction(false, 'none');
+    if (!pointer) motion?.setInteraction(false, 'none');
   }
 
   function handlePointerDown(event: PointerEvent) {
@@ -218,14 +271,15 @@ export function mountMate(
     window.addEventListener('pointerup', handlePointerUp, options);
     window.addEventListener('pointercancel', handlePointerCancel, options);
     window.addEventListener('blur', finishGesture, { signal: gesture.signal });
-    motion.setInteraction(hovered, 'pressed');
+    motion?.setInteraction(hovered, 'pressed');
   }
 
   function handlePointerMove(event: PointerEvent) {
     if (!event.isTrusted || pointer?.id !== event.pointerId) return;
     const dx = event.clientX - pointer.start.x;
     const dy = event.clientY - pointer.start.y;
-    if (!pointer.drag) {
+    const startingDrag = !pointer.drag;
+    if (startingDrag) {
       if (!reachedDragThreshold({ x: dx, y: dy })) return;
       onUnavailable();
       body.setPointerCapture(event.pointerId);
@@ -233,13 +287,14 @@ export function mountMate(
         ...passiveCapture,
         signal: gesture?.signal,
       });
-      motion.setInteraction(false, 'dragging');
+      motion?.setInteraction(false, 'dragging');
     }
     pointer.drag = clampDrag(
       { x: pointer.origin.x + dx, y: pointer.origin.y + dy },
       viewport(),
       stageSize,
     );
+    if (startingDrag && !motion) drawCircle();
     place(pointer.drag);
   }
 
@@ -260,7 +315,8 @@ export function mountMate(
       const area = viewport();
       if (fitsViewport(area, stageSize)) place(dockedPoint(position, area, stageSize));
     }
-    motion.setInteraction(hovered, 'none');
+    if (motion) motion.setInteraction(hovered, 'none');
+    else drawCircle();
     if (previous.drag) onPlacement();
   }
 
@@ -277,30 +333,35 @@ export function mountMate(
     const { start, origin, drag } = clearGesture()!;
     const delta = { x: event.clientX - start.x, y: event.clientY - start.y };
     if (!drag && !reachedDragThreshold(delta)) {
-      motion.setInteraction(hovered, 'none');
+      motion?.setInteraction(hovered, 'none');
       onPress('pointer');
       return;
     }
     const area = viewport();
     if (!fitsViewport(area, stageSize)) {
-      motion.setInteraction(false, 'none');
+      if (motion) motion.setInteraction(false, 'none');
+      else drawCircle();
       return;
     }
     const drop = clampDrag({ x: origin.x + delta.x, y: origin.y + delta.y }, area, stageSize);
     position = closestPosition(drop, area, stageSize);
     const target = dockedPoint(position, area, stageSize);
     const axis = position.edge === 'left' || position.edge === 'right' ? 'left' : 'top';
-    place(target, reducedMotion.matches ? '' : `${axis} 160ms ease-out`);
-    const [x, y, width, height] = assets.layout.rects.body;
-    const localX = event.clientX - target.x - x * scale;
-    const localY = event.clientY - target.y - y * scale;
-    hovered =
-      event.pointerType !== 'touch' &&
-      localX >= 0 &&
-      localY >= 0 &&
-      localX < width * scale &&
-      localY < height * scale;
-    motion.setInteraction(hovered, 'none', true);
+    place(target, motion && !reducedMotion.matches ? `${axis} 160ms ease-out` : '');
+    if (motion) {
+      const [x, y, width, height] = assets.layout.rects.body;
+      const localX = event.clientX - target.x - x * scale;
+      const localY = event.clientY - target.y - y * scale;
+      hovered =
+        event.pointerType !== 'touch' &&
+        localX >= 0 &&
+        localY >= 0 &&
+        localX < width * scale &&
+        localY < height * scale;
+      motion.setInteraction(hovered, 'none', true);
+    } else {
+      drawCircle();
+    }
     onMove(position);
     onPlacement();
   }
@@ -335,7 +396,8 @@ export function mountMate(
     body,
     getAnchor() {
       const [x, y, width, height] = assets.layout.rects.body;
-      const [headX, headY, headWidth, headHeight] = assets.layout.rects.headBadge;
+      const [headX, headY, headWidth, headHeight] =
+        assets.kind === 'sprite' ? assets.layout.rects.headBadge : assets.layout.rects.body;
       return {
         edge: position.edge,
         viewport: viewport(),
@@ -354,18 +416,41 @@ export function mountMate(
         },
       };
     },
-    setLinkLook: motion.setLinkLook,
-    setActivity: motion.setActivity,
+    setLinkLook(next: LinkLook) {
+      look = next;
+      if (motion) motion.setLinkLook(next);
+      else drawCircle();
+    },
+    setActivity,
     poseForPress(hold: boolean) {
-      motion.press(hold);
+      heldPress = hold;
+      motion?.press(hold);
     },
     releasePressPose() {
-      motion.release(hovered);
+      heldPress = false;
+      motion?.release(hovered);
     },
     setAssets(next: MateAssets) {
       finishGesture();
       assets = next;
-      motion.setManifest(next.manifest);
+      if (next.kind === 'sprite') {
+        if (motion) {
+          motion.setManifest(next.manifest);
+        } else {
+          clearTimeout(errorTimer);
+          motion = startMotion(next.manifest);
+          motion.setLinkLook(look);
+          if (heldPress) motion.press(true);
+          motion.setActivity(circleActivity);
+        }
+      } else if (motion) {
+        motion.dispose();
+        motion = undefined;
+        setActivity(
+          headImage === 'saving-chain' ? 'saving' : headImage === 'error' ? 'error' : null,
+        );
+        headImage = null;
+      }
       drawAssets();
     },
     setPosition(next: MatePosition) {
@@ -374,7 +459,8 @@ export function mountMate(
     },
     dispose() {
       clearGesture();
-      motion.dispose();
+      motion?.dispose();
+      clearTimeout(errorTimer);
       layoutResize.disconnect();
       mounted.abort();
     },
