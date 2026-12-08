@@ -268,6 +268,7 @@ test('drops a signed-out link entry on login and shows the login panel for the p
   await signIn(context, extensionId);
   await page.bringToFront();
   await expect(dialog(page)).toHaveCount(0);
+  await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await openCursorLink(page);
   await expect(title(page)).toHaveValue(articleTitle);
 });
