@@ -178,6 +178,12 @@ export function onAuthViewChange(listener: ViewListener): () => void {
   return () => viewListeners.delete(listener);
 }
 
+export async function peekAuthView(): Promise<AuthView> {
+  await initialize();
+  await transition;
+  return view();
+}
+
 export async function getAuthView(fresh?: true): Promise<AuthView> {
   await initialize();
   await transition;
