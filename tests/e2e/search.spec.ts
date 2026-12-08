@@ -620,12 +620,14 @@ test('keeps the search keyword and results when switching tabs and returning', a
   extensionId,
   mockApi,
 }) => {
+  mockApi.indexDatasets.set('A', { links: [storedLink(2, fixture)], folders: [] });
   mockApi.searchPages.set('여행', [
     { contents: [result(1, '여행 계획')], hasNext: false, nextCursor: null },
   ]);
   await signIn(context, extensionId);
   const other = await context.newPage();
   await visit(page);
+  await expect(mate(page)).toHaveAccessibleDescription('저장됨, 미분류');
   await command(page);
   await input(page).fill('여행');
   await expect(options(page)).toHaveAccessibleName('여행 계획');
