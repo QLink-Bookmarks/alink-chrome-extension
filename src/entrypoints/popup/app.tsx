@@ -28,11 +28,14 @@ import { createSaveDraft, SaveForm, type SaveDraft } from '@/features/save/save-
 import { SavedLiner, type SavedLinerFolder } from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
+import { searchPopupEntryKey, type SearchLink } from '@/features/search/messages';
+import { SearchPanel } from '@/features/search/search-panel';
 import {
   urlIndexChanged,
   urlIndexLookup,
   type UrlIndexResult,
 } from '@/features/url-index/messages';
+import { isHttpUrl } from '@/lib/url/normalize-url';
 import { linkDetailUrl } from '@/lib/web-origin';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
@@ -40,6 +43,7 @@ import '@/features/manage/manage-actions.css';
 import '@/features/manage/manage-panel.css';
 import '@/features/save/save-form.css';
 import '@/features/save/saved-liner.css';
+import '@/features/search/search-panel.css';
 
 const characterKey = 'settings.mate.character';
 const notices = {
@@ -102,10 +106,23 @@ interface SavePanelProps {
   hidden: boolean;
   portrait: ReactNode;
   popup: RefObject<HTMLElement | null>;
+  startSearch: boolean;
+  searchShortcut?: string;
+  onSearchEntry: () => void;
   onSignedOut: () => void;
 }
 
-function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: SavePanelProps) {
+function SavePanel({
+  tab,
+  authRevision,
+  hidden,
+  portrait,
+  popup,
+  startSearch,
+  searchShortcut,
+  onSearchEntry,
+  onSignedOut,
+}: SavePanelProps) {
   const tabId = tab?.id;
   const [page, setPage] = useState<SavePageInfoResult | null>();
   const [lookup, setLookup] = useState<UrlIndexResult>();
@@ -120,12 +137,17 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
     links: {},
   }));
   const [announcement, setAnnouncement] = useState('');
+  const [searchOpen, setSearchOpen] = useState(startSearch);
+  const [openCount, setOpenCount] = useState(startSearch ? 1 : 0);
   const currentLookup = useRef<UrlIndexResult>(undefined);
   const submitting = useRef(false);
   const mounted = useRef(true);
   const savedLine = useRef<HTMLDivElement>(null);
   const formScroll = useRef<HTMLDivElement>(null);
   const manage = useRef<ManagePanelHandle>(null);
+  const basePanel = useRef<HTMLDivElement>(null);
+  const restoreSearchFocus = useRef(false);
+  const openingSearchLink = useRef(false);
   const screen = savedFolder
     ? 'success'
     : manageUrl && !pending
@@ -135,8 +157,13 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
         : page && lookup && draft
           ? 'form'
           : 'loading';
+  const showingSearch = searchOpen && screen !== 'loading' && screen !== 'success';
   const options = useSaveOptionsQuery(screen === 'form', authRevision);
   const { mutateAsync } = useSaveLinkMutation();
+
+  useEffect(() => {
+    if (startSearch) onSearchEntry();
+  }, [onSearchEntry, startSearch]);
 
   useEffect(() => {
     let active = true;
@@ -191,6 +218,15 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
   }, []);
 
   useLayoutEffect(() => {
+    if (showingSearch) return;
+    if (restoreSearchFocus.current) {
+      restoreSearchFocus.current = false;
+      const opener = basePanel.current?.querySelector<HTMLElement>('[data-search-opener]');
+      if (opener) {
+        opener.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (screen === 'form') {
       const focusOptions = { preventScroll: true, focusVisible: false };
       formScroll.current?.querySelector<HTMLElement>('[data-save-title]')?.focus(focusOptions);
@@ -199,7 +235,7 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
     } else if (screen === 'unavailable') {
       popup.current?.focus({ preventScroll: true });
     }
-  }, [popup, screen]);
+  }, [popup, screen, showingSearch]);
 
   async function handleSave(request: SaveLinkRequest) {
     if (submitting.current) return;
@@ -229,6 +265,7 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
         }
         const selected = options.data?.folders.find(({ id }) => id === reply.folderId);
         setDraft(undefined);
+        setSearchOpen(false);
         setSavedFolder({
           linkId: reply.linkId,
           folderId: reply.folderId,
@@ -250,9 +287,13 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape' && manage.current?.handleEscape()) {
-      event.preventDefault();
-      return;
+    if (event.key === 'Escape') {
+      if (showingSearch) {
+        event.preventDefault();
+        handleSearchBack();
+      } else if (manage.current?.handleEscape()) {
+        event.preventDefault();
+      }
     }
     if (event.key !== 'Tab') return;
     const targets = [
@@ -279,59 +320,114 @@ function SavePanel({ tab, authRevision, hidden, portrait, popup, onSignedOut }: 
       .catch(() => undefined);
   }
 
-  if (page === null) return <CannotSavePanel portrait={portrait} />;
-  if (savedFolder) {
-    return (
-      <div className="popup-saved">
-        {portrait}
-        <SavedLiner ref={savedLine} surface="popup" folder={savedFolder} tabIndex={-1} />
-      </div>
-    );
+  function handleSearch() {
+    setOpenCount((count) => count + 1);
+    setSearchOpen(true);
   }
-  if (screen === 'manage' && manageUrl) {
-    return (
-      <div className="popup-manage-scroll" onKeyDown={handleKeyDown}>
-        <ManagePanel
-          ref={manage}
-          surface="popup"
-          url={manageUrl}
-          authRevision={authRevision}
-          openCount={0}
-          drafts={manageDrafts}
-          onDraftsChange={setManageDrafts}
-          onActivity={() => undefined}
-          onAnnounce={setAnnouncement}
-          onOpenLink={handleOpenLink}
-          onClose={() => window.close()}
-          onSignedOut={onSignedOut}
-          portrait={portrait}
-        />
-        <span className="sr-only" role="status" aria-atomic="true">
-          {announcement}
-        </span>
-      </div>
-    );
+
+  function handleSearchBack() {
+    restoreSearchFocus.current = true;
+    setSearchOpen(false);
   }
-  if (!page || !draft || !lookup) return null;
+
+  async function handleOpenSearchLink({ url }: SearchLink) {
+    if (!tab || !isHttpUrl(url) || openingSearchLink.current) return;
+    openingSearchLink.current = true;
+    try {
+      await browser.tabs.create({
+        url,
+        windowId: tab.windowId,
+        index: tab.index + 1,
+        openerTabId: tab.id,
+      });
+      window.close();
+    } catch {
+      openingSearchLink.current = false;
+    }
+  }
+
+  function handleSearchSignedOut() {
+    setSearchOpen(false);
+    onSignedOut();
+  }
+
   return (
     <>
-      {hidden && <div className="popup-notice">{notices.hidden}</div>}
-      <div ref={formScroll} className="popup-save-scroll" onKeyDown={handleKeyDown}>
-        <SaveForm
-          page={page}
-          draft={draft}
-          options={options}
-          unknown={lookup.status === 'unknown'}
-          saving={pending}
-          failed={failed}
-          portrait={portrait}
-          onDraftChange={(next) => {
-            setDraft(next);
-            setFailed(false);
-          }}
-          onSubmit={(request) => void handleSave(request)}
-        />
+      <div ref={basePanel} hidden={showingSearch} inert={showingSearch}>
+        {page === null && (
+          <CannotSavePanel
+            portrait={portrait}
+            onSearch={handleSearch}
+            searchShortcut={searchShortcut}
+          />
+        )}
+        {screen === 'success' && savedFolder && (
+          <div className="popup-saved">
+            {portrait}
+            <SavedLiner ref={savedLine} surface="popup" folder={savedFolder} tabIndex={-1} />
+          </div>
+        )}
+        {screen === 'manage' && manageUrl && (
+          <div className="popup-manage-scroll" onKeyDown={handleKeyDown}>
+            <ManagePanel
+              ref={manage}
+              surface="popup"
+              url={manageUrl}
+              authRevision={authRevision}
+              openCount={0}
+              drafts={manageDrafts}
+              onDraftsChange={setManageDrafts}
+              onActivity={() => undefined}
+              onAnnounce={setAnnouncement}
+              onOpenLink={handleOpenLink}
+              onClose={() => window.close()}
+              onSearch={handleSearch}
+              searchShortcut={searchShortcut}
+              onSignedOut={onSignedOut}
+              portrait={portrait}
+            />
+            <span className="sr-only" role="status" aria-atomic="true">
+              {announcement}
+            </span>
+          </div>
+        )}
+        {screen === 'form' && page && draft && lookup && (
+          <>
+            {hidden && <div className="popup-notice">{notices.hidden}</div>}
+            <div ref={formScroll} className="popup-save-scroll" onKeyDown={handleKeyDown}>
+              <SaveForm
+                page={page}
+                draft={draft}
+                options={options}
+                unknown={lookup.status === 'unknown'}
+                saving={pending}
+                failed={failed}
+                portrait={portrait}
+                onSearch={handleSearch}
+                searchShortcut={searchShortcut}
+                onDraftChange={(next) => {
+                  setDraft(next);
+                  setFailed(false);
+                }}
+                onSubmit={(request) => void handleSave(request)}
+              />
+            </div>
+          </>
+        )}
       </div>
+      {showingSearch && (
+        <div className="popup-search" onKeyDown={handleKeyDown}>
+          <SearchPanel
+            key={openCount}
+            surface="popup"
+            authRevision={authRevision}
+            openCount={openCount}
+            onBack={handleSearchBack}
+            onOpen={(link) => void handleOpenSearchLink(link)}
+            onSignedOut={handleSearchSignedOut}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -341,11 +437,44 @@ function Popup() {
   const [notice, setNotice] = useState<Notice>();
   const [tab, setTab] = useState<Browser.tabs.Tab | null>();
   const [authRevision, setAuthRevision] = useState(0);
+  const [startSearch, setStartSearch] = useState<boolean>();
+  const [searchShortcut, setSearchShortcut] = useState<string>();
   const popup = useRef<HTMLElement>(null);
   const [character, setCharacter] = useState(
     () => readMateSettings(undefined, undefined, undefined).character,
   );
   const [assets, setAssets] = useState<MateAssets>();
+
+  if (status === 'signed-out' && startSearch) setStartSearch(false);
+
+  useEffect(() => {
+    let active = true;
+    void browser.storage.session
+      .get(searchPopupEntryKey)
+      .then(async (values) => {
+        const timestamp = values[searchPopupEntryKey];
+        if (timestamp !== undefined) await browser.storage.session.remove(searchPopupEntryKey);
+        const now = Date.now();
+        if (active) {
+          setStartSearch(
+            typeof timestamp === 'number' && timestamp <= now && now - timestamp <= 10_000,
+          );
+        }
+      })
+      .catch(() => {
+        if (active) setStartSearch(false);
+      });
+    void browser.commands
+      .getAll()
+      .then((commands) => {
+        if (active)
+          setSearchShortcut(commands.find(({ name }) => name === 'search-links')?.shortcut);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -411,7 +540,8 @@ function Popup() {
         tabIndex={status === 'signed-in' ? -1 : undefined}
       >
         {status === 'signed-in' ? (
-          tab !== undefined && (
+          tab !== undefined &&
+          startSearch !== undefined && (
             <SavePanel
               key={authRevision}
               tab={tab}
@@ -419,6 +549,9 @@ function Popup() {
               hidden={notice === 'hidden'}
               portrait={portrait}
               popup={popup}
+              startSearch={startSearch}
+              searchShortcut={searchShortcut}
+              onSearchEntry={() => setStartSearch(false)}
               onSignedOut={() => void recheck().catch(() => undefined)}
             />
           )
