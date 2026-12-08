@@ -17,7 +17,10 @@ const manifests = import.meta.glob('../../../public/mates/characters/*/*/manifes
 
 export function readMateSettings(character: unknown, size: unknown, visible: unknown) {
   return {
-    character: typeof character === 'string' && characterIds.has(character) ? character : 'a-pink',
+    character:
+      character === 'circle' || (typeof character === 'string' && characterIds.has(character))
+        ? character
+        : 'a-pink',
     size: size === 64 ? (64 as const) : (32 as const),
     visible: visible !== false,
   };
@@ -31,6 +34,14 @@ async function loadImage(path: string) {
 }
 
 export async function loadMateAssets(id: string, size: MateSize) {
+  if (id === 'circle') {
+    return {
+      kind: 'circle',
+      manifest: { id: 'circle', frameSize: size },
+      layout: { stageSize: 24, rects: { body: [4, 4, 16, 16] } },
+    } as const;
+  }
+
   const character = characters.find((entry) => entry.id === id)!;
   const directory = `${character.path}/${size}`;
   const manifest = readMateManifest(
@@ -58,6 +69,7 @@ export async function loadMateAssets(id: string, size: MateSize) {
     throw new Error('Atlas dimensions differ from the mate manifest.');
   }
   return {
+    kind: 'sprite' as const,
     manifest,
     layout: layouts[size],
     atlas: atlas.src,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "computer-gray",
-  "displayName": "컴퓨터 회색",
+  "displayName": "비티 회색",
   "family": "computer",
   "accent": "gray",
   "frameSize": 32,

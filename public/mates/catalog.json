@@ -6,7 +6,7 @@
   "characters": [
     {
       "id": "a-pink",
-      "displayName": "에이 분홍",
+      "displayName": "링키 분홍",
       "family": "a",
       "accent": "pink",
       "sizes": [32, 64],
@@ -20,7 +20,7 @@
     },
     {
       "id": "a-blue",
-      "displayName": "에이 파랑",
+      "displayName": "링키 파랑",
       "family": "a",
       "accent": "blue",
       "sizes": [32, 64],
@@ -34,7 +34,7 @@
     },
     {
       "id": "a-gray",
-      "displayName": "에이 회색",
+      "displayName": "링키 회색",
       "family": "a",
       "accent": "gray",
       "sizes": [32, 64],
@@ -48,7 +48,7 @@
     },
     {
       "id": "book-pink",
-      "displayName": "책 분홍",
+      "displayName": "부키 분홍",
       "family": "book",
       "accent": "pink",
       "sizes": [32, 64],
@@ -62,7 +62,7 @@
     },
     {
       "id": "book-blue",
-      "displayName": "책 파랑",
+      "displayName": "부키 파랑",
       "family": "book",
       "accent": "blue",
       "sizes": [32, 64],
@@ -76,7 +76,7 @@
     },
     {
       "id": "book-gray",
-      "displayName": "책 회색",
+      "displayName": "부키 회색",
       "family": "book",
       "accent": "gray",
       "sizes": [32, 64],
@@ -90,7 +90,7 @@
     },
     {
       "id": "computer-pink",
-      "displayName": "컴퓨터 분홍",
+      "displayName": "비티 분홍",
       "family": "computer",
       "accent": "pink",
       "sizes": [32, 64],
@@ -104,7 +104,7 @@
     },
     {
       "id": "computer-blue",
-      "displayName": "컴퓨터 파랑",
+      "displayName": "비티 파랑",
       "family": "computer",
       "accent": "blue",
       "sizes": [32, 64],
@@ -118,7 +118,7 @@
     },
     {
       "id": "computer-gray",
-      "displayName": "컴퓨터 회색",
+      "displayName": "비티 회색",
       "family": "computer",
       "accent": "gray",
       "sizes": [32, 64],
@@ -132,7 +132,7 @@
     },
     {
       "id": "hedgehog-pink",
-      "displayName": "고슴도치 분홍",
+      "displayName": "호기 분홍",
       "family": "hedgehog",
       "accent": "pink",
       "sizes": [32, 64],
@@ -146,7 +146,7 @@
     },
     {
       "id": "hedgehog-blue",
-      "displayName": "고슴도치 파랑",
+      "displayName": "호기 파랑",
       "family": "hedgehog",
       "accent": "blue",
       "sizes": [32, 64],
@@ -160,7 +160,7 @@
     },
     {
       "id": "hedgehog-gray",
-      "displayName": "고슴도치 회색",
+      "displayName": "호기 회색",
       "family": "hedgehog",
       "accent": "gray",
       "sizes": [32, 64],
@@ -174,7 +174,7 @@
     },
     {
       "id": "jun",
-      "displayName": "준",
+      "displayName": "주니",
       "family": "jun",
       "accent": "original",
       "sizes": [32, 64],
@@ -188,7 +188,7 @@
     },
     {
       "id": "min",
-      "displayName": "민",
+      "displayName": "미니",
       "family": "min",
       "accent": "original",
       "sizes": [32, 64],

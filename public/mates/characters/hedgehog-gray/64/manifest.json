@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "hedgehog-gray",
-  "displayName": "고슴도치 회색",
+  "displayName": "호기 회색",
   "family": "hedgehog",
   "accent": "gray",
   "frameSize": 64,
