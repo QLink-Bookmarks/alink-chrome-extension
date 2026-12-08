@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "book-gray",
-  "displayName": "책 회색",
+  "displayName": "부키 회색",
   "family": "book",
   "accent": "gray",
   "frameSize": 32,
