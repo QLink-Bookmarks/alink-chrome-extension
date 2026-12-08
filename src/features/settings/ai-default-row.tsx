@@ -11,7 +11,7 @@ const label = '기본 제공자';
 type Selection = { providerId: number; modelId: number };
 
 const styles = `
-.settings-ai-default {
+.settings-row.settings-ai-default {
   flex-direction: column;
   align-items: stretch;
   gap: 0;

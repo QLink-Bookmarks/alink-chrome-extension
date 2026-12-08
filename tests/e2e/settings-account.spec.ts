@@ -69,6 +69,12 @@ test('reads the settings once on tab open and saves the keyboard-selected model 
   await expect(defaultProvider(page)).toHaveCount(0);
   reading.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI · gpt-4o-mini');
+  const providerLabel = await row.getByText('기본 제공자', { exact: true }).boundingBox();
+  const actionLabel = await page.getByText('액션 자동 추가', { exact: true }).boundingBox();
+  expect(providerLabel!.x).toBe(actionLabel!.x);
+  const providerControl = await defaultProvider(page).boundingBox();
+  const actionControl = await page.getByRole('switch', { name: '액션 자동 추가' }).boundingBox();
+  expect(providerControl!.x + providerControl!.width).toBe(actionControl!.x + actionControl!.width);
   await page.getByRole('link', { name: '계정' }).click();
   await page.getByRole('link', { name: '일반' }).click();
   await expect(defaultProvider(page)).toHaveText('OpenAI · gpt-4o-mini');
