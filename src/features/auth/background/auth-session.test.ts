@@ -130,6 +130,19 @@ describe('background auth', () => {
     expect(await getAuthView()).toEqual({ status: 'signed-in', session: 0 });
   });
 
+  it('reads the current auth view without starting an initial or overdue refresh', async () => {
+    const { peekAuthView, refreshAuthNow } = await modules();
+    expect(await peekAuthView()).toEqual({ status: 'checking', session: 0 });
+    expect(fetcher).not.toHaveBeenCalled();
+
+    fetcher.mockResolvedValueOnce(access());
+    await refreshAuthNow();
+    await vi.advanceTimersByTimeAsync(900_000);
+
+    expect(await peekAuthView()).toEqual({ status: 'signed-in', session: 0 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it('recovers a failed startup check after thirty seconds', async () => {
     const { startAuth, getAuthView, apiRequest, whenAuthSettled } = await modules();
     fetcher.mockRejectedValueOnce(new TypeError()).mockResolvedValueOnce(access());
