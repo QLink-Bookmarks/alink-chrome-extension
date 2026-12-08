@@ -467,6 +467,14 @@ test('opens the popup for save and search when a summoned sprite cannot load', a
     await enter(page, 'search-links');
     await expect.poll(popup.hasSearch).toBe(true);
     await expect(mate(page)).toHaveCount(0);
+    await popup.close();
+    await expect.poll(popup.count).toBe(0);
+
+    expect(await send(page, 'mate/ping')).toEqual({ mounted: false, reason: 'summoned' });
+    await writeSettings(context, { [settingsKeys.character]: 'a-pink' });
+    expect(await send(page, 'mate/ping')).toEqual({ mounted: false, reason: 'summoned' });
+    expect(await send(page, 'mate/summon')).toEqual({ shown: true });
+    await expect(mate(page)).toBeVisible();
   } finally {
     await context.close();
   }

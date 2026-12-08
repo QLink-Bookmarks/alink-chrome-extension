@@ -395,7 +395,9 @@ export default defineContentScript({
       if (displaySettings.display === 'summoned') summoned = true;
       refreshMate();
       while (!ui.mounted && loading) await loading.task;
-      return !!ui.mounted && !exit && !isSiteHidden();
+      const shown = !!ui.mounted && !exit && !isSiteHidden();
+      if (!shown) summoned = false;
+      return shown;
     }
 
     function applyPosition(next: MatePosition) {
