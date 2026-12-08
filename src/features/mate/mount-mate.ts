@@ -54,6 +54,8 @@ export function mountMate(
 ) {
   const style = document.createElement('style');
   style.textContent = mateCss;
+  const layoutViewport = document.createElement('div');
+  layoutViewport.dataset.mateLayoutViewport = '';
   const stage = document.createElement('div');
   stage.dataset.mateStage = '';
   stage.hidden = true;
@@ -69,7 +71,7 @@ export function mountMate(
   head.dataset.mateHead = '';
   head.hidden = true;
   stage.append(body, head, rays);
-  root.append(style, stage);
+  root.append(style, layoutViewport, stage);
 
   const mounted = new AbortController();
   const { signal } = mounted;
@@ -83,6 +85,7 @@ export function mountMate(
   let gesture: AbortController | undefined;
   let hovered = false;
   let placed = { x: 0, y: 0 };
+  let placedViewport: ReturnType<typeof viewport>;
   let headImage: HeadImage = null;
   const motion = createMateMotion(
     assets.manifest,
@@ -124,6 +127,7 @@ export function mountMate(
 
   function updatePlacement() {
     const area = viewport();
+    placedViewport = area;
     const fits = fitsViewport(area, stageSize);
     const hidden = !fits || document.fullscreenElement !== null;
     const paused = hidden || document.hidden;
@@ -316,6 +320,11 @@ export function mountMate(
   body.addEventListener('lostpointercapture', handlePointerCancel, { signal });
   body.addEventListener('keydown', handleKeyDown, { signal });
   window.addEventListener('resize', handleResize, { signal });
+  const layoutResize = new ResizeObserver(() => {
+    const { width, height } = viewport();
+    if (width !== placedViewport.width || height !== placedViewport.height) handleResize();
+  });
+  layoutResize.observe(layoutViewport);
   document.addEventListener('fullscreenchange', updatePlacement, { signal });
   document.addEventListener('visibilitychange', updatePlacement, { signal });
   reducedMotion.addEventListener('change', handleMotionChange, { signal });
@@ -366,6 +375,7 @@ export function mountMate(
     dispose() {
       clearGesture();
       motion.dispose();
+      layoutResize.disconnect();
       mounted.abort();
     },
   };
