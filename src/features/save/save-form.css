@@ -16,6 +16,10 @@
   min-width: 0;
 }
 
+.save-form-header {
+  min-height: 20px;
+}
+
 .save-form-header span {
   overflow: hidden;
   color: hsl(var(--muted-foreground));
@@ -23,11 +27,22 @@
   white-space: nowrap;
 }
 
+.save-form-header > span,
+.save-form-link-header,
+.cannot-save-panel h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.save-form-header > .search-opener {
+  margin-block: -6px;
+  margin-inline-end: -8px;
+}
+
 .save-form-link-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
   color: hsl(var(--muted-foreground));
 }
 
@@ -43,6 +58,10 @@
   padding: 16px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.cannot-save-panel:has(> .search-opener) {
+  padding-inline-end: 8px;
 }
 
 .save-fields {
