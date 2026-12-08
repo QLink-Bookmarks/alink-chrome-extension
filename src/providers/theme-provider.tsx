@@ -22,6 +22,10 @@ export function ThemeProvider({
   const theme = mode ?? (setting === 'system' ? undefined : setting);
 
   useLayoutEffect(() => {
+    const preference = systemTheme();
+    const syncTheme = () =>
+      applyTheme(root, theme ?? (preference.matches ? 'dark' : 'light'), accent);
+    syncTheme();
     if (!ready) {
       const opacity = root.style.opacity;
       root.style.setProperty('opacity', '0');
@@ -29,10 +33,6 @@ export function ThemeProvider({
         root.style.setProperty('opacity', opacity);
       };
     }
-    const preference = systemTheme();
-    const syncTheme = () =>
-      applyTheme(root, theme ?? (preference.matches ? 'dark' : 'light'), accent);
-    syncTheme();
     if (!theme) {
       preference.addEventListener('change', syncTheme);
       return () => preference.removeEventListener('change', syncTheme);

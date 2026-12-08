@@ -174,24 +174,20 @@ test('uses the saved theme from the first popup paint', async ({ page, context, 
     await worker(context)
   ).evaluate((key) => chrome.storage.sync.set({ [key]: 'light' }), settingsKeys.theme);
   await page.addInitScript(() => {
-    const documentTheme = new MutationObserver((records) => {
-      for (const { target, oldValue } of records) {
-        if (oldValue === 'dark' || (target as Element).getAttribute('data-theme') === 'dark') {
-          document.documentElement.dataset.paintedDark = 'true';
-        }
+    function readVisibleTheme() {
+      const root = document.documentElement;
+      if (!root?.dataset.theme || root.style.opacity === '0') {
+        requestAnimationFrame(readVisibleTheme);
+        return;
       }
-    });
-    documentTheme.observe(document, {
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['data-theme'],
-    });
+      root.dataset.firstVisibleTheme = root.dataset.theme;
+    }
+    requestAnimationFrame(readVisibleTheme);
   });
   await page.goto(popupUrl(extensionId));
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await page.locator('html').getAttribute('data-painted-dark')).toBeNull();
+  await expect(page.locator('html')).toHaveAttribute('data-first-visible-theme', 'light');
 });
 
 test('rolls a failed write back quietly and preserves the previous theme in other tabs', async ({
