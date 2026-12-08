@@ -1,21 +1,29 @@
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { format, resolveConfig } from 'prettier';
+import { mateNames } from '../src/features/mate/mate-names';
 import { readCatalog } from '../src/lib/mates/manifest';
 import { readIconFiles } from '../src/lib/mates/overlays';
 
 const referenceFiles = ['README.md', 'ALINK_Mate_Sprite_Spec.md', 'animation_contract.json'];
-const renamedMates = [
-  { id: 'jun', displayName: '준' },
-  { id: 'min', displayName: '민' },
-];
+const renamedMates: Readonly<Record<string, string>> = {
+  에이: mateNames.a,
+  책: mateNames.book,
+  컴퓨터: mateNames.computer,
+  고슴도치: mateNames.hedgehog,
+  준: mateNames.jun,
+  민: mateNames.min,
+};
 
-function renamePackageMates(text: string) {
-  return renamedMates.reduce(
-    (result, { id, displayName }) =>
-      result.replaceAll(`jang${id}`, id).replaceAll(`장${displayName}`, displayName),
-    text,
-  );
+export function renamePackageMates(text: string) {
+  return text
+    .replaceAll(/jang(jun|min)/g, '$1')
+    .replaceAll(/장(준|민)/g, '$1')
+    .replaceAll(
+      /("displayName"\s*:\s*")([^"\s]+)(?="|\s)/g,
+      (match, prefix: string, name: string) =>
+        Object.hasOwn(renamedMates, name) ? prefix + renamedMates[name] : match,
+    );
 }
 
 async function readJson(path: string): Promise<unknown> {

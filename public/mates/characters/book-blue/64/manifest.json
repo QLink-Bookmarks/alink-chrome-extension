@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "book-blue",
-  "displayName": "책 파랑",
+  "displayName": "부키 파랑",
   "family": "book",
   "accent": "blue",
   "frameSize": 64,
