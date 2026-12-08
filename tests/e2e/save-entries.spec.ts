@@ -1025,32 +1025,45 @@ for (const ending of ['same folder', 'different folder', 'unsaved', 'reduced mot
       await outside(page).hover();
       await advanceLinerClock(clock, 4950);
       await expect(line).not.toHaveAttribute('data-collapsing');
+      const collapse =
+        !reducedMotion &&
+        (await line.evaluateHandle((element) => {
+          const title = element.querySelector('.saved-liner-link-title')!;
+          void title.getBoundingClientRect().width;
+          const sample = { widths: [] as number[] };
+          const observer = new MutationObserver(() => {
+            if (!element.hasAttribute('data-collapsing')) return;
+            observer.disconnect();
+            const transition = title
+              .getAnimations()
+              .find(
+                (animation) =>
+                  'transitionProperty' in animation && animation.transitionProperty === 'max-width',
+              );
+            if (!transition) return;
+            transition.pause();
+            sample.widths = [0, 60, 120].map((time) => {
+              transition.currentTime = time;
+              return title.getBoundingClientRect().width;
+            });
+            transition.finish();
+          });
+          observer.observe(element, { attributeFilter: ['data-collapsing'] });
+          return sample;
+        }));
       await advanceLinerClock(clock, 80);
-      if (!reducedMotion) {
+      if (collapse) {
         await expect(line).toHaveAttribute('data-collapsing', 'true');
         await expect(liner(page)).toHaveCount(1);
-        const title = line.locator('.saved-liner-link-title');
-        await expect(title).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s');
-        const widths = await title.evaluate((element) => {
-          void getComputedStyle(element).maxWidth;
-          const transition = element
-            .getAnimations()
-            .find(
-              (animation) =>
-                'transitionProperty' in animation && animation.transitionProperty === 'max-width',
-            );
-          if (!transition) return;
-          transition.pause();
-          const widths = [0, 60, 120].map((time) => {
-            transition.currentTime = time;
-            return element.getBoundingClientRect().width;
-          });
-          transition.finish();
-          return widths;
-        });
-        expect(widths?.[1]).toBeLessThan(widths?.[0] ?? 0);
-        expect(widths?.[1]).toBeGreaterThan(0);
-        expect(widths?.[2]).toBe(0);
+        await expect(line.locator('.saved-liner-link-title')).toHaveCSS(
+          'transition-duration',
+          '0.12s, 0.12s, 0.12s',
+        );
+        const widths = await collapse.evaluate(({ widths }) => widths);
+        expect(widths).toHaveLength(3);
+        expect(widths[1]).toBeLessThan(widths[0]!);
+        expect(widths[1]).toBeGreaterThan(0);
+        expect(widths[2]).toBe(0);
         if (ending === 'unsaved') await expect(line).toHaveAttribute('data-leaving', 'true');
         else await expect(line).not.toHaveAttribute('data-leaving');
         await advanceLinerClock(clock, 120);
