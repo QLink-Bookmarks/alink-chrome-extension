@@ -15,6 +15,10 @@ const allowedCommands = {
     suggested_key: { default: 'Alt+Shift+L', mac: 'Alt+Shift+L' },
     description: '커서 아래 링크 저장',
   },
+  'search-links': {
+    suggested_key: { default: 'Alt+Shift+F', mac: 'Alt+Shift+F' },
+    description: '링크 검색',
+  },
 };
 const allowedHostPermissions = ['https://api.archivelink.app/*'];
 const allowedMatches = ['<all_urls>'];

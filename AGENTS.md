@@ -25,7 +25,7 @@ Write plans, issue bodies, and PR bodies in Korean. User decisions and confirmed
 
 ## Links
 
-- Read [Saving and Managing Links](references/save.md) before changing link saving, management, or link detail messages.
+- Read [Saving and Managing Links](references/save.md) before changing link saving, management, link detail messages, or link search.
 - Read [URL Matching](references/url-matching.md) before changing URL normalization or the local URL index.
 
 ## Mate and Product Copy

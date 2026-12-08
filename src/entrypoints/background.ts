@@ -9,6 +9,8 @@ import { registerManageMessages } from '@/features/manage/background/manage-mess
 import { registerMatePositionRelay } from '@/features/mate/background/position-relay';
 import { registerSaveEntries } from '@/features/save/background/save-entries';
 import { registerSaveMessages } from '@/features/save/background/save-messages';
+import { registerSearchEntries } from '@/features/search/background/search-entries';
+import { registerSearchMessages } from '@/features/search/background/search-messages';
 import { registerDevUrlIndexMessages } from '@/features/url-index/background/dev-url-index-messages';
 import { registerUrlIndex } from '@/features/url-index/background/url-index';
 
@@ -19,6 +21,8 @@ export default defineBackground(() => {
   registerManageMessages();
   registerSaveMessages();
   registerSaveEntries();
+  registerSearchMessages();
+  registerSearchEntries();
   registerMatePositionRelay();
   startMessageRouter();
   browser.runtime.onStartup.addListener(() => void requestInitialAuthCheck());
