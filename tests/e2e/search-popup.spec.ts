@@ -184,22 +184,26 @@ test('keeps the popup search field in place through results, Korean composition 
   expect(await field.boundingBox()).toEqual(initial);
 });
 
-test('uses the popup theme and accent for search controls, selected results and status', async ({
-  context,
-  extensionId,
-  mockApi,
-  page,
-}) => {
-  mockApi.searchPages.set('디자인', [{ contents: [result], hasNext: false, nextCursor: null }]);
-  await signIn(context, extensionId);
-  await page.goto(fixture);
-  const popup = await openPopup(context, extensionId);
-  const service = await worker(context);
-  for (const accent of ['gray', 'pink', 'blue'] as const) {
+for (const accent of ['gray', 'pink', 'blue'] as const) {
+  test(`uses the ${accent} popup accent for search controls, selected results and status in both themes`, async ({
+    context,
+    extensionId,
+    mockApi,
+    page,
+  }) => {
+    mockApi.searchPages.set('디자인', [{ contents: [result], hasNext: false, nextCursor: null }]);
+    await signIn(context, extensionId);
+    const service = await worker(context);
     await service.evaluate(
       (value) => chrome.storage.sync.set({ 'settings.mate.character': `a-${value}` }),
       accent,
     );
+    await page.goto(fixture);
+    await page.bringToFront();
+    const popup = await openPopup(context, extensionId);
+    const title = popup.getByRole('textbox', { name: '제목' });
+    await expect(title).toBeVisible();
+    await popup.bringToFront();
     await expect(popup.locator('html')).toHaveAttribute('data-accent', accent);
     for (const colorScheme of ['dark', 'light'] as const) {
       await popup.emulateMedia({ colorScheme });
@@ -209,7 +213,7 @@ test('uses the popup theme and accent for search controls, selected results and 
         'background-color',
         await themeColor(opener(popup), '--accent'),
       );
-      await popup.getByRole('textbox', { name: '제목' }).press('Shift+Tab');
+      await title.press('Shift+Tab');
       await expect(opener(popup)).toBeFocused();
       await expect(opener(popup)).toHaveCSS('outline-style', 'solid');
       await opener(popup).press('Enter');
@@ -235,8 +239,8 @@ test('uses the popup theme and accent for search controls, selected results and 
       );
       await field.press('Escape');
     }
-  }
-});
+  });
+}
 
 test('consumes the shortcut fallback and opens a search result next to the active tab', async ({
   context,
