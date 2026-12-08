@@ -17,6 +17,12 @@ interface UserSettings {
   ai?: { defaultProvider?: { id?: number | null }; defaultModel?: { id?: number | null } };
 }
 
+interface AiDefaultProviderModels {
+  providerId: number;
+  providerType: string;
+  models: { id: number; model: string; priority: number; userProviderId?: number | null }[];
+}
+
 const providerLabels = new Map([
   ['CLAUDE', 'Claude'],
   ['OPENAI', 'OpenAI'],
@@ -84,6 +90,67 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
     ...provider,
     isDefault: index === defaultIndex,
   }));
+}
+
+export async function getAiDefault() {
+  const [response, settings] = await Promise.all([
+    apiRequest<AiDefaultProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
+    apiRequest<UserSettings>('/api/users/me/settings'),
+  ]);
+  const { defaultProvider, defaultModel } = settings?.ai ?? {};
+  if (
+    !Array.isArray(response) ||
+    !defaultProvider ||
+    typeof defaultProvider !== 'object' ||
+    Array.isArray(defaultProvider) ||
+    !defaultModel ||
+    typeof defaultModel !== 'object' ||
+    Array.isArray(defaultModel) ||
+    (defaultProvider.id != null && !Number.isSafeInteger(defaultProvider.id)) ||
+    (defaultModel.id != null && !Number.isSafeInteger(defaultModel.id))
+  ) {
+    throw new Error('Invalid AI settings response');
+  }
+  const providers = response.flatMap(({ providerId, providerType, models }) => {
+    if (
+      !Number.isSafeInteger(providerId) ||
+      typeof providerType !== 'string' ||
+      !Array.isArray(models)
+    ) {
+      throw new Error('Invalid AI provider response');
+    }
+    const compatible = models.filter(({ id, model, priority, userProviderId }) => {
+      if (
+        !Number.isSafeInteger(id) ||
+        typeof model !== 'string' ||
+        !Number.isInteger(priority) ||
+        (userProviderId != null && !Number.isSafeInteger(userProviderId))
+      ) {
+        throw new Error('Invalid AI model response');
+      }
+      return userProviderId != null;
+    });
+    if (!compatible.length) return [];
+    return [
+      {
+        providerId,
+        providerType,
+        label: providerLabels.get(providerType) ?? providerType,
+        models: compatible
+          .sort((left, right) => left.priority - right.priority)
+          .map(({ id, model }) => ({ id, model })),
+      },
+    ];
+  });
+  const providerId = defaultProvider.id ?? null;
+  return { providers, providerId, modelId: providerId === null ? null : (defaultModel.id ?? null) };
+}
+
+export async function updateAiDefault(providerId: number, modelId: number): Promise<void> {
+  await apiRequest('/api/users/me/settings', {
+    method: 'PATCH',
+    body: { defaultProviderId: providerId, defaultModelId: modelId },
+  });
 }
 
 export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: number }> {

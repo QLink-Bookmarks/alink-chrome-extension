@@ -1,4 +1,5 @@
 import { Switch } from '@/components/ui/switch';
+import { AiDefaultRow, type AiDefaultRowProps } from './ai-default-row';
 import { readSaveDefaults, settingsKeys } from './settings-keys';
 import { SettingsSection } from './settings-section';
 import { useSyncSetting } from './use-sync-setting';
@@ -7,7 +8,7 @@ function readGenerateTodo(values: Record<string, unknown>) {
   return readSaveDefaults(values).generateTodo;
 }
 
-export function SaveSection() {
+export function SaveSection(aiDefault: AiDefaultRowProps) {
   const [generateTodo, setGenerateTodo] = useSyncSetting(
     settingsKeys.generateTodo,
     readGenerateTodo,
@@ -31,6 +32,7 @@ export function SaveSection() {
           onCheckedChange={setGenerateTodo}
         />
       </div>
+      <AiDefaultRow {...aiDefault} />
     </SettingsSection>
   );
 }

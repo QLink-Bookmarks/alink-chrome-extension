@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { requestAuthSnapshot } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import { AccountSection } from './account-section';
+import { useAiDefaultQuery, useUpdateAiDefaultMutation } from './ai-default-row';
 import { SaveSection } from './save-section';
 import { ShortcutsSection } from './shortcuts-section';
 import { ThemeSection } from './theme-section';
@@ -25,6 +26,8 @@ function currentSection() {
 export function SettingsPage() {
   const section = useSyncExternalStore(subscribeToHash, currentSection);
   const { status } = useAuthState(requestAuthSnapshot);
+  const aiDefault = useAiDefaultQuery(status);
+  const updateAiDefault = useUpdateAiDefaultMutation();
 
   return (
     <div className="settings-page">
@@ -57,7 +60,11 @@ export function SettingsPage() {
         {section.id === 'general' && (
           <>
             <ThemeSection />
-            <SaveSection />
+            <SaveSection
+              result={aiDefault}
+              pending={updateAiDefault.isPending ? updateAiDefault.variables : undefined}
+              onChange={updateAiDefault.mutate}
+            />
             <ShortcutsSection />
           </>
         )}
