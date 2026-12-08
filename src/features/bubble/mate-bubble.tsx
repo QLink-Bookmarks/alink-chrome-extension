@@ -119,7 +119,7 @@ interface MateBubbleProps {
   mate: Mate;
   root: HTMLElement;
   character: string;
-  connect: (handlers: BubbleHandlers) => () => void;
+  connect: (handlers: BubbleHandlers, ready: boolean) => () => void;
   getPage: () => PageSnapshot;
   subscribeToPage: (listener: () => void) => () => void;
 }
@@ -692,7 +692,7 @@ function MateBubble({
       setPhase('closing');
     }
 
-    return connect({
+    const handlers: BubbleHandlers = {
       onPress(input) {
         if (!opened) {
           showPage(input, 'mate');
@@ -795,10 +795,12 @@ function MateBubble({
         mate.releasePressPose();
         setPhase('closed');
       },
-    });
+    };
+    return connect(handlers, status !== 'checking' || !!checkFailed);
   }, [
     available,
     body,
+    checkFailed,
     confirm,
     confirmPanel,
     connect,
@@ -1374,6 +1376,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     });
   }
   let handlers: BubbleHandlers | undefined;
+  const entryReady = Promise.withResolvers<void>();
   let page: PageSnapshot = {
     url: location.href,
     result: { status: 'unknown' },
@@ -1391,8 +1394,9 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
       notifyPage = undefined;
     };
   }
-  function connect(next: BubbleHandlers) {
+  function connect(next: BubbleHandlers, ready: boolean) {
     handlers = next;
+    if (ready) entryReady.resolve();
     return () => {
       handlers = undefined;
     };
@@ -1411,6 +1415,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     </QueryProvider>,
   );
   return {
+    whenEntryReady: () => entryReady.promise,
     handlePress: (input: Input) => handlers?.onPress(input),
     handleEntry: (entry: Entry) => handlers?.onEntry(entry),
     handleSearchEntry: () => handlers?.onSearchEntry() ?? false,
@@ -1435,6 +1440,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
         authSignedOut,
       }),
     dispose() {
+      entryReady.resolve();
       inputEvents.abort();
       app.unmount();
       page = { ...page, revision: page.revision + 1, authRevision: page.authRevision + 1 };

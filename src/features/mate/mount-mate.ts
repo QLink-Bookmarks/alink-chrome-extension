@@ -356,6 +356,7 @@ export function mountMate(
     },
     setLinkLook: motion.setLinkLook,
     setActivity: motion.setActivity,
+    sleepNow: motion.sleepNow,
     poseForPress(hold: boolean) {
       motion.press(hold);
     },

@@ -1,6 +1,6 @@
 import { browser, type Browser } from 'wxt/browser';
 import { isHttpUrl } from '@/lib/url/normalize-url';
-import { saveEntry, type SaveEntryMessage } from '../messages';
+import { saveEntry, type SaveEntryMessage, type SaveEntryResult } from '../messages';
 
 const saveLinkMenuId = 'save-link';
 
@@ -18,9 +18,12 @@ export function toMenuEntryMessage(
   }
 }
 
-function sendEntryMessage(tabId: number | undefined, message: SaveEntryMessage | undefined) {
+async function sendEntryMessage(tabId: number | undefined, message: SaveEntryMessage | undefined) {
   if (tabId === undefined || !message) return;
-  void browser.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => undefined);
+  const result: SaveEntryResult | undefined = await browser.tabs
+    .sendMessage(tabId, message, { frameId: 0 })
+    .catch(() => ({ handled: false }));
+  if (result?.handled === false) await browser.action.openPopup().catch(() => undefined);
 }
 
 export function registerSaveEntries(): void {
@@ -35,9 +38,9 @@ export function registerSaveEntries(): void {
     });
   });
   browser.commands.onCommand.addListener((command, tab) => {
-    sendEntryMessage(tab?.id, toEntryMessage(command));
+    return sendEntryMessage(tab?.id, toEntryMessage(command));
   });
   browser.contextMenus.onClicked.addListener((info, tab) => {
-    sendEntryMessage(tab?.id, toMenuEntryMessage(info));
+    return sendEntryMessage(tab?.id, toMenuEntryMessage(info));
   });
 }
