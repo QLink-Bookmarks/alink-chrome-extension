@@ -434,7 +434,12 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   await expect(popup.getByRole('status')).toHaveCount(0);
   await expect(popup.locator('.option-rail').getByRole('button')).toHaveCount(2);
   await expect(popup.locator('.popup-saved').getByRole('button')).toHaveCount(0);
-  await expect(popup.locator('.popup-notice')).toHaveCount(0);
+  const restore = popup.getByRole('button', { name: '다시 보이기' });
+  await expect(restore).toBeVisible();
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect(line(popup)).toBeVisible();
+  await expect(mate(page)).toBeVisible();
   expect(mockApi.saveRequests.filter(({ body }) => body).map(({ body }) => body)).toEqual([
     expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
     expect.objectContaining({ url: fixture, title: 'Edited popup title', folderId: folder.id }),
@@ -563,9 +568,13 @@ test('opens the saved link picker and shared management screens in the popup', a
       },
     ],
   });
+  const service = await worker(context);
   let popup: Page;
   try {
     await signIn(context, extensionId);
+    await service.evaluate(() =>
+      chrome.storage.sync.set({ 'settings.mate.hiddenSites': ['localhost'] }),
+    );
     await page.goto(fixture);
     await page.bringToFront();
     popup = await openPopup(context, extensionId);
@@ -581,13 +590,18 @@ test('opens the saved link picker and shared management screens in the popup', a
   await expect(picker).toBeFocused();
   await expect(picker.locator('.manage-shared')).toBeVisible();
   await expect(panel.getByRole('button', { name: /^미분류/ })).toBeVisible();
+  const notice = popup.locator('.popup-hidden-site');
+  await expect(notice).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
+  await expect(mate(page)).toHaveCount(0);
+  await notice.getByRole('button', { name: '다시 보이기' }).click();
   await expect(popup.locator('.popup-notice')).toHaveCount(0);
+  await expect(mate(page)).toBeVisible();
+  await expect(heading).toHaveText('유사한 링크가 2개 있어요.');
   await expect(input(popup)).toHaveCount(0);
   await expect(line(popup)).toHaveCount(0);
   await expect(back).toHaveCount(0);
   expect(mockApi.manageRequests.filter(({ path }) => path === '/api/links/2')).toHaveLength(0);
 
-  const service = await worker(context);
   for (const accent of ['gray', 'pink', 'blue'] as const) {
     await service.evaluate(
       (value) => chrome.storage.sync.set({ 'settings.mate.character': `a-${value}` }),

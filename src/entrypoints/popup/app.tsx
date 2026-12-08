@@ -403,9 +403,11 @@ function SavePanel({
     if (!host || !siteHidden || showingSite.current) return;
     showingSite.current = true;
     if (await removeHiddenSite(host)) {
-      formScroll.current
-        ?.querySelector<HTMLElement>('[data-save-title]')
-        ?.focus({ preventScroll: true });
+      const target =
+        formScroll.current?.querySelector<HTMLElement>('[data-save-title]:not(:disabled)') ??
+        savedLine.current ??
+        popup.current;
+      target?.focus({ preventScroll: true });
     }
     showingSite.current = false;
   }
@@ -413,6 +415,14 @@ function SavePanel({
   return (
     <div className="popup-layout" onKeyDown={handleKeyDown}>
       <div className="popup-panel" hidden={showingSearch} inert={showingSearch}>
+        {siteHidden && (
+          <div className="popup-notice popup-hidden-site">
+            <span>이 사이트에서 메이트가 숨겨져 있어요</span>
+            <button type="button" aria-label="다시 보이기" onClick={() => void handleShowSite()}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {page === null && <CannotSavePanel portrait={portrait} />}
         {screen === 'success' && savedFolder && (
           <div className="popup-saved">
@@ -444,20 +454,7 @@ function SavePanel({
         )}
         {screen === 'form' && page && draft && lookup && (
           <>
-            {siteHidden ? (
-              <div className="popup-notice popup-hidden-site">
-                <span>이 사이트에서 메이트가 숨겨져 있어요</span>
-                <button
-                  type="button"
-                  aria-label="다시 보이기"
-                  onClick={() => void handleShowSite()}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </div>
-            ) : legacyHidden ? (
-              <div className="popup-notice">{notices.hidden}</div>
-            ) : null}
+            {legacyHidden && !siteHidden && <div className="popup-notice">{notices.hidden}</div>}
             <div ref={formScroll} className="popup-save-scroll">
               <SaveForm
                 page={page}
