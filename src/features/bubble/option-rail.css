@@ -152,6 +152,7 @@
 
 .option-rail-button:active:not([aria-disabled='true']) {
   scale: 1.04 0.92;
+  transition: none;
 }
 
 .mate-bubble[data-keyboard='true'] .option-rail-button:focus {
