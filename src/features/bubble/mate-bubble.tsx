@@ -943,13 +943,7 @@ function MateBubble({
       setPhase('closing');
     }
     function handleReturn() {
-      if (!document.hidden) {
-        void recheck().catch(() => undefined);
-      } else if (searchOpened) {
-        returnEntryFocus();
-        mate.releasePressPose();
-        setPhase('closed');
-      }
+      if (!document.hidden) void recheck().catch(() => undefined);
     }
     document.addEventListener('pointerdown', handleOutsidePress, { capture: true, signal });
     document.addEventListener('visibilitychange', handleReturn, { signal });
