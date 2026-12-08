@@ -1,15 +1,13 @@
 import { Play } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
-import sprite from '../../../public/mates/characters/a-pink/32/manifest.json';
 import { Button } from '@/components/ui/button';
-import type { ManageLink, ManageTodo } from '@/features/manage/messages';
-import { loadMateAssets, type MateAssets } from '@/features/mate/assets';
+import { circlePreviewDurationsMs, loadMateAssets, type MateAssets } from '@/features/mate/assets';
 import { mateNames } from '@/features/mate/mate-names';
 import { createMateMotion, playMatePreview, type MatePreview } from '@/features/mate/motion';
 import { SavedPreview } from '@/features/preview/saved-preview';
 import type { PreviewSettings } from '@/features/preview/preview-settings';
-import type { SavedFolder } from '@/features/url-index/messages';
-import { readMateManifest, type MateSize } from '@/lib/mates/manifest';
+import type { MateSize } from '@/lib/mates/manifest';
+import { sampleDate, sampleFolder, sampleLink } from './saved-preview-sample';
 import '@/features/preview/saved-preview.css';
 
 const previews = [
@@ -25,38 +23,6 @@ const colors = [
   { value: 'blue', label: '파랑' },
   { value: 'gray', label: '회색' },
 ] as const;
-
-const circleTiming = readMateManifest(sprite, 'a-pink', 32);
-const sampleFolder: SavedFolder = {
-  folderId: 1,
-  name: '레시피',
-  emoji: '🍳',
-  isShared: false,
-  linkId: 1,
-  title: '주말에 만들기 좋은 15분 파스타 레시피',
-};
-const sampleDate = '2026-01-01T00:00:00.000Z';
-const sampleTodo: ManageTodo = {
-  id: 1,
-  title: '면은 1분 덜 삶기',
-  completedAt: null,
-  reminderAt: null,
-  repeatUntil: null,
-  repeatDays: null,
-  repeatTime: null,
-};
-const sampleLink: ManageLink = {
-  id: sampleFolder.linkId,
-  title: sampleFolder.title,
-  url: 'https://recipes.example.com',
-  memo: '면은 1분 덜 삶기...',
-  folderId: sampleFolder.folderId,
-  folderName: sampleFolder.name,
-  folderEmoji: sampleFolder.emoji,
-  createdAt: sampleDate,
-  isOwner: false,
-  todos: [sampleTodo, { ...sampleTodo, id: 2, completedAt: sampleDate }],
-};
 
 export function useMateStageAssets(character: string | undefined, size: MateSize | undefined) {
   const [loaded, setLoaded] = useState<MateAssets>();
@@ -196,17 +162,26 @@ export function MateStage({ character, size, preview, onCharacterChange }: MateS
     clearTimeout(pressTimer.current);
     motion.current?.release(false);
     motion.current?.recordInput();
+
+    function handleFinished() {
+      cancelPlayback.current = undefined;
+      setPlayback(undefined);
+    }
+
+    if (assets.kind === 'circle') {
+      if (next === 'sleep') return;
+      const timer = setTimeout(handleFinished, circlePreviewDurationsMs[next]);
+      cancelPlayback.current = () => clearTimeout(timer);
+    } else {
+      cancelPlayback.current = playMatePreview(
+        motion.current,
+        assets.manifest,
+        next,
+        reduced,
+        handleFinished,
+      );
+    }
     setPlayback({ assets, reduced, value: next });
-    cancelPlayback.current = playMatePreview(
-      motion.current,
-      assets.kind === 'sprite' ? assets.manifest : circleTiming,
-      next,
-      reduced,
-      () => {
-        cancelPlayback.current = undefined;
-        setPlayback(undefined);
-      },
-    );
   }
 
   function handleHover() {

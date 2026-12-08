@@ -15,6 +15,13 @@ const manifests = import.meta.glob('../../../public/mates/characters/*/*/manifes
   import: 'default',
 });
 
+export const circlePreviewDurationsMs = {
+  saving: 1_280,
+  success: 1_500,
+  saved: 3_000,
+  error: 600,
+} as const;
+
 export function readMateSettings(character: unknown, size: unknown, visible: unknown) {
   return {
     character:
