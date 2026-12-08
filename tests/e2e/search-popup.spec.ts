@@ -292,7 +292,8 @@ test('consumes the shortcut fallback and opens a search result next to the activ
     .toBe(true);
   await inspector.evaluate(() => {
     const [popup] = chrome.extension.getViews({ type: 'popup' }) as unknown as Window[];
-    const field = popup.document.querySelector<HTMLInputElement>('.search-input')!;
+    const field = popup?.document.querySelector<HTMLInputElement>('.search-input');
+    if (!field) throw new Error('Search input is missing from the toolbar popup');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
       field,
       '디자인',
