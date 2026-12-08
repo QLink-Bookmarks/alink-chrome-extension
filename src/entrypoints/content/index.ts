@@ -18,6 +18,7 @@ import {
   type SaveEntryMessage,
 } from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
+import { searchEntry, type SearchEntryResult } from '@/features/search/messages';
 import {
   urlIndexChanged,
   urlIndexLookup,
@@ -241,6 +242,11 @@ export default defineContentScript({
         return;
       }
       if (sender.tab) return;
+      if (message.type === searchEntry) {
+        const opened = ui.mounted?.value?.bubble.handleSearchEntry() ?? false;
+        sendResponse({ opened } satisfies SearchEntryResult);
+        return;
+      }
       if (message.type === saveArchived && typeof message.url === 'string') {
         ui.mounted?.value?.bubble.handleArchived(message.url);
         return;

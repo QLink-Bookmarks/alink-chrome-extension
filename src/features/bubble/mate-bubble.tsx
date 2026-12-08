@@ -52,6 +52,10 @@ import {
 } from '@/features/save/saved-liner';
 import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
+import { requestOpenSearchLink } from '@/features/search/client/search-client';
+import type { SearchLink } from '@/features/search/messages';
+import searchCss from '@/features/search/search-panel.css?inline';
+import { SearchPanel, type SearchPanelHandle } from '@/features/search/search-panel';
 import {
   urlIndexLookup,
   type SavedFolder,
@@ -103,6 +107,7 @@ interface LinkConfirmation {
 interface BubbleHandlers {
   onPress: (input: Input) => void;
   onEntry: (entry: Entry) => void;
+  onSearchEntry: () => boolean;
   canLookupEntry: () => boolean;
   onArchived: (url: string) => void;
   onPlacement: (character: string) => void;
@@ -164,6 +169,19 @@ function MateBubble({
     entry?: ManageEntry;
   }>({ count: 0, revision: page.revision });
   const [manageAuthRequired, setManageAuthRequired] = useState(false);
+  const [search, setSearch] = useState<{
+    count: number;
+    closeOnEscape: boolean;
+    expanded: boolean;
+    revision: number;
+    origin: { scrollTop: number; active: HTMLElement | null };
+  }>();
+  const searchCount = useRef(0);
+  const openedSearchResult = useRef(0);
+  const searchPanel = useRef<SearchPanelHandle>(null);
+  const pendingSearchReturn = useRef<{ scrollTop: number; active: HTMLElement | null }>(null);
+  const searchOpened = search !== undefined;
+  const searchExpanded = search?.expanded ?? false;
   const [manageDrafts, setManageDrafts] = useState<ManageDrafts>(() => ({
     revision: page.revision,
     authRevision: page.authRevision,
@@ -252,6 +270,7 @@ function MateBubble({
   const { mutateAsync: save } = useSaveLinkMutation();
   const shadow = root.getRootNode() as ShadowRoot;
   const autoClosing =
+    (searchOpened && search.revision !== page.revision) ||
     (status === 'signed-in' && panel === 'auth' && !manageAuthRequired) ||
     (confirmPanel && linkConfirmation?.revision !== page.revision) ||
     (managePanel && manageOpen.revision !== page.revision) ||
@@ -326,6 +345,7 @@ function MateBubble({
 
   const handleManageSignedOut = useCallback(() => {
     if (!opened) return;
+    setSearch(undefined);
     setManageAuthRequired(true);
     setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
     setPanel('auth');
@@ -395,6 +415,7 @@ function MateBubble({
 
   const showPage = useCallback(
     (input: Input, opener: 'mate' | 'entry', entry?: ManageEntry) => {
+      setSearch(undefined);
       if (status === 'signed-in' && pending?.revision === page.revision) {
         open(input, opener);
         setPanel('save');
@@ -427,6 +448,9 @@ function MateBubble({
     setManageDrafts({ revision: page.revision, authRevision: page.authRevision, links: {} });
   }
   if (manageAuthRequired && status !== 'signed-in') setManageAuthRequired(false);
+  if (search && (phase === 'closed' || status !== 'signed-in' || seenAuth !== page.authRevision)) {
+    setSearch(undefined);
+  }
   if (phase === 'closed') {
     if (pageForm && pageForm.revision !== page.revision) setPageForm(undefined);
     if (linkForm && linkForm.revision !== page.revision) setLinkForm(undefined);
@@ -625,6 +649,26 @@ function MateBubble({
     if (page.authRevision) mate.setActivity(null);
   }, [mate, page.authRevision]);
 
+  const openSearch = useCallback(
+    (closeOnEscape: boolean) => {
+      const active = shadow.activeElement;
+      setSearch({
+        count: ++searchCount.current,
+        closeOnEscape,
+        expanded: false,
+        revision: page.revision,
+        origin: {
+          scrollTop: closeOnEscape ? 0 : (scrollArea.current?.scrollTop ?? 0),
+          active:
+            !closeOnEscape && active instanceof HTMLElement && dialog.current?.contains(active)
+              ? active
+              : null,
+        },
+      });
+    },
+    [page.revision, shadow],
+  );
+
   useLayoutEffect(() => {
     function resumeLiner() {
       const expiresAt = Date.now() + linkLinerDurationMs;
@@ -682,6 +726,7 @@ function MateBubble({
             setLinkConfirmation({ ...linkConfirmation });
             return;
           }
+          setSearch(undefined);
           open(input, 'entry');
           const sameDraft =
             linkForm?.revision === page.revision && isSameLink(linkForm.target.url, target.url);
@@ -705,6 +750,25 @@ function MateBubble({
           keyboardFocus.current = input === 'keyboard';
           setEntryFocus((current) => current + 1);
         }
+      },
+      onSearchEntry() {
+        const stage = body.parentElement;
+        if (!stage || stage.hidden || document.hidden) return false;
+        if (stage.dataset.state === 'dragging') return true;
+        if (status !== 'signed-in') {
+          showPage('keyboard', 'entry');
+          return true;
+        }
+        keyboardFocus.current = true;
+        if (dialog.current) dialog.current.dataset.keyboard = 'true';
+        if (opened && searchOpened) {
+          searchPanel.current?.focusInput();
+          return true;
+        }
+        const direct = !opened || confirmPanel;
+        if (direct) showPage('keyboard', 'entry');
+        openSearch(direct);
+        return true;
       },
       onPlacement(nextCharacter) {
         setCharacter(nextCharacter);
@@ -740,12 +804,14 @@ function MateBubble({
     linkForm,
     mate,
     open,
+    openSearch,
     opened,
     page.revision,
     pending,
     phase,
     returnEntryFocus,
     saved,
+    searchOpened,
     showForm,
     showPage,
     startArchived,
@@ -765,12 +831,50 @@ function MateBubble({
       const key = JSON.stringify(anchor);
       if (anchorKey !== key) initial = undefined;
       anchorKey = key;
-      const { viewport } = anchor;
-      element.style.width = `${Math.min(320, viewport.width - 16)}px`;
-      area.style.maxHeight = `${Math.min(480, viewport.height - 16) - 2}px`;
-      const height = area.scrollHeight + 2;
-      const layout = calculateBubbleLayout(anchor, height, initial);
-      initial ??= layout;
+      const { viewport, stage, edge } = anchor;
+      const sideRoom =
+        edge === 'left'
+          ? viewport.width - stage.x - stage.width - 16
+          : edge === 'right'
+            ? stage.x - 16
+            : viewport.width - 16;
+      const width = Math.min(320, searchOpened ? Math.max(0, sideRoom) : viewport.width - 16);
+      element.style.width = `${width}px`;
+      const viewportMaxHeight = Math.min(480, viewport.height - 16);
+      let layout: ReturnType<typeof calculateBubbleLayout>;
+      if (searchOpened) {
+        const header = area.querySelector<HTMLElement>('.search-header')!;
+        const headerHeight = header.offsetHeight + 2;
+        const side = edge === 'left' || edge === 'right';
+        const headerLayout = calculateBubbleLayout(anchor, headerHeight);
+        const fixed = edge === 'bottom' || (side && viewport.height - headerLayout.y - 8 < 200);
+        const position =
+          fixed && side ? calculateBubbleLayout(anchor, viewportMaxHeight) : headerLayout;
+        const room = edge === 'bottom' ? stage.y - 16 : viewport.height - position.y - 8;
+        const maxHeight = Math.min(viewportMaxHeight, room);
+        const contentHeight = Math.max(0, maxHeight - 2);
+        area.style.maxHeight = `${contentHeight}px`;
+        if (fixed || searchExpanded) {
+          area.style.setProperty('--search-panel-height', `${contentHeight}px`);
+        } else {
+          area.style.removeProperty('--search-panel-height');
+        }
+        layout =
+          edge === 'bottom'
+            ? calculateBubbleLayout(anchor, maxHeight)
+            : side
+              ? {
+                  ...position,
+                  x: edge === 'left' ? stage.x + stage.width + 8 : stage.x - width - 8,
+                  tail: headerHeight / 2,
+                }
+              : position;
+      } else {
+        area.style.removeProperty('--search-panel-height');
+        area.style.maxHeight = `${viewportMaxHeight - 2}px`;
+        layout = calculateBubbleLayout(anchor, area.scrollHeight + 2, initial);
+        initial ??= layout;
+      }
       element.style.left = `${layout.x}px`;
       element.style.top = `${layout.y}px`;
       element.dataset.side = anchor.edge;
@@ -781,14 +885,23 @@ function MateBubble({
     arrange.current = place;
     place();
     const resize = new ResizeObserver(place);
-    resize.observe(area.firstElementChild!);
+    resize.observe(area.lastElementChild!);
     element.dataset.keyboard = String(keyboardFocus.current);
-    focus(bubbleFocusTarget(element), keyboardFocus.current);
+    if (!searchOpened) {
+      const origin = pendingSearchReturn.current;
+      pendingSearchReturn.current = null;
+      if (origin) area.scrollTop = origin.scrollTop;
+      const target = origin
+        ? (area.querySelector<HTMLElement>('[data-search-opener]') ??
+          (origin.active?.isConnected ? origin.active : null))
+        : null;
+      focus(target ?? bubbleFocusTarget(element), keyboardFocus.current);
+    }
     return () => {
       arrange.current = undefined;
       resize.disconnect();
     };
-  }, [mate, opened]);
+  }, [mate, opened, searchExpanded, searchOpened]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -797,12 +910,13 @@ function MateBubble({
     if (
       !opened ||
       !element ||
+      searchOpened ||
       (!refocus && shadow.activeElement && shadow.activeElement !== element)
     )
       return;
     if (refocus) element.dataset.keyboard = String(keyboardFocus.current);
     focus(bubbleFocusTarget(element), keyboardFocus.current);
-  }, [checking, confirmPanel, entryFocus, formPanel, managePanel, opened, shadow]);
+  }, [checking, confirmPanel, entryFocus, formPanel, managePanel, opened, searchOpened, shadow]);
 
   useEffect(() => {
     if (!opened) return;
@@ -815,7 +929,7 @@ function MateBubble({
         path.includes(element) ||
         path.includes(body) ||
         (shadow.mode === 'closed' && path.includes(shadow.host)) ||
-        element.querySelector('.save-provider-picker [aria-expanded="true"]')
+        (!searchOpened && element.querySelector('.save-provider-picker [aria-expanded="true"]'))
       )
         return;
       returnEntryFocus(true);
@@ -823,13 +937,19 @@ function MateBubble({
       setPhase('closing');
     }
     function handleReturn() {
-      if (!document.hidden) void recheck().catch(() => undefined);
+      if (!document.hidden) {
+        void recheck().catch(() => undefined);
+      } else if (searchOpened) {
+        returnEntryFocus();
+        mate.releasePressPose();
+        setPhase('closed');
+      }
     }
     document.addEventListener('pointerdown', handleOutsidePress, { capture: true, signal });
     document.addEventListener('visibilitychange', handleReturn, { signal });
     window.addEventListener('focus', handleReturn, { signal });
     return () => listeners.abort();
-  }, [body, mate, opened, recheck, returnEntryFocus, shadow]);
+  }, [body, mate, opened, recheck, returnEntryFocus, searchOpened, shadow]);
 
   useLayoutEffect(() => {
     if (phase !== 'closing') return;
@@ -977,9 +1097,38 @@ function MateBubble({
     setEntryFocus((current) => current + 1);
   }
 
+  function handleSearchBack() {
+    if (!search) return;
+    pendingSearchReturn.current = search.origin;
+    setSearch(undefined);
+  }
+
+  function handleOpenSearchLink({ linkId }: SearchLink) {
+    if (!opened || !search || openedSearchResult.current === search.count) return;
+    openedSearchResult.current = search.count;
+    void requestOpenSearchLink(linkId)
+      .catch(() => ({ status: 'failed' as const }))
+      .then(({ status }) => {
+        if (getPage().authRevision !== page.authRevision) return;
+        if (status === 'failed') mate.setActivity('error');
+        if (status === 'signed-out') void recheck().catch(() => undefined);
+      });
+    if (openedFrom.current.kind === 'entry') returnEntryFocus();
+    else focus(body, keyboardFocus.current);
+    mate.releasePressPose();
+    setPhase('closing');
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
-      if (managePanel && manage.current?.handleEscape()) {
+      if (search) {
+        event.preventDefault();
+        if (!search.closeOnEscape) {
+          keyboardFocus.current = true;
+          handleSearchBack();
+          return;
+        }
+      } else if (managePanel && manage.current?.handleEscape()) {
         event.preventDefault();
         return;
       }
@@ -997,7 +1146,10 @@ function MateBubble({
     } else if (event.key === 'Tab') {
       keyboardFocus.current = true;
       event.currentTarget.dataset.keyboard = 'true';
-      const targets = event.currentTarget.querySelectorAll<HTMLElement>(
+      const panel = search
+        ? event.currentTarget.querySelector('.search-panel')!
+        : event.currentTarget;
+      const targets = panel.querySelectorAll<HTMLElement>(
         'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [href], [tabindex="0"]',
       );
       const active = shadow.activeElement;
@@ -1073,19 +1225,19 @@ function MateBubble({
           ref={dialog}
           className="mate-bubble"
           data-phase={phase}
-          role={confirmPanel ? 'alertdialog' : 'dialog'}
+          role={!search && confirmPanel ? 'alertdialog' : 'dialog'}
           aria-modal="true"
-          aria-label={checking ? 'ALink 메이트' : undefined}
+          aria-label={search ? '링크 검색' : checking ? 'ALink 메이트' : undefined}
           aria-labelledby={
-            managePanel
-              ? manageTitleId
-              : checking
-                ? undefined
+            search || checking
+              ? undefined
+              : managePanel
+                ? manageTitleId
                 : confirmPanel
                   ? `${titleId} ${linkTitleId}`
                   : titleId
           }
-          aria-describedby={failed || confirmPanel ? descriptionId : undefined}
+          aria-describedby={!search && (failed || confirmPanel) ? descriptionId : undefined}
           aria-hidden={!opened || undefined}
           inert={!opened}
           tabIndex={-1}
@@ -1097,7 +1249,7 @@ function MateBubble({
         >
           <span ref={tail} className="mate-bubble-tail" aria-hidden="true" />
           <div ref={scrollArea} className="mate-bubble-scroll">
-            <div>
+            <div hidden={searchOpened} inert={searchOpened}>
               {formPanel && form ? (
                 <SaveForm
                   key={form.target.url}
@@ -1118,6 +1270,7 @@ function MateBubble({
                     setForm({ ...form, draft, edited: true, failed: false })
                   }
                   onSubmit={(request) => void handleSave(request)}
+                  onSearch={() => openSearch(false)}
                 />
               ) : confirmPanel && linkConfirmation ? (
                 <LinkConfirmPanel
@@ -1131,7 +1284,7 @@ function MateBubble({
                   onDismiss={handleConfirmDismiss}
                 />
               ) : cannotSave ? (
-                <CannotSavePanel titleId={titleId} />
+                <CannotSavePanel titleId={titleId} onSearch={() => openSearch(false)} />
               ) : managePanel ? (
                 <ManagePanel
                   key={manageOpen.count}
@@ -1156,6 +1309,7 @@ function MateBubble({
                       setAnnouncement({ revision: page.revision, text });
                   }}
                   onOpenLink={handleOpenLiner}
+                  onSearch={() => openSearch(false)}
                   onClose={handleManageClose}
                   onSignedOut={handleManageSignedOut}
                 />
@@ -1169,6 +1323,19 @@ function MateBubble({
                 />
               )}
             </div>
+            {search && (
+              <SearchPanel
+                key={search.count}
+                ref={searchPanel}
+                surface="bubble"
+                authRevision={page.authRevision}
+                openCount={search.count}
+                onBack={handleSearchBack}
+                onOpen={handleOpenSearchLink}
+                onSignedOut={handleManageSignedOut}
+                onExpand={() => setSearch((current) => current && { ...current, expanded: true })}
+              />
+            )}
           </div>
         </div>
       )}
@@ -1187,7 +1354,8 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     previewCss +
     manageCss +
     manageActionsCss +
-    archivedCss;
+    archivedCss +
+    searchCss;
   const root = document.createElement('div');
   container.append(style, root);
   const inputEvents = new AbortController();
@@ -1245,6 +1413,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
   return {
     handlePress: (input: Input) => handlers?.onPress(input),
     handleEntry: (entry: Entry) => handlers?.onEntry(entry),
+    handleSearchEntry: () => handlers?.onSearchEntry() ?? false,
     canLookupEntry: () => handlers?.canLookupEntry(),
     handleArchived: (url: string) => handlers?.onArchived(url),
     handlePlacement: (nextCharacter: string) => handlers?.onPlacement(nextCharacter),
