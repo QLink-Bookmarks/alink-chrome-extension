@@ -75,8 +75,32 @@ const ariaShortcutKeys: Readonly<Record<string, string>> = {
   '↙': 'End',
   Comma: ',',
   Period: '.',
+  MediaNextTrack: 'MediaTrackNext',
+  MediaPrevTrack: 'MediaTrackPrevious',
 };
+const ariaShortcutKey =
+  /^(?:[A-Za-z0-9,.]|Home|End|PageUp|PageDown|Space|Insert|Delete|Arrow(?:Left|Right|Up|Down)|Media(?:TrackNext|PlayPause|TrackPrevious|Stop))$/;
 type Notice = keyof typeof notices;
+
+export function toAriaKeyShortcut(shortcut: string | undefined): string | undefined {
+  if (!shortcut) return;
+
+  const modifiers = shortcut
+    .replace(/[⌃⌥⇧⌘]/g, '$&+')
+    .split('+')
+    .map((key) => ariaShortcutKeys[key] ?? key);
+  const key = modifiers.pop();
+  if (
+    !key ||
+    !ariaShortcutKey.test(key) ||
+    modifiers.some((modifier) => !/^(?:Control|Alt|Shift|Meta)$/.test(modifier)) ||
+    new Set(modifiers).size !== modifiers.length
+  ) {
+    return;
+  }
+
+  return [...modifiers, key].join('+');
+}
 
 async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | undefined> {
   if (tab?.id === undefined) return;
@@ -494,14 +518,7 @@ function Popup() {
       .getAll()
       .then((commands) => {
         const shortcut = commands.find(({ name }) => name === 'search-links')?.shortcut;
-        if (!active || !shortcut) return;
-        setSearchShortcut(
-          shortcut
-            .replace(/[⌃⌥⇧⌘]/g, '$&+')
-            .split('+')
-            .map((key) => ariaShortcutKeys[key] ?? key)
-            .join('+'),
-        );
+        if (active) setSearchShortcut(toAriaKeyShortcut(shortcut));
       })
       .catch(() => undefined);
     return () => {
