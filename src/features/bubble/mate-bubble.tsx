@@ -1478,6 +1478,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate) {
     });
   }
   let handlers: BubbleHandlers | undefined;
+  const entryConnected = Promise.withResolvers<void>();
   const entryReady = Promise.withResolvers<void>();
   let page: PageSnapshot = {
     url: location.href,
@@ -1498,6 +1499,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate) {
   }
   function connect(next: BubbleHandlers, ready: boolean) {
     handlers = next;
+    entryConnected.resolve();
     if (ready) entryReady.resolve();
     return () => {
       handlers = undefined;
@@ -1516,6 +1518,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate) {
     </QueryProvider>,
   );
   return {
+    whenEntryConnected: () => entryConnected.promise,
     whenEntryReady: () => entryReady.promise,
     handlePress: (input: Input) => handlers?.onPress(input),
     handleEntry: (entry: Entry) => handlers?.onEntry(entry),
@@ -1541,6 +1544,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate) {
         authSignedOut,
       }),
     dispose() {
+      entryConnected.resolve();
       entryReady.resolve();
       inputEvents.abort();
       app.unmount();

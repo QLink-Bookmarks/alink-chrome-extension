@@ -165,6 +165,7 @@ export default defineContentScript({
       const revision = ++entryRevision;
       if (message.entry !== 'page' && !target) return;
       if (displaySettings.display === 'summoned') await waitForEntry(mate);
+      else await mate.bubble.whenEntryConnected();
       if (
         ctx.isInvalid ||
         revision !== entryRevision ||
