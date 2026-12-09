@@ -249,6 +249,15 @@ test.each(['content.js.map', '.env', 'dev-auth.html', 'chunks/dev-isolation.js']
   },
 );
 
+test('rejects a nested manifest even when the bundle has a root manifest', async () => {
+  const file = 'mates/icons/manifest.json';
+  await mkdir(join(root, 'mates/icons'), { recursive: true });
+  await writeFile(join(root, file), '{}');
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    `Unexpected nested manifest in bundle: ${file}.`,
+  );
+});
+
 test.each([
   ['a source map reference', 'app.js', '//# sourceMappingURL=inline', 'source map reference'],
   [
@@ -323,8 +332,17 @@ async function writeZip(files: Awaited<ReturnType<typeof bundleFiles>>) {
 }
 
 test('accepts a ZIP matching the production bundle', async () => {
+  await writeFile(join(root, 'icons/overlay_manifest.json'), '{}');
   await writeZip(await bundleFiles());
   await expect(checkBundle(root, fallback, undefined, zipPath)).resolves.toBeUndefined();
+});
+
+test('rejects a nested manifest even when the ZIP has a root manifest', async () => {
+  const name = 'mates/characters/linky-pink/32/manifest.json';
+  await writeZip([...(await bundleFiles()), { name, content: Buffer.from('{}') }]);
+  await expect(checkBundle(root, fallback, undefined, zipPath)).rejects.toThrow(
+    `Unexpected nested manifest in ZIP: ${name}.`,
+  );
 });
 
 test('rejects a ZIP with the manifest in a subdirectory', async () => {
