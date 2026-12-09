@@ -1,16 +1,43 @@
-import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { chromium, test as base } from '@playwright/test';
 
 type Build = 'e2e' | 'development' | 'production';
 
-export const test = base.extend<{ build: Build; extensionId: string }>({
+export const test = base.extend<{ build: Build; extensionId: string; extensionLocale?: string }>({
   build: ['e2e', { option: true }],
-  context: async ({ build }, use) => {
+  extensionLocale: [undefined, { option: true }],
+  context: async ({ build, extensionLocale }, use, testInfo) => {
     const directory = resolve(`.output/chrome-mv3-${build}`);
+    const executablePath =
+      extensionLocale && process.platform === 'darwin'
+        ? testInfo.outputPath('chromium')
+        : undefined;
+    if (executablePath) {
+      await mkdir(dirname(executablePath), { recursive: true });
+      await writeFile(
+        executablePath,
+        '#!/bin/sh\nexec "$ALINK_TEST_CHROMIUM" -AppleLanguages "($LANGUAGE)" "$@"\n',
+        { mode: 0o700 },
+      );
+    }
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
+      executablePath,
       headless: true,
-      args: [`--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
+      ignoreDefaultArgs: executablePath ? ['about:blank'] : undefined,
+      env: extensionLocale
+        ? {
+            ...process.env,
+            LANGUAGE: extensionLocale,
+            ALINK_TEST_CHROMIUM: chromium.executablePath(),
+          }
+        : undefined,
+      args: [
+        `--disable-extensions-except=${directory}`,
+        `--load-extension=${directory}`,
+        ...(extensionLocale ? [`--lang=${extensionLocale}`] : []),
+      ],
     });
     try {
       await use(context);

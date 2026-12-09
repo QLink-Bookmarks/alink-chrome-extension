@@ -1,12 +1,18 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'wxt';
+import { iconSizes } from './scripts/generate-icons';
 
-const extensionNames = { en: 'ALink Mate', ko: 'ALink 메이트' };
+const extensionNames = { en: 'ALink Mate', ko: '링크 메이트 – ALink' };
+const extensionDescriptions = {
+  en: 'An AI-organized bookmark archive that stays easy to find, even when you forget the title.',
+  ko: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브',
+};
+const icons = Object.fromEntries(iconSizes.map((size) => [size, `icons/${size}.png`]));
 const savePageDescription = '현재 페이지 저장';
 const saveLinkUnderCursorDescription = '커서 아래 링크 저장';
 const searchLinksDescription = '링크 검색';
-const devKey =
+export const devKey =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxmSqLzIJxE309SfueewT0UmhPSBosIk3D4Yq/wLB6ldOK+JDcLgm+No7+aM+IBUQlY6dc5flm9NwEKZJpaVMe9C2GokwslhvRXL0LyLTaWtb/F6CkNFj9ugW87Bo1PL7CjqT2Ypkz2a6G4rzKTGqB5vSpfTSnlbvpxbcaYsBoqzX7APpox6Z/KRWq1V7T88C/e2vgVXz8LWXypcZsXXIzjzCFrUhfShzXsIAlRQoKxAZ099bW76lJlfdGvY6429DkdPGSqs63kqPneQAB01OsfXnO9hljD4yHL43f6SWYkHgTfz0aRL8xUAh3QYey5zBgEmwMslaU31+pH4lSQRzsQIDAQAB';
 
 export default defineConfig({
@@ -17,8 +23,10 @@ export default defineConfig({
   outDirTemplate: '{{browser}}-mv{{manifestVersion}}-{{mode}}',
   manifest: ({ mode }) => ({
     name: '__MSG_extensionName__',
+    description: '__MSG_extensionDescription__',
     default_locale: 'en',
-    version: '0.1.0',
+    icons,
+    action: { default_icon: icons },
     permissions: ['storage', 'contextMenus'],
     commands: {
       'save-page': {
@@ -55,10 +63,13 @@ export default defineConfig({
   vite: () => ({ plugins: [react(), tailwindcss()] }),
   hooks: {
     'build:publicAssets': (_wxt, files) => {
-      for (const [locale, message] of Object.entries(extensionNames)) {
+      for (const locale of ['en', 'ko'] as const) {
         files.push({
           relativeDest: `_locales/${locale}/messages.json`,
-          contents: JSON.stringify({ extensionName: { message } }),
+          contents: JSON.stringify({
+            extensionName: { message: extensionNames[locale] },
+            extensionDescription: { message: extensionDescriptions[locale] },
+          }),
         });
       }
     },
