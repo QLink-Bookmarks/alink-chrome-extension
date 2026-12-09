@@ -422,6 +422,9 @@ export function mountMate(
       else drawCircle();
     },
     setActivity,
+    sleepNow() {
+      motion?.sleepNow();
+    },
     poseForPress(hold: boolean) {
       heldPress = hold;
       motion?.press(hold);

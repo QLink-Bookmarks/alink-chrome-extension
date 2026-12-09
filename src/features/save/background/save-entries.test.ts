@@ -10,6 +10,7 @@ const browser = vi.hoisted(() => ({
     onClicked: { addListener: vi.fn() },
   },
   tabs: { sendMessage: vi.fn() },
+  action: { openPopup: vi.fn() },
 }));
 vi.mock('wxt/browser', () => ({ browser }));
 
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   browser.contextMenus.removeAll.mockResolvedValue(undefined);
   browser.tabs.sendMessage.mockResolvedValue(undefined);
+  browser.action.openPopup.mockResolvedValue(undefined);
 });
 
 it.each([
@@ -100,15 +102,26 @@ it('sends nothing without a tab ID or a valid entry', () => {
   expect(browser.tabs.sendMessage).not.toHaveBeenCalled();
 });
 
-it('silently drops a delivery when there is no receiver', async () => {
-  const failedDelivery = Promise.reject(new Error('No receiver'));
-  const catchDelivery = vi.spyOn(failedDelivery, 'catch');
-  browser.tabs.sendMessage.mockReturnValueOnce(failedDelivery);
+it.each([
+  [undefined, false],
+  [{ handled: true }, false],
+  [{ handled: false }, true],
+])('opens the popup only for an explicit unhandled response (%j)', async (response, open) => {
+  browser.tabs.sendMessage.mockResolvedValueOnce(response);
   registerSaveEntries();
   const command = browser.commands.onCommand.addListener.mock.lastCall?.[0];
 
-  command('save-page', { id: 1 });
+  await command('save-page', { id: 1 });
 
-  expect(catchDelivery).toHaveBeenCalledOnce();
-  await expect(catchDelivery.mock.results[0]?.value).resolves.toBeUndefined();
+  expect(browser.action.openPopup).toHaveBeenCalledTimes(open ? 1 : 0);
+});
+
+it('opens the popup without a link payload when delivery is rejected', async () => {
+  browser.tabs.sendMessage.mockRejectedValueOnce(new Error('No receiver'));
+  registerSaveEntries();
+  const click = browser.contextMenus.onClicked.addListener.mock.lastCall?.[0];
+
+  await click({ menuItemId: 'save-link', linkUrl: 'https://example.com/link' }, { id: 1 });
+
+  expect(browser.action.openPopup).toHaveBeenCalledExactlyOnceWith();
 });
