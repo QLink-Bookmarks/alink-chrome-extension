@@ -1,7 +1,33 @@
 .toolbar-popup {
-  width: 320px;
+  width: 368px;
   color: hsl(var(--popover-foreground));
   background: hsl(var(--popover));
+}
+
+.popup-layout {
+  display: grid;
+  grid-template-columns: 48px 320px;
+  align-items: start;
+  min-height: 94px;
+}
+
+.popup-layout:has(.option-rail-button[aria-pressed]) {
+  min-height: 128px;
+}
+
+.popup-panel {
+  grid-area: 1 / 2;
+}
+
+.popup-layout > .option-rail {
+  grid-area: 1 / 1;
+  margin: 8px 0 0 8px;
+}
+
+.toolbar-popup .option-rail[data-variant='popup'] .option-rail-label {
+  top: calc(100% + 7px);
+  padding-inline: 0;
+  overflow-wrap: normal;
 }
 
 .popup-portrait {
@@ -19,6 +45,42 @@
   background: hsl(var(--muted));
   font-size: 13px;
   line-height: 18px;
+}
+
+.popup-hidden-site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 8px 0 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+}
+
+.popup-hidden-site button {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.popup-hidden-site button:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.popup-hidden-site button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.popup-hidden-site button svg {
+  width: 15px;
+  height: 15px;
 }
 
 .popup-save-scroll,
