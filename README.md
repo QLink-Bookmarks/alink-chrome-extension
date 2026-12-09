@@ -12,6 +12,7 @@ bun run dev
 `bun run dev`는 개발 빌드를 실은 크롬을 띄운다. 개발 서버 없이 올리려면 `bun run build:dev`를 실행하고, `chrome://extensions`에서 개발자 모드를 켠 뒤 “압축해제된 확장 프로그램을 로드”로 `.output/chrome-mv3-development`를 고른다.
 
 `bun run build`의 스토어용 출력은 `.output/chrome-mv3-production`에 있다.
+익스텐션은 한국어(`ko`)만 제공하며, 크롬의 표시 언어와 관계없이 이름과 설명이 한국어로 표시된다.
 
 ## 개발용 미리보기
 

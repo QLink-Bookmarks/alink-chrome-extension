@@ -42,6 +42,7 @@ Write plans, issue bodies, and PR bodies in Korean. User decisions and confirmed
 
 ## Store Release
 
+- Use `ko` as the manifest's `default_locale` and package only `_locales/ko`.
 - Register the store extension ID in `http.cors.extensionIds` on the production server. Verify that requests from that ID with `Alink-Requester: extension` reach the production API.
 - Deploy `GET /api/links/version` to production so the URL index can detect changes from the app or other devices.
 - Reuse the same Chrome Web Store item for every release. The extension ID registered on the server and automatic updates for installed copies both depend on that item.
