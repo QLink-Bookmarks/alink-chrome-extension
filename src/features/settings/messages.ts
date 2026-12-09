@@ -10,7 +10,8 @@ export type AiDefaultResult =
         providerId: number;
         providerType: string;
         label: string;
-        models: { id: number; model: string }[];
+        modelId: number;
+        modelNames: string[];
       }[];
       providerId: number | null;
     }

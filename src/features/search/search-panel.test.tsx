@@ -110,28 +110,30 @@ describe('SearchPanel', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it('waits for Hangul composition and ignores composing arrows and Enter', async () => {
-    request.mockResolvedValue(page([link(1, 'Pasta')]));
+  it('searches after a pause during Hangul composition and ignores composing arrows and Enter', async () => {
+    request.mockResolvedValue(page([link(1, '한글 문서')]));
     const { input, onOpen } = mountPanel();
-    fireEvent.change(input, { target: { value: 'pasta' } });
-    await advance(301);
 
     fireEvent.compositionStart(input);
     fireEvent.change(input, { target: { value: '한ㄱ' } });
-    fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
-    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
-    await advance(400);
-    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(request).toHaveBeenCalledTimes(1);
+    await advance(150);
+    fireEvent.change(input, { target: { value: ' 한글 ' } });
+    await advance(299);
+    expect(request).not.toHaveBeenCalled();
+    await advance(1);
+    expect(request).toHaveBeenCalledExactlyOnceWith('한글', undefined);
 
-    fireEvent.change(input, { target: { value: '한글' } });
+    const row = screen.getByRole('option', { name: '한글 문서' });
+    fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    fireEvent.pointerMove(row);
+    expect(input.getAttribute('aria-activedescendant')).toBe(row.id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+
     fireEvent.compositionEnd(input);
     await advance(301);
-    expect(request.mock.calls).toEqual([
-      ['pasta', undefined],
-      ['한글', undefined],
-    ]);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('keeps previous rows and their highlights while the next keyword is pending', async () => {

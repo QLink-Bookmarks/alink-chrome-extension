@@ -234,10 +234,20 @@ const aiDefaultProviderModels = [
   },
 ];
 
-it('groups registered providers, sorts compatible models and leaves a missing default unselected', async () => {
-  request.mockResolvedValueOnce(aiDefaultProviderModels).mockResolvedValueOnce({
-    ai: { defaultProvider: { id: null }, defaultModel: { id: 12 } },
-  });
+it('selects compatible model IDs and displays public model names in priority order', async () => {
+  request
+    .mockResolvedValueOnce(aiDefaultProviderModels)
+    .mockResolvedValueOnce({ ai: { defaultProvider: { id: null } } })
+    .mockResolvedValueOnce([
+      {
+        providerId: 2,
+        providerType: 'OPENAI',
+        models: [
+          { id: 13, model: 'catalog second', priority: 2 },
+          { id: 11, model: 'catalog first', priority: 1 },
+        ],
+      },
+    ]);
 
   await expect(getAiDefault()).resolves.toEqual({
     providerId: null,
@@ -246,16 +256,15 @@ it('groups registered providers, sorts compatible models and leaves a missing de
         providerId: 2,
         providerType: 'OPENAI',
         label: 'OpenAI',
-        models: [
-          { id: 11, model: 'first' },
-          { id: 12, model: 'second' },
-        ],
+        modelId: 11,
+        modelNames: ['catalog first', 'catalog second'],
       },
       {
         providerId: 4,
         providerType: 'CLAUDE',
         label: 'Claude',
-        models: [{ id: 31, model: 'other provider' }],
+        modelId: 31,
+        modelNames: [],
       },
     ],
   });
@@ -272,7 +281,10 @@ it.each([
 ])(
   'rejects unsupported provider or account settings response shapes',
   async (providers, settings) => {
-    request.mockResolvedValueOnce(providers).mockResolvedValueOnce(settings);
+    request
+      .mockResolvedValueOnce(providers)
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce([]);
     await expect(getAiDefault()).rejects.toThrow();
   },
 );

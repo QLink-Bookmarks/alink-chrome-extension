@@ -1,4 +1,4 @@
-import { EyeOff, Search, Settings, type LucideIcon } from 'lucide-react';
+import { EyeOff, Search, Settings, X, type LucideIcon } from 'lucide-react';
 import type { Ref, SyntheticEvent } from 'react';
 
 interface OptionRailProps {
@@ -10,6 +10,7 @@ interface OptionRailProps {
   onSearch?: () => void;
   onSettings: () => void;
   onHideSite?: () => void;
+  onClose?: () => void;
 }
 
 function handleRailEvent(event: SyntheticEvent) {
@@ -67,6 +68,7 @@ export function OptionRail({
   onSearch,
   onSettings,
   onHideSite,
+  onClose,
 }: OptionRailProps) {
   return (
     <div
@@ -105,6 +107,7 @@ export function OptionRail({
           />
         </>
       )}
+      {variant === 'bubble' && onClose && <RailButton label="닫기" icon={X} onClick={onClose} />}
     </div>
   );
 }
