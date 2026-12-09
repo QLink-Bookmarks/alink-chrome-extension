@@ -932,14 +932,6 @@ function MateBubble({
             : position.labelSide === 'left'
               ? 'right'
               : 'left';
-        if (position.side === 'top' || position.side === 'bottom') {
-          const button = label.parentElement!;
-          const center = position.x + 1 + button.offsetLeft + button.offsetWidth / 2;
-          const min = 8 + labelWidth / 2;
-          const max = viewport.width - min;
-          const shift = Math.max(min, Math.min(center, max)) - center;
-          label.style.setProperty('--option-rail-label-shift', `${shift}px`);
-        }
       }
     }
 
