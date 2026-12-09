@@ -1,3 +1,4 @@
+import { Switch } from '@/components/ui/switch';
 import { readMateSettings } from '@/features/mate/assets';
 import { usePreviewSettings } from '@/features/preview/use-preview-settings';
 import { DisplaySection } from './display-section';
@@ -55,4 +56,3 @@ export function MateSection() {
     </>
   );
 }
-import { Switch } from '@/components/ui/switch';
