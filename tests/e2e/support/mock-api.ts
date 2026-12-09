@@ -444,6 +444,14 @@ export async function startMockApi() {
         }
       }
       saveRequests.push({ ...recordedRequest, query: Object.fromEntries(url.searchParams), body });
+      if (listProviders && url.searchParams.get('isMine') === 'false') {
+        return succeed(
+          mockSaveProviders.map(({ models, ...provider }) => ({
+            ...provider,
+            models: models.map(({ id, model, priority }) => ({ id, model, priority })),
+          })),
+        );
+      }
       const viewer = authorization && accessTokens.get(authorization);
       if (!viewer) return fail(401, 'AUTH_401_0001');
       const status = await saveBehavior.beforeResponse?.(url, req.method);

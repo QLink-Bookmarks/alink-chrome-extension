@@ -107,7 +107,7 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     ({ providerId }) => providerId === (pending ?? result).providerId,
   );
   const selected = providers[selectedIndex];
-  const modelNames = selected?.models.map(({ model }) => model).join(', ');
+  const modelNames = selected?.modelNames.join(', ');
 
   function handleClose() {
     setActive(null);
@@ -116,10 +116,9 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
 
   function handleSelect(index: number) {
     const provider = providers[index];
-    const model = provider?.models[0];
     handleClose();
-    if (!pending && provider && model && index !== selectedIndex) {
-      onChange({ providerId: provider.providerId, modelId: model.id });
+    if (!pending && provider && index !== selectedIndex) {
+      onChange({ providerId: provider.providerId, modelId: provider.modelId });
     }
   }
 

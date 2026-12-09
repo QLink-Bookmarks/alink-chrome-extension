@@ -96,7 +96,7 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await page.goto(optionsUrl(extensionId));
   await expect
     .poll(() => mockApi.saveRequests.map(({ path }) => path).sort())
-    .toEqual([providersPath, settingsPath]);
+    .toEqual([providersPath, providersPath, settingsPath]);
   await page.getByRole('link', { name: '일반' }).click();
   const row = page.getByRole('region', { name: '기본 제공자' });
   await expect(row).toHaveAttribute('aria-busy', 'true');
@@ -104,8 +104,9 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   reading.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
   await expect(defaultProvider(page).locator('[data-provider-logo="openai"]')).toBeVisible();
-  const openAiModels = row.getByText('OpenAI · DEFAULT, gpt-4o-mini', { exact: true });
+  const openAiModels = row.getByText('OpenAI · gpt-4o-mini', { exact: true });
   await expect(openAiModels).toBeVisible();
+  await expect(row.getByText(/DEFAULT/)).toHaveCount(0);
   const providerLabel = await row.getByText('기본 제공자', { exact: true }).boundingBox();
   const actionLabel = await page.getByText('액션 자동 추가', { exact: true }).boundingBox();
   expect(providerLabel!.x).toBe(actionLabel!.x);
@@ -115,10 +116,13 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await page.getByRole('link', { name: '메이트' }).click();
   await page.getByRole('link', { name: '일반' }).click();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
-  expect(mockApi.saveRequests).toHaveLength(2);
-  expect(mockApi.saveRequests.find(({ path }) => path === providersPath)?.query).toEqual({
-    isMine: 'true',
-  });
+  expect(mockApi.saveRequests).toHaveLength(3);
+  expect(mockApi.saveRequests.filter(({ path }) => path === providersPath)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ query: { isMine: 'true' }, authorization: true }),
+      expect.objectContaining({ query: { isMine: 'false' }, authorization: false }),
+    ]),
+  );
 
   await page.getByRole('switch', { name: '액션 자동 추가' }).focus();
   await page.keyboard.press('Tab');
@@ -165,7 +169,7 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await expect(defaultProvider(page)).toBeEnabled();
   await expect(defaultProvider(page)).toHaveText('Claude');
   await expect(models).toBeVisible();
-  expect(mockApi.saveRequests).toHaveLength(2);
+  expect(mockApi.saveRequests).toHaveLength(3);
 
   await web.goto(mockOrigin);
   const webSettings = await web.evaluate(async (path) => {
@@ -260,7 +264,7 @@ test('hides only the provider row when signed out, when there are no models, or 
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
   }
-  expect(mockApi.saveRequests).toHaveLength(4);
+  expect(mockApi.saveRequests).toHaveLength(6);
 });
 
 test('signs out the shared web session and updates the mate in every open tab', async ({
