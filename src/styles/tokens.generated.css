@@ -60,6 +60,7 @@
   --button-width-sm: 88px;
   --button-width-default: 104px;
   --button-width-lg: 128px;
+  --brand-gradient-end: 338 100% 71%;
 }
 
 [data-alink-root][data-theme="dark"] {
@@ -122,6 +123,7 @@
   --button-width-sm: 88px;
   --button-width-default: 104px;
   --button-width-lg: 128px;
+  --brand-gradient-end: 351 100% 78%;
 }
 
 [data-alink-root][data-accent="pink"] {
@@ -166,6 +168,7 @@
   --sidebar-text-hover: 326 39% 17%;
   --sidebar-surface-2: 330 79% 94%;
   --glow-rgb: 255, 107, 157;
+  --brand-gradient-end: 218 100% 65%;
 }
 
 [data-alink-root][data-theme="dark"][data-accent="pink"] {
@@ -210,6 +213,7 @@
   --sidebar-text-hover: 343 100% 95%;
   --sidebar-surface-2: 284 31% 19%;
   --glow-rgb: 255, 143, 163;
+  --brand-gradient-end: 220 100% 78%;
 }
 
 [data-alink-root][data-accent="blue"] {
@@ -254,6 +258,7 @@
   --sidebar-text-hover: 218 49% 20%;
   --sidebar-surface-2: 220 100% 93%;
   --glow-rgb: 79, 143, 255;
+  --brand-gradient-end: 220 9% 46%;
 }
 
 [data-alink-root][data-theme="dark"][data-accent="blue"] {
@@ -298,4 +303,5 @@
   --sidebar-text-hover: 225 100% 95%;
   --sidebar-surface-2: 221 34% 21%;
   --glow-rgb: 143, 179, 255;
+  --brand-gradient-end: 218 16% 79%;
 }

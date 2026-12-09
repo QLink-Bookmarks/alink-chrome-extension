@@ -17,37 +17,23 @@
 }
 
 .settings-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 8px 18px;
+  padding: 0 8px 16px;
 }
 
-.settings-brand-mark {
-  display: grid;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 9px;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.settings-brand-name strong {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.settings-brand-name small {
-  display: block;
-  color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
+.settings-brand > span {
+  display: inline-flex;
+  background-image: linear-gradient(
+    135deg,
+    hsl(var(--primary)),
+    hsl(var(--primary-2)),
+    hsl(var(--brand-gradient-end))
+  );
+  background-clip: text;
+  color: transparent;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: normal;
+  letter-spacing: -0.025em;
 }
 
 .settings-sidebar nav {
@@ -279,10 +265,6 @@
 
   .settings-brand {
     padding: 0 8px 0 0;
-  }
-
-  .settings-brand-name {
-    display: none;
   }
 
   .settings-sidebar nav {
