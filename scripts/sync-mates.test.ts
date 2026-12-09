@@ -11,7 +11,7 @@ const sourceMates = {
   linky: { family: 'a', displayName: '에이' },
   booky: { family: 'book', displayName: '책' },
   bitty: { family: 'computer', displayName: '컴퓨터' },
-  hogi: { family: 'hedgehog', displayName: '고슴도치' },
+  hoggy: { family: 'hedgehog', displayName: '고슴도치' },
   juni: { family: 'jangjun', displayName: '장준' },
   mini: { family: 'jangmin', displayName: '장민' },
 };
@@ -26,7 +26,7 @@ test('uses the confirmed mate names in every bundled variant and when resyncing 
     linky: '링키',
     booky: '부키',
     bitty: '비티',
-    hogi: '호기',
+    hoggy: '호기',
     juni: '주니',
     mini: '미니',
     circle: '없음',

@@ -131,45 +131,45 @@
       }
     },
     {
-      "id": "hogi-pink",
+      "id": "hoggy-pink",
       "displayName": "호기 분홍",
-      "family": "hogi",
+      "family": "hoggy",
       "accent": "pink",
       "sizes": [32, 64],
       "frameCount": 36,
       "stateCount": 13,
-      "path": "characters/hogi-pink",
+      "path": "characters/hoggy-pink",
       "composed": {
-        "48": "characters/hogi-pink/composed/48/manifest.json",
-        "96": "characters/hogi-pink/composed/96/manifest.json"
+        "48": "characters/hoggy-pink/composed/48/manifest.json",
+        "96": "characters/hoggy-pink/composed/96/manifest.json"
       }
     },
     {
-      "id": "hogi-blue",
+      "id": "hoggy-blue",
       "displayName": "호기 파랑",
-      "family": "hogi",
+      "family": "hoggy",
       "accent": "blue",
       "sizes": [32, 64],
       "frameCount": 36,
       "stateCount": 13,
-      "path": "characters/hogi-blue",
+      "path": "characters/hoggy-blue",
       "composed": {
-        "48": "characters/hogi-blue/composed/48/manifest.json",
-        "96": "characters/hogi-blue/composed/96/manifest.json"
+        "48": "characters/hoggy-blue/composed/48/manifest.json",
+        "96": "characters/hoggy-blue/composed/96/manifest.json"
       }
     },
     {
-      "id": "hogi-gray",
+      "id": "hoggy-gray",
       "displayName": "호기 회색",
-      "family": "hogi",
+      "family": "hoggy",
       "accent": "gray",
       "sizes": [32, 64],
       "frameCount": 36,
       "stateCount": 13,
-      "path": "characters/hogi-gray",
+      "path": "characters/hoggy-gray",
       "composed": {
-        "48": "characters/hogi-gray/composed/48/manifest.json",
-        "96": "characters/hogi-gray/composed/96/manifest.json"
+        "48": "characters/hoggy-gray/composed/48/manifest.json",
+        "96": "characters/hoggy-gray/composed/96/manifest.json"
       }
     },
     {

@@ -12,7 +12,7 @@ const renamedMates: Readonly<Record<string, string>> = {
   에이: mateNames.linky,
   책: mateNames.booky,
   컴퓨터: mateNames.bitty,
-  고슴도치: mateNames.hogi,
+  고슴도치: mateNames.hoggy,
   준: mateNames.juni,
   민: mateNames.mini,
 };

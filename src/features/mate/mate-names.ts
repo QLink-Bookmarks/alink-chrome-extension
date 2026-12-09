@@ -4,7 +4,7 @@ export const mateNames = {
   linky: '링키',
   bitty: '비티',
   booky: '부키',
-  hogi: '호기',
+  hoggy: '호기',
   circle: '없음',
 } as const;
 
@@ -12,7 +12,7 @@ const legacyMateFamilies = new Map([
   ['a', 'linky'],
   ['book', 'booky'],
   ['computer', 'bitty'],
-  ['hedgehog', 'hogi'],
+  ['hedgehog', 'hoggy'],
   ['jun', 'juni'],
   ['min', 'mini'],
 ]);

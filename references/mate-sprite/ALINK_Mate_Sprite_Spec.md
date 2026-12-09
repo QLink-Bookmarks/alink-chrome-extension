@@ -195,9 +195,9 @@ suspended는 표시 여부를 결정하는 상위 조건이다. 화면에 보이
 | bitty-pink | 컴퓨터 · 분홍   | characters/bitty-pink/ |
 | bitty-blue | 컴퓨터 · 파랑   | characters/bitty-blue/ |
 | bitty-gray | 컴퓨터 · 회색   | characters/bitty-gray/ |
-| hogi-pink  | 고슴도치 · 분홍 | characters/hogi-pink/  |
-| hogi-blue  | 고슴도치 · 파랑 | characters/hogi-blue/  |
-| hogi-gray  | 고슴도치 · 회색 | characters/hogi-gray/  |
+| hoggy-pink | 고슴도치 · 분홍 | characters/hoggy-pink/ |
+| hoggy-blue | 고슴도치 · 파랑 | characters/hoggy-blue/ |
+| hoggy-gray | 고슴도치 · 회색 | characters/hoggy-gray/ |
 | juni       | 준              | characters/juni/       |
 | mini       | 민              | characters/mini/       |
 

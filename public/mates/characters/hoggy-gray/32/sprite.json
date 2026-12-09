@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "hogi-blue",
-  "displayName": "호기 파랑",
-  "family": "hogi",
-  "accent": "blue",
+  "id": "hoggy-gray",
+  "displayName": "호기 회색",
+  "family": "hoggy",
+  "accent": "gray",
   "frameSize": 32,
   "atlas": "atlas.png",
   "atlasColumns": 6,
@@ -52,7 +52,7 @@
       "y": 0,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 27, 29]
+      "visibleBounds": [5, 3, 27, 29]
     },
     {
       "index": 5,
@@ -116,7 +116,7 @@
       "y": 64,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 4, 28, 29]
+      "visibleBounds": [4, 4, 27, 29]
     },
     {
       "index": 13,
@@ -124,7 +124,7 @@
       "y": 64,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 27, 29]
+      "visibleBounds": [4, 4, 27, 29]
     },
     {
       "index": 14,
@@ -132,7 +132,7 @@
       "y": 64,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 27, 29]
+      "visibleBounds": [4, 4, 27, 29]
     },
     {
       "index": 15,
@@ -148,7 +148,7 @@
       "y": 64,
       "width": 32,
       "height": 32,
-      "visibleBounds": [3, 3, 28, 29]
+      "visibleBounds": [3, 4, 28, 29]
     },
     {
       "index": 17,
@@ -156,7 +156,7 @@
       "y": 64,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 27, 29]
+      "visibleBounds": [5, 3, 27, 29]
     },
     {
       "index": 18,
@@ -180,7 +180,7 @@
       "y": 96,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 4, 27, 29]
+      "visibleBounds": [4, 3, 27, 29]
     },
     {
       "index": 21,
@@ -204,7 +204,7 @@
       "y": 96,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 28, 29]
+      "visibleBounds": [4, 4, 28, 29]
     },
     {
       "index": 24,
@@ -260,7 +260,7 @@
       "y": 160,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 3, 27, 29]
+      "visibleBounds": [4, 4, 27, 29]
     },
     {
       "index": 31,
@@ -284,7 +284,7 @@
       "y": 160,
       "width": 32,
       "height": 32,
-      "visibleBounds": [4, 4, 27, 29]
+      "visibleBounds": [4, 3, 27, 29]
     },
     {
       "index": 34,
@@ -292,7 +292,7 @@
       "y": 160,
       "width": 32,
       "height": 32,
-      "visibleBounds": [3, 3, 28, 29]
+      "visibleBounds": [4, 3, 28, 29]
     },
     {
       "index": 35,

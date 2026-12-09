@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "hogi-gray",
+  "id": "hoggy-gray",
   "displayName": "호기 회색",
-  "family": "hogi",
+  "family": "hoggy",
   "accent": "gray",
   "frameSize": 64,
   "atlas": "atlas.png",

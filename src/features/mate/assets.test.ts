@@ -28,9 +28,9 @@ test.each([
   ['computer-pink', 'bitty-pink'],
   ['computer-blue', 'bitty-blue'],
   ['computer-gray', 'bitty-gray'],
-  ['hedgehog-pink', 'hogi-pink'],
-  ['hedgehog-blue', 'hogi-blue'],
-  ['hedgehog-gray', 'hogi-gray'],
+  ['hedgehog-pink', 'hoggy-pink'],
+  ['hedgehog-blue', 'hoggy-blue'],
+  ['hedgehog-gray', 'hoggy-gray'],
   ['jun', 'juni'],
   ['min', 'mini'],
 ])('reads the stored mate %s as %s', (legacyId, character) => {

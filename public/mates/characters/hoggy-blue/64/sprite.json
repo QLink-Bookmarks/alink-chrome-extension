@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "hogi-pink",
-  "displayName": "호기 분홍",
-  "family": "hogi",
-  "accent": "pink",
+  "id": "hoggy-blue",
+  "displayName": "호기 파랑",
+  "family": "hoggy",
+  "accent": "blue",
   "frameSize": 64,
   "atlas": "atlas.png",
   "atlasColumns": 6,
@@ -20,7 +20,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 6, 55, 58]
     },
     {
       "index": 1,
@@ -28,7 +28,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 6, 55, 58]
     },
     {
       "index": 2,
@@ -36,7 +36,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 6, 55, 58]
     },
     {
       "index": 3,
@@ -44,7 +44,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 6, 55, 58]
     },
     {
       "index": 4,
@@ -52,7 +52,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [9, 7, 55, 58]
+      "visibleBounds": [9, 6, 55, 58]
     },
     {
       "index": 5,
@@ -60,7 +60,7 @@
       "y": 0,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 6, 56, 58]
     },
     {
       "index": 6,
@@ -92,7 +92,7 @@
       "y": 64,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 6, 57, 56]
+      "visibleBounds": [8, 7, 57, 56]
     },
     {
       "index": 10,
@@ -116,7 +116,7 @@
       "y": 128,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 9, 55, 59]
+      "visibleBounds": [8, 9, 56, 59]
     },
     {
       "index": 13,
@@ -172,7 +172,7 @@
       "y": 192,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [9, 7, 55, 58]
     },
     {
       "index": 20,
@@ -180,7 +180,7 @@
       "y": 192,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 8, 55, 58]
     },
     {
       "index": 21,
@@ -196,7 +196,7 @@
       "y": 192,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 8, 55, 58]
     },
     {
       "index": 23,
@@ -204,7 +204,7 @@
       "y": 192,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 7, 56, 58]
     },
     {
       "index": 24,
@@ -212,7 +212,7 @@
       "y": 256,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 6, 55, 58]
+      "visibleBounds": [8, 6, 54, 58]
     },
     {
       "index": 25,
@@ -252,7 +252,7 @@
       "y": 256,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 2, 57, 53]
+      "visibleBounds": [8, 3, 57, 53]
     },
     {
       "index": 30,
@@ -260,7 +260,7 @@
       "y": 320,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 8, 55, 58]
+      "visibleBounds": [9, 7, 55, 58]
     },
     {
       "index": 31,
@@ -268,7 +268,7 @@
       "y": 320,
       "width": 64,
       "height": 64,
-      "visibleBounds": [9, 8, 55, 58]
+      "visibleBounds": [10, 8, 55, 58]
     },
     {
       "index": 32,
@@ -276,7 +276,7 @@
       "y": 320,
       "width": 64,
       "height": 64,
-      "visibleBounds": [9, 9, 55, 58]
+      "visibleBounds": [10, 8, 55, 58]
     },
     {
       "index": 33,
@@ -284,7 +284,7 @@
       "y": 320,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 8, 55, 58]
+      "visibleBounds": [9, 8, 55, 58]
     },
     {
       "index": 34,
@@ -300,7 +300,7 @@
       "y": 320,
       "width": 64,
       "height": 64,
-      "visibleBounds": [8, 7, 55, 58]
+      "visibleBounds": [8, 7, 56, 58]
     }
   ],
   "animations": {
