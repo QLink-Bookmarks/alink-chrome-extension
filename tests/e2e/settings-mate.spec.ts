@@ -256,13 +256,13 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
   await sizes.getByRole('radio', { name: '작게' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(sizes.getByRole('radio', { name: '크게' })).toBeChecked();
-  await expect(body(page)).toHaveCSS('background-image', /book-blue\/64\/atlas/);
-  await expect(body(otherSettings)).toHaveCSS('background-image', /book-blue\/64\/atlas/);
+  await expect(body(page)).toHaveCSS('background-image', /booky-blue\/64\/atlas/);
+  await expect(body(otherSettings)).toHaveCSS('background-image', /booky-blue\/64\/atlas/);
   for (const tab of tabs)
-    await expect(mate(tab)).toHaveCSS('background-image', /book-blue\/64\/atlas/);
+    await expect(mate(tab)).toHaveCSS('background-image', /booky-blue\/64\/atlas/);
   await expect(popup.locator('.popup-portrait')).toHaveCSS(
     'background-image',
-    /book-blue\/32\/atlas/,
+    /booky-blue\/32\/atlas/,
   );
   for (const tab of [page, otherSettings, popup])
     await expect(tab.locator('html')).toHaveAttribute('data-accent', 'blue');
@@ -471,7 +471,7 @@ test('keeps both layout widths usable and previews still poses in reduced motion
     for (const accent of ['gray', 'pink', 'blue']) {
       await writeSettings(context, {
         [settingsKeys.theme]: theme,
-        [settingsKeys.character]: `a-${accent}`,
+        [settingsKeys.character]: `linky-${accent}`,
       });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('html')).toHaveAttribute('data-accent', accent);

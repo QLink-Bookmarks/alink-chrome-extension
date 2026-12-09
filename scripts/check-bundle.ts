@@ -187,6 +187,7 @@ async function checkZip(path: string, root: string, files: Set<string>, errors: 
   for (const entry of entries) {
     const { name, method, crc, compressedSize, size, header } = entry;
     if (!names.delete(name)) errors.push(`Duplicate ZIP entry ${name}.`);
+    if (name.endsWith('/manifest.json')) errors.push(`Unexpected nested manifest in ZIP: ${name}.`);
     if (!files.has(name)) {
       errors.push(`Unexpected ZIP entry ${name}.`);
       continue;
@@ -333,6 +334,9 @@ export async function checkBundle(
         errors.push(`Unexpected mate file ${path}.`);
     }
     if (!entry.isFile()) continue;
+    if (parts.length > 1 && entry.name === 'manifest.json') {
+      errors.push(`Unexpected nested manifest in bundle: ${path}.`);
+    }
     files.add(path);
     if (!/\.(?:js|html|css|json)$/i.test(path)) continue;
     const source = await readFile(join(root, path), 'utf8');

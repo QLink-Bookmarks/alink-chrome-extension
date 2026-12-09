@@ -108,7 +108,7 @@ test('uses the selected portrait and theme and opens login via Tab and Enter', a
   await mockWeb(context);
   await openPage(page);
   const popup = await openPopup(context, extensionId);
-  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /min\/32\/atlas/);
+  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /mini\/32\/atlas/);
   await expect(popup.getByRole('heading')).toHaveText(title);
   await expect(popup.locator('p')).toHaveCount(0);
   await expect(popup.locator('.popup-notice')).toHaveCount(0);
@@ -116,11 +116,11 @@ test('uses the selected portrait and theme and opens login via Tab and Enter', a
   await mate(page).click();
   await expect(login(page)).toBeVisible();
   for (const [character, accent] of [
-    ['a-pink', 'pink'],
-    ['a-gray', 'gray'],
-    ['a-blue', 'blue'],
-    ['jun', 'blue'],
-    ['min', 'blue'],
+    ['linky-pink', 'pink'],
+    ['linky-gray', 'gray'],
+    ['linky-blue', 'blue'],
+    ['juni', 'blue'],
+    ['mini', 'blue'],
   ] as const) {
     await service.evaluate(
       (value) => chrome.storage.sync.set({ 'settings.mate.character': value }),
@@ -642,13 +642,13 @@ test('opens the saved link picker and shared management screens in the popup', a
 
   for (const accent of ['gray', 'pink', 'blue'] as const) {
     await service.evaluate(
-      (value) => chrome.storage.sync.set({ 'settings.mate.character': `a-${value}` }),
+      (value) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${value}` }),
       accent,
     );
     await expect(popup.locator('html')).toHaveAttribute('data-accent', accent);
     await expect(popup.locator('.popup-portrait')).toHaveCSS(
       'background-image',
-      new RegExp(`a-${accent}/32/atlas`),
+      new RegExp(`linky-${accent}/32/atlas`),
     );
     for (const colorScheme of ['dark', 'light'] as const) {
       await popup.emulateMedia({ colorScheme });

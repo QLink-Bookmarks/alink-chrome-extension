@@ -1,4 +1,4 @@
-import smallSprite from '../../public/mates/characters/min/32/manifest.json' with { type: 'json' };
+import smallSprite from '../../public/mates/characters/mini/32/sprite.json' with { type: 'json' };
 import type { BrowserContext, Page } from '@playwright/test';
 import type { MatePosition } from '../../src/features/mate/position';
 import {

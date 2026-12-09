@@ -1,16 +1,17 @@
 import { browser, type PublicPath } from 'wxt/browser';
 import catalog from '../../../public/mates/catalog.json';
-import icons from '../../../public/mates/icons/manifest.json';
+import icons from '../../../public/mates/icons/icons.json';
 import overlay from '../../../public/mates/icons/overlay_manifest.json';
 import { readCatalog, readMateManifest, type MateSize } from '@/lib/mates/manifest';
 import { readIconFiles } from '@/lib/mates/overlays';
 import { readStageLayouts } from '@/lib/mates/stage-layout';
+import { normalizeMateId } from './mate-names';
 
 const characters = readCatalog(catalog);
 const characterIds = new Set(characters.map(({ id }) => id));
 const iconFiles = readIconFiles(icons);
 const layouts = readStageLayouts(overlay);
-const manifests = import.meta.glob('../../../public/mates/characters/*/*/manifest.json', {
+const manifests = import.meta.glob('../../../public/mates/characters/*/*/sprite.json', {
   eager: true,
   import: 'default',
 });
@@ -22,14 +23,12 @@ export const circlePreviewDurationsMs = {
   error: 600,
 } as const;
 
-export const defaultMateCharacter = 'min';
+export const defaultMateCharacter = 'mini';
 
 export function readMateSettings(character: unknown, size: unknown, visible: unknown) {
+  const id = typeof character === 'string' ? normalizeMateId(character) : defaultMateCharacter;
   return {
-    character:
-      character === 'circle' || (typeof character === 'string' && characterIds.has(character))
-        ? character
-        : defaultMateCharacter,
+    character: id === 'circle' || characterIds.has(id) ? id : defaultMateCharacter,
     size: size === 64 ? (64 as const) : (32 as const),
     visible: visible !== false,
   };
@@ -54,7 +53,7 @@ export async function loadMateAssets(id: string, size: MateSize) {
   const character = characters.find((entry) => entry.id === id)!;
   const directory = `${character.path}/${size}`;
   const manifest = readMateManifest(
-    manifests[`../../../public/mates/${directory}/manifest.json`],
+    manifests[`../../../public/mates/${directory}/sprite.json`],
     id,
     size,
   );

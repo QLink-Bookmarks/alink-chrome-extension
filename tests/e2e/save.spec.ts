@@ -718,9 +718,9 @@ test('uses all three accents in both themes and keeps save feedback still with r
     await memoButton(page).click();
     const background = await worker(context);
     for (const [character, accent] of [
-      ['a-pink', 'pink'],
-      ['a-gray', 'gray'],
-      ['a-blue', 'blue'],
+      ['linky-pink', 'pink'],
+      ['linky-gray', 'gray'],
+      ['linky-blue', 'blue'],
     ]) {
       await background.evaluate(
         (value) => chrome.storage.sync.set({ 'settings.mate.character': value }),

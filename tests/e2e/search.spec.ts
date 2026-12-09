@@ -821,9 +821,9 @@ test('uses readable search colors and retains one active option in each theme an
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     for (const [character, accent] of [
-      ['a-gray', 'gray'],
-      ['a-pink', 'pink'],
-      ['a-blue', 'blue'],
+      ['linky-gray', 'gray'],
+      ['linky-pink', 'pink'],
+      ['linky-blue', 'blue'],
     ] as const) {
       await service.evaluate(
         (character) => chrome.storage.sync.set({ 'settings.mate.character': character }),

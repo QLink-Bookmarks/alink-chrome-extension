@@ -155,16 +155,16 @@ function trim(image: Image) {
 }
 
 export async function loadArchivedFolderFrame(size: MateSize) {
-  const directory = join('public/mates/characters/a-pink', String(size));
+  const directory = join('public/mates/characters/linky-pink', String(size));
   const manifest = readMateManifest(
-    JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8')),
-    'a-pink',
+    JSON.parse(await readFile(join(directory, 'sprite.json'), 'utf8')),
+    'linky-pink',
     size,
   );
   const frame = manifest.frames.find(
     ({ index }) => index === manifest.animations.archived_folder?.frames[0],
   );
-  if (!frame) throw new Error(`Missing a-pink/${size} archived_folder frame.`);
+  if (!frame) throw new Error(`Missing linky-pink/${size} archived_folder frame.`);
   return crop(decodePng(await readFile(join(directory, manifest.atlas))), frame);
 }
 
