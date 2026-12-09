@@ -355,6 +355,14 @@ test.describe('initial check', () => {
     await expect
       .poll(() => scrollArea.evaluate((el) => el.scrollHeight > el.clientHeight))
       .toBe(true);
+    await expect
+      .poll(async () => {
+        const panel = (await dialog(page).boundingBox())!;
+        const rail = (await dialog(page).locator('.option-rail').boundingBox())!;
+        return rail.y - panel.y - panel.height;
+      })
+      .toBeGreaterThanOrEqual(8);
+    await expect(dialog(page).getByRole('button', { name: '닫기' })).toBeVisible();
     const opened = context.waitForEvent('page');
     await dialog(page).getByRole('button', { name: 'ALink 열기' }).click();
     const web = await opened;

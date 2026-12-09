@@ -908,19 +908,34 @@ function MateBubble({
         layout = calculateBubbleLayout(anchor, area.scrollHeight + 2, initial);
         initial ??= layout;
       }
+      const labels = controls.querySelectorAll<HTMLElement>('.option-rail-label');
+      const panelHeight = element.offsetHeight;
+      const position = calculateOptionRailLayout(
+        { ...layout, width: element.offsetWidth, height: panelHeight },
+        anchor,
+        labels.length,
+        !!controls.querySelector('.option-rail-divider'),
+      );
+      if (position.side === 'bottom' && position.y < layout.y + panelHeight) {
+        const bottom = position.y - 8;
+        const height = Math.max(0, Math.min(panelHeight, bottom - 8));
+        const y = Math.max(8, bottom - height);
+        const scrollHeight = `${Math.max(0, height - 2)}px`;
+        area.style.maxHeight = scrollHeight;
+        if (area.style.getPropertyValue('--search-panel-height')) {
+          area.style.setProperty('--search-panel-height', scrollHeight);
+        }
+        const tail = searchOpened
+          ? layout.tail
+          : calculateBubbleLayout(anchor, height, { y, height }).tail;
+        layout = { ...layout, y, height, tail };
+      }
       element.style.left = `${layout.x}px`;
       element.style.top = `${layout.y}px`;
       element.dataset.side = anchor.edge;
       pointer.hidden = layout.tail === null;
       pointer.style.setProperty('--tail-offset', `${layout.tail ?? 0}px`);
 
-      const labels = controls.querySelectorAll<HTMLElement>('.option-rail-label');
-      const position = calculateOptionRailLayout(
-        { ...layout, width: element.offsetWidth, height: element.offsetHeight },
-        anchor,
-        labels.length,
-        !!controls.querySelector('.option-rail-divider'),
-      );
       controls.dataset.side = position.side;
       controls.style.left = `${position.x - layout.x - element.clientLeft}px`;
       controls.style.top = `${position.y - layout.y - element.clientTop}px`;
