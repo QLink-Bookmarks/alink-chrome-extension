@@ -5,12 +5,16 @@ type Build = 'e2e' | 'development' | 'production';
 
 export const test = base.extend<{ build: Build; extensionId: string }>({
   build: ['e2e', { option: true }],
-  context: async ({ build }, use) => {
+  context: async ({ build, locale }, use) => {
     const directory = resolve(`.output/chrome-mv3-${build}`);
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: true,
-      args: [`--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
+      args: [
+        `--disable-extensions-except=${directory}`,
+        `--load-extension=${directory}`,
+        ...(locale ? [`--lang=${locale}`] : []),
+      ],
     });
     try {
       await use(context);

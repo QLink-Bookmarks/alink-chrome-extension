@@ -31,12 +31,20 @@ bun run build:e2e
 bun run build:dev
 bun run build
 bun run check:bundle
+bun run zip
 bun run test:e2e
 ```
 
 GitHub CI는 위 검사를 한 job에서 순서대로 실행한다. 브랜치 이름은 별도 워크플로에서 검사한다.
 
 Playwright는 Chromium에 개발, e2e 및 스토어 빌드를 각각 실어 확인한다. Linux에서 Chromium 시스템 의존성도 설치할 때는 `bunx playwright install --with-deps chromium`을 실행한다.
+
+## 스토어 배포
+
+1. 업데이트할 때는 `package.json`의 `version`을 게시된 버전보다 올린다.
+2. `bun run zip`으로 운영 빌드를 만들고 `.output/alink-chrome-extension-<version>-chrome.zip`을 검사한다.
+3. Chrome 웹 스토어 대시보드의 같은 항목에 검사한 ZIP을 업로드한다.
+4. 대시보드에서 심사를 제출한다.
 
 ## 디자인 토큰
 

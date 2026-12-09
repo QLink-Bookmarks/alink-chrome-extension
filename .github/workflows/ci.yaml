@@ -51,6 +51,7 @@ jobs:
       - run: bun run build:dev
       - run: bun run build
       - run: bun run check:bundle
+      - run: bun run zip
       - name: Run Chromium E2E shard
         shell: bash
         env:
