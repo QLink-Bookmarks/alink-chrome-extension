@@ -30,9 +30,9 @@
   );
   background-clip: text;
   color: transparent;
-  font-size: 22px;
+  font-size: 30px;
   font-weight: 900;
-  line-height: normal;
+  line-height: 36px;
   letter-spacing: -0.025em;
 }
 
