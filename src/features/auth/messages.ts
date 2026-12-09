@@ -11,6 +11,10 @@ export interface AuthGetState {
   fresh?: true;
 }
 
+export interface AuthPeekState {
+  type: 'auth/peek-state';
+}
+
 export type AuthChanged = AuthView & { type: 'auth/changed' };
 
 export interface AuthOpenPage {

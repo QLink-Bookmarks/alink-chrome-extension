@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthView } from '../messages';
 import { requestAuthView, subscribeToAuthView } from './auth-client';
 
-export function useAuthState() {
+export function useAuthState(readAuthView = requestAuthView) {
   const queryClient = useQueryClient();
   const [view, setView] = useState<AuthView>({ status: 'checking', session: 0 });
   const lastSession = useRef<number>(undefined);
@@ -28,7 +28,7 @@ export function useAuthState() {
       revision.current += 1;
       acceptView(next);
     });
-    void requestAuthView()
+    void readAuthView()
       .then((next) => {
         if (next && revision.current === initialRevision) acceptView(next);
       })
@@ -37,7 +37,7 @@ export function useAuthState() {
       revision.current += 1;
       unsubscribe();
     };
-  }, [acceptView]);
+  }, [acceptView, readAuthView]);
 
   const recheck = useCallback(async () => {
     const currentRevision = ++revision.current;
