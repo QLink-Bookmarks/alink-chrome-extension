@@ -84,10 +84,12 @@
 }
 
 .settings-ai-models {
-  padding-bottom: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 0 4px 8px;
   color: hsl(var(--muted-foreground));
   font-size: 12px;
-  line-height: 16px;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 

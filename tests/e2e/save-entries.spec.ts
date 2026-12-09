@@ -654,7 +654,7 @@ test.describe('saved link confirmation', () => {
     await expect(card).toHaveCSS('animation-name', 'none');
     for (const accent of ['gray', 'pink', 'blue']) {
       await background.evaluate(
-        (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
+        (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
         accent,
       );
       for (const theme of ['light', 'dark'] as const) {
@@ -827,7 +827,7 @@ test('renders the link header in each theme and accent without a card shadow', a
     await (
       await worker(context)
     ).evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {
@@ -919,7 +919,7 @@ test('fits the link liner at both sizes and all edges in each theme and accent',
 
   for (const accent of ['gray', 'pink', 'blue']) {
     await background.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {

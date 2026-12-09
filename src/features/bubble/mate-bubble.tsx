@@ -57,7 +57,8 @@ import type { SearchLink } from '@/features/search/messages';
 import searchCss from '@/features/search/search-panel.css?inline';
 import { SearchPanel, type SearchPanelHandle } from '@/features/search/search-panel';
 import { addHiddenSite } from '@/features/settings/hidden-sites';
-import { siteHost } from '@/features/settings/settings-keys';
+import { readAccentSetting, settingsKeys, siteHost } from '@/features/settings/settings-keys';
+import { useSyncSetting } from '@/features/settings/use-sync-setting';
 import {
   urlIndexLookup,
   type SavedFolder,
@@ -70,7 +71,6 @@ import panelCss from './auth-panel.css?inline';
 import { AuthPanel } from './auth-panel';
 import { calculateBubbleLayout } from './bubble-layout';
 import bubbleCss from './mate-bubble.css?inline';
-import { mateAccent } from './mate-accent';
 import { calculateOptionRailLayout } from './option-rail-layout';
 import railCss from './option-rail.css?inline';
 import { OptionRail } from './option-rail';
@@ -116,14 +116,13 @@ interface BubbleHandlers {
   onSearchEntry: () => boolean;
   canLookupEntry: () => boolean;
   onArchived: (url: string) => void;
-  onPlacement: (character: string) => void;
+  onPlacement: () => void;
   onUnavailable: () => void;
 }
 
 interface MateBubbleProps {
   mate: Mate;
   root: HTMLElement;
-  character: string;
   connect: (handlers: BubbleHandlers, ready: boolean) => () => void;
   getPage: () => PageSnapshot;
   subscribeToPage: (listener: () => void) => () => void;
@@ -149,19 +148,12 @@ function isSameLink(currentUrl: string, targetUrl: string) {
   return currentUrl === targetUrl || (!!normalized && normalizeUrl(currentUrl) === normalized);
 }
 
-function MateBubble({
-  root,
-  mate,
-  character: initialCharacter,
-  connect,
-  getPage,
-  subscribeToPage,
-}: MateBubbleProps) {
+function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbleProps) {
   const { status, checkFailed, recheck } = useAuthState();
   const queryClient = useQueryClient();
   const previewSettings = usePreviewSettings();
   const page = useSyncExternalStore(subscribeToPage, getPage);
-  const [character, setCharacter] = useState(initialCharacter);
+  const [accent] = useSyncSetting(settingsKeys.accent, readAccentSetting);
   const [phase, setPhase] = useState<Phase>('closed');
   const [panel, setPanel] = useState<Panel>('auth');
   const [retrying, setRetrying] = useState(false);
@@ -800,8 +792,7 @@ function MateBubble({
         openSearch(direct);
         return true;
       },
-      onPlacement(nextCharacter) {
-        setCharacter(nextCharacter);
+      onPlacement() {
         if (document.hidden) {
           handleArchivedFinished();
           resumeLiner();
@@ -1270,7 +1261,7 @@ function MateBubble({
   }
 
   return (
-    <ThemeProvider root={root} accent={mateAccent(character)}>
+    <ThemeProvider root={root} accent={accent}>
       {archived && (
         <ArchivedPill
           key={archived.key}
@@ -1463,7 +1454,7 @@ function MateBubble({
   );
 }
 
-export function mountMateBubble(container: HTMLElement, mate: Mate, character: string) {
+export function mountMateBubble(container: HTMLElement, mate: Mate) {
   const style = document.createElement('style');
   style.textContent =
     panelCss +
@@ -1495,6 +1486,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     });
   }
   let handlers: BubbleHandlers | undefined;
+  const entryConnected = Promise.withResolvers<void>();
   const entryReady = Promise.withResolvers<void>();
   let page: PageSnapshot = {
     url: location.href,
@@ -1515,6 +1507,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
   }
   function connect(next: BubbleHandlers, ready: boolean) {
     handlers = next;
+    entryConnected.resolve();
     if (ready) entryReady.resolve();
     return () => {
       handlers = undefined;
@@ -1526,7 +1519,6 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
       <MateBubble
         root={root}
         mate={mate}
-        character={character}
         connect={connect}
         getPage={() => page}
         subscribeToPage={subscribeToPage}
@@ -1534,13 +1526,14 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
     </QueryProvider>,
   );
   return {
+    whenEntryConnected: () => entryConnected.promise,
     whenEntryReady: () => entryReady.promise,
     handlePress: (input: Input) => handlers?.onPress(input),
     handleEntry: (entry: Entry) => handlers?.onEntry(entry),
     handleSearchEntry: () => handlers?.onSearchEntry() ?? false,
     canLookupEntry: () => handlers?.canLookupEntry(),
     handleArchived: (url: string) => handlers?.onArchived(url),
-    handlePlacement: (nextCharacter: string) => handlers?.onPlacement(nextCharacter),
+    handlePlacement: () => handlers?.onPlacement(),
     handleUnavailable: () => handlers?.onUnavailable(),
     handleLinkResult: (result: UrlIndexResult) => updatePage({ ...page, result }),
     handlePageChange: (url: string, sameLink: boolean) =>
@@ -1559,6 +1552,7 @@ export function mountMateBubble(container: HTMLElement, mate: Mate, character: s
         authSignedOut,
       }),
     dispose() {
+      entryConnected.resolve();
       entryReady.resolve();
       inputEvents.abort();
       app.unmount();

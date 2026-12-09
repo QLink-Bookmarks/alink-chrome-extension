@@ -820,14 +820,10 @@ test('uses readable search colors and retains one active option in each theme an
   const service = await worker(context);
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    for (const [character, accent] of [
-      ['linky-gray', 'gray'],
-      ['linky-pink', 'pink'],
-      ['linky-blue', 'blue'],
-    ] as const) {
+    for (const accent of ['gray', 'pink', 'blue'] as const) {
       await service.evaluate(
-        (character) => chrome.storage.sync.set({ 'settings.mate.character': character }),
-        character,
+        (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
+        accent,
       );
       await mate(page).click();
       const bubble = dialog(page);

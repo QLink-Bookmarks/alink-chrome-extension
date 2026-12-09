@@ -546,7 +546,7 @@ test('keeps long action content inside the bubble across mate sizes, edges and t
 
   for (const accent of ['gray', 'pink', 'blue']) {
     await service.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {

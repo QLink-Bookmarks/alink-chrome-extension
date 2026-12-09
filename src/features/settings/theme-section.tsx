@@ -1,6 +1,7 @@
+import { ColorDots } from '@/components/ui/color-dots';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingsSection } from './settings-section';
-import { readThemeSetting, settingsKeys } from './settings-keys';
+import { readAccentSetting, readThemeSetting, settingsKeys } from './settings-keys';
 import { useSyncSetting } from './use-sync-setting';
 
 const themes = [
@@ -9,11 +10,18 @@ const themes = [
   { value: 'dark', label: '다크' },
 ] as const;
 
+const accents = [
+  { value: 'gray', label: '회색' },
+  { value: 'pink', label: '핑크' },
+  { value: 'blue', label: '블루' },
+] as const;
+
 export function ThemeSection() {
   const [theme, setTheme] = useSyncSetting(settingsKeys.theme, readThemeSetting);
+  const [accent, setAccent] = useSyncSetting(settingsKeys.accent, readAccentSetting);
 
   return (
-    <SettingsSection loadingRows={theme === undefined ? 1 : 0}>
+    <SettingsSection loadingRows={theme === undefined || accent === undefined ? 2 : 0}>
       <div className="settings-row">
         <span className="settings-label">테마</span>
         <SegmentedControl
@@ -21,6 +29,15 @@ export function ThemeSection() {
           value={theme ?? 'system'}
           options={themes}
           onValueChange={setTheme}
+        />
+      </div>
+      <div className="settings-row">
+        <span className="settings-label">강조색</span>
+        <ColorDots
+          label="강조색"
+          value={accent ?? 'gray'}
+          options={accents}
+          onValueChange={setAccent}
         />
       </div>
     </SettingsSection>

@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { settingsKeys } from '@/features/settings/settings-keys';
 import { registerSearchEntries } from './search-entries';
 
 const browser = vi.hoisted(() => ({
   action: { openPopup: vi.fn() },
   commands: { onCommand: { addListener: vi.fn() } },
-  storage: { session: { set: vi.fn(), remove: vi.fn() } },
+  storage: { session: { set: vi.fn(), remove: vi.fn() }, sync: { get: vi.fn() } },
   tabs: { sendMessage: vi.fn() },
 }));
 vi.mock('wxt/browser', () => ({ browser }));
@@ -16,7 +17,16 @@ function handleCommand(command: string, tab?: { id: number }): Promise<void> | u
 beforeEach(() => {
   vi.resetAllMocks();
   browser.tabs.sendMessage.mockResolvedValue(undefined);
+  browser.storage.sync.get.mockResolvedValue({});
   registerSearchEntries();
+});
+
+it('ignores the page search command while the mate is disabled', async () => {
+  browser.storage.sync.get.mockResolvedValue({ [settingsKeys.enabled]: false });
+  await handleCommand('search-links', { id: 5 });
+  expect(browser.tabs.sendMessage).not.toHaveBeenCalled();
+  expect(browser.storage.session.set).not.toHaveBeenCalled();
+  expect(browser.action.openPopup).not.toHaveBeenCalled();
 });
 
 it('ignores commands for other entries', async () => {

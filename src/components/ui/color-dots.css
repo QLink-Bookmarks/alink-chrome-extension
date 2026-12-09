@@ -1,0 +1,63 @@
+.color-dots {
+  display: flex;
+  gap: 6px;
+  padding: 3px 4px;
+  border: 1px solid hsl(var(--border-soft));
+  border-radius: 9999px;
+  background: hsl(var(--card) / 0.85);
+}
+
+.color-dots label {
+  position: relative;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.color-dots label span {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.color-dots label span::before {
+  width: 14px;
+  height: 14px;
+  border: 1px solid hsl(var(--swatch-border));
+  border-radius: 50%;
+  background: hsl(var(--swatch-color));
+  content: '';
+}
+
+.color-dots [data-color='pink'] {
+  --swatch-color: 338 100% 71%;
+  --swatch-border: 338 72% 40%;
+}
+
+.color-dots [data-color='blue'] {
+  --swatch-color: 218 100% 65%;
+  --swatch-border: 218 80% 42%;
+}
+
+.color-dots [data-color='gray'] {
+  --swatch-color: 220 9% 46%;
+  --swatch-border: 220 12% 34%;
+}
+
+[data-theme='dark'] .color-dots label span {
+  --swatch-border: var(--swatch-color);
+}
+
+.color-dots input:checked + span {
+  border-color: hsl(var(--foreground));
+}
+
+.color-dots input:focus-visible + span {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

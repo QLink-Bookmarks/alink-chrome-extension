@@ -2,7 +2,16 @@ import { cp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { settingsKeys } from '../../src/features/settings/settings-keys';
-import { dialog, expect, mate, mockOrigin, stage, test, worker } from './support/bubble-fixture';
+import {
+  dialog,
+  expect,
+  mate,
+  mockOrigin,
+  popupUrl,
+  stage,
+  test,
+  worker,
+} from './support/bubble-fixture';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -167,6 +176,104 @@ test('hides the mate and saved preview on the same host, then restores them live
   await display(context, 'summoned');
   await hiddenSites(context, []);
   await expect.poll(() => send(page, 'mate/ping')).toEqual({ mounted: false, reason: 'summoned' });
+});
+
+test('turns the mate and page entries off while keeping toolbar save and search available', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  await signIn(context, extensionId);
+  await writeSettings(context, { [settingsKeys.character]: 'linky-gray' });
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html#mate`);
+  const toggle = options.getByRole('switch', { name: '메이트', exact: true });
+  await expect(toggle).toBeChecked();
+  await expect(options.getByRole('radiogroup', { name: '메이트 색' })).toBeVisible();
+  const service = await worker(context);
+  const hasMenu = () =>
+    service.evaluate(() =>
+      chrome.contextMenus.update('save-link', {}).then(
+        () => true,
+        () => false,
+      ),
+    );
+  await expect.poll(hasMenu).toBe(true);
+
+  await page.goto(fixture);
+  await mate(page).click();
+  await expect(dialog(page)).toBeVisible();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  for (const name of ['메이트 고르기', '메이트 색', '메이트 크기', '표시 방식']) {
+    await expect(options.getByRole('radiogroup', { name })).toHaveCount(0);
+  }
+  await expect(options.getByRole('region', { name: '숨긴 사이트' })).toHaveCount(0);
+  await expect(page.locator('alink-mate')).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(hasMenu).toBe(false);
+
+  await service.evaluate(() => {
+    const audit = { lookups: 0, popupCalls: 0 };
+    Object.assign(globalThis, { mateDisabledAudit: audit });
+    chrome.runtime.onMessage.addListener((message: { type?: string }, sender) => {
+      if (message.type === 'url-index/lookup' && sender.tab) audit.lookups++;
+    });
+    chrome.action.openPopup = new Proxy(chrome.action.openPopup, {
+      apply(target, receiver, args) {
+        audit.popupCalls++;
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  await writeSettings(context, { [settingsKeys.hiddenSites]: ['localhost'] });
+  await page.reload();
+  await page.evaluate(() => history.pushState({}, '', '?disabled=1'));
+  for (const entry of [
+    'save-page',
+    'save-link-under-cursor',
+    'menu-link',
+    'search-links',
+  ] as const) {
+    await enter(page, entry);
+  }
+  expect(await service.evaluate(() => Reflect.get(globalThis, 'mateDisabledAudit'))).toEqual({
+    lookups: 0,
+    popupCalls: 0,
+  });
+  await expect(page.locator('alink-mate')).toHaveCount(0);
+
+  const opened = context.waitForEvent('page');
+  await service.evaluate(
+    (url) => chrome.tabs.create({ url, active: false }),
+    popupUrl(extensionId),
+  );
+  const toolbar = await opened;
+  await expect(saveTitle(toolbar)).toHaveValue('Entry fixture');
+  await expect(toolbar.locator('.popup-hidden-site')).toHaveCount(0);
+  await toolbar.getByRole('button', { name: '검색' }).click();
+  await expect(search(toolbar)).toBeFocused();
+  await toolbar.getByRole('button', { name: '검색' }).click();
+  await toolbar.getByRole('button', { name: '저장', exact: true }).click();
+  await expect.poll(() => mockApi.saveRequests.filter(({ body }) => body).length).toBe(1);
+  expect(mockApi.saveRequests.find(({ body }) => body)?.body).toMatchObject({
+    title: 'Entry fixture',
+    url: `${fixture}?disabled=1`,
+  });
+  await expect(page.locator('alink-mate')).toHaveCount(0);
+
+  await toolbar.close();
+  await writeSettings(context, { [settingsKeys.hiddenSites]: [] });
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(options.getByRole('radiogroup', { name: '메이트 색' })).toBeVisible();
+  await expect(mate(page)).toBeVisible();
+  await expect(page).toHaveURL(`${fixture}?disabled=1`);
+  await expect.poll(hasMenu).toBe(true);
+  await expect
+    .poll(() => service.evaluate(() => Reflect.get(globalThis, 'mateDisabledAudit').lookups))
+    .toBeGreaterThan(0);
 });
 
 test('uses the popup for hidden-site entries and for a tab without content', async ({

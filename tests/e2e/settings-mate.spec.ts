@@ -66,17 +66,17 @@ test('shows loading before restoring settings and defaults invalid saved values 
     [settingsKeys.hiddenSites]: ['http://invalid.test'],
   };
   await writeSettings(context, invalid);
-  await page.addInitScript(() => {
+  await page.addInitScript(({ theme, enabled }) => {
     const wait = new Promise<void>((resolve) =>
       window.addEventListener('release-settings', () => resolve(), { once: true }),
     );
     chrome.storage.sync.get = new Proxy(chrome.storage.sync.get, {
       async apply(target, receiver, args) {
-        if (args[0] !== 'settings.appearance.theme') await wait;
+        if (args[0] !== theme && args[0] !== enabled) await wait;
         return Reflect.apply(target, receiver, args);
       },
     });
-  });
+  }, settingsKeys);
   const requests = mockApi.requests.length;
   await page.goto(options(extensionId));
   await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
@@ -129,6 +129,8 @@ test('plays and interrupts the real poses without changing storage or another ta
   await expect(figure(page)).toHaveText('32px · 실제 크기서 있기');
 
   await page.getByRole('link', { name: '일반' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('switch', { name: '메이트', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await expect(player(page)).toHaveAttribute('data-state', 'hover');
@@ -234,6 +236,8 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
   await expect(body(page)).toHaveAccessibleName('링키');
   await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('switch', { name: '메이트', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(chips.getByRole('radio', { name: '분홍' })).toBeFocused();
@@ -265,9 +269,9 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
     /booky-blue\/32\/atlas/,
   );
   for (const tab of [page, otherSettings, popup])
-    await expect(tab.locator('html')).toHaveAttribute('data-accent', 'blue');
+    await expect(tab.locator('html')).toHaveAttribute('data-accent', 'gray');
   await mate(tabs[0]!).click();
-  await expect(tabs[0]!.getByRole('dialog').locator('..')).toHaveAttribute('data-accent', 'blue');
+  await expect(tabs[0]!.getByRole('dialog').locator('..')).toHaveAttribute('data-accent', 'gray');
 
   for (const name of ['주니', '미니', '없음']) {
     await choose(page, '메이트 고르기', name);
@@ -471,6 +475,7 @@ test('keeps both layout widths usable and previews still poses in reduced motion
     for (const accent of ['gray', 'pink', 'blue']) {
       await writeSettings(context, {
         [settingsKeys.theme]: theme,
+        [settingsKeys.accent]: accent,
         [settingsKeys.character]: `linky-${accent}`,
       });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

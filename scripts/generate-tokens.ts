@@ -44,10 +44,13 @@ function generateTokenCss(css: string, accents: string[], keys: string[]) {
     if (variables.size) rules.set(rule.selector, variables);
   });
 
-  const blocks = accents.flatMap((accent) =>
+  const sourceSelector = (accent: string, dark: boolean) =>
+    `${dark ? '.dark' : ''}:root${accent === 'gray' ? '' : `[data-accent="${accent}"]`}`;
+
+  const blocks = accents.flatMap((accent, index) =>
     [false, true].map((dark) => {
       const accentSelector = accent === 'gray' ? '' : `[data-accent="${accent}"]`;
-      const source = `${dark ? '.dark' : ''}:root${accentSelector}`;
+      const source = sourceSelector(accent, dark);
       const variables = rules.get(source);
       if (!variables) throw new Error(`Missing token block ${source}`);
 
@@ -64,6 +67,13 @@ function generateTokenCss(css: string, accents: string[], keys: string[]) {
       const themeSelector = dark ? '[data-theme="dark"]' : '';
       const selector = `[data-alink-root]${themeSelector}${accentSelector}`;
       const declarations = [...variables].map(([key, value]) => `  ${key}: ${value};`);
+      const nextAccent = accents[(index + 1) % accents.length]!;
+      const nextSource = sourceSelector(nextAccent, dark);
+      const nextVariables = rules.get(nextSource);
+      if (!nextVariables) throw new Error(`Missing token block ${nextSource}`);
+      const nextPrimary = nextVariables.get('--primary');
+      if (!nextPrimary) throw new Error(`Missing token --primary in ${nextSource}`);
+      declarations.push(`  --brand-gradient-end: ${nextPrimary};`);
       return `${selector} {\n${declarations.join('\n')}\n}`;
     }),
   );

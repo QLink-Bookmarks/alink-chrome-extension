@@ -645,7 +645,7 @@ test('keeps the button and input focus styles across accent and theme combinatio
   const service = await worker(context);
   for (const accent of ['gray', 'pink', 'blue']) {
     await service.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {
