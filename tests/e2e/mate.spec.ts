@@ -523,6 +523,26 @@ test('leaves page shortcuts and Tab order intact and exposes a named, keyboard-p
   await expect(page.locator('body')).toHaveAttribute('data-shortcut', 'k');
 });
 
+test('keeps page input focus when a keyboard reopen finishes', async ({ page, context }) => {
+  await openFixture(page, context);
+  const dialog = page.getByRole('dialog');
+  const pageInput = page.getByRole('textbox', { name: 'Input' });
+  await mate(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mate(page)).toBeFocused();
+  await mate(page).evaluate((button) => {
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Input"]')!;
+    button.addEventListener('keydown', () => input.focus(), { once: true });
+  });
+  await page.keyboard.press('Space');
+  await expect(dialog).toBeVisible();
+  await expect(pageInput).toBeFocused();
+  await page.keyboard.press('k');
+  await expect(page.locator('body')).toHaveAttribute('data-shortcut', 'k');
+});
+
 test('hides throughout element fullscreen and returns to the same rail', async ({
   page,
   context,

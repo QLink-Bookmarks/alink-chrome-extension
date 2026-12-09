@@ -240,6 +240,8 @@ function MateBubble({
   const openedFrom = useRef<{ kind: 'mate' } | { kind: 'entry'; previous: Element | null }>({
     kind: 'mate',
   });
+  const openingFocus = useRef<Element | null>(undefined);
+  const hadBubbleFocus = useRef(false);
   const keyboardFocus = useRef(false);
   const keyboardOpened = useRef(false);
   const titleId = useId();
@@ -280,6 +282,15 @@ function MateBubble({
   const options = useSaveOptionsQuery(opened && formPanel, page.authRevision);
   const { mutateAsync: save } = useSaveLinkMutation();
   const shadow = root.getRootNode() as ShadowRoot;
+  const canFocusBubble = useCallback(() => {
+    const active = shadow.activeElement ?? document.activeElement;
+    return (
+      active === body ||
+      dialog.current?.contains(active) === true ||
+      openingFocus.current === active ||
+      (active === document.body && hadBubbleFocus.current)
+    );
+  }, [body, shadow]);
   const autoClosing =
     (searchOpened && search.revision !== page.revision) ||
     (status === 'signed-in' && panel === 'auth' && !manageAuthRequired) ||
@@ -412,6 +423,8 @@ function MateBubble({
       setLinkLiner(undefined);
       const active = document.activeElement;
       const previous = active === shadow.host ? shadow.activeElement : active;
+      openingFocus.current = previous;
+      hadBubbleFocus.current = false;
       if (opener === 'mate') openedFrom.current = { kind: 'mate' };
       else if (phase !== 'closing' || !dialog.current?.contains(previous)) {
         openedFrom.current = { kind: 'entry', previous };
@@ -566,9 +579,9 @@ function MateBubble({
     body.setAttribute('tabindex', opened ? '-1' : '0');
     if (restoreSavedFocus.current) {
       restoreSavedFocus.current = false;
-      focus(body, keyboardOpened.current);
+      if (canFocusBubble()) focus(body, keyboardOpened.current);
     }
-  }, [body, linerDescriptionId, opened, saved, status]);
+  }, [body, canFocusBubble, linerDescriptionId, opened, saved, status]);
 
   useLayoutEffect(() => {
     if (
@@ -668,6 +681,7 @@ function MateBubble({
   const openSearch = useCallback(
     (closeOnEscape: boolean) => {
       const active = shadow.activeElement;
+      openingFocus.current = active ?? document.activeElement;
       setSearch({
         count: ++searchCount.current,
         closeOnEscape,
@@ -935,6 +949,8 @@ function MateBubble({
     resize.observe(area.lastElementChild!);
     resize.observe(controls);
     element.dataset.keyboard = String(keyboardFocus.current);
+    const canFocus = canFocusBubble();
+    openingFocus.current = undefined;
     if (!searchOpened) {
       const origin = pendingSearchReturn.current;
       pendingSearchReturn.current = null;
@@ -943,13 +959,14 @@ function MateBubble({
         ? (controls.querySelector<HTMLElement>('[data-search-opener]') ??
           (origin.active?.isConnected ? origin.active : null))
         : null;
-      focus(target ?? bubbleFocusTarget(element), keyboardFocus.current);
+      const next = target ?? bubbleFocusTarget(element);
+      if (canFocus && shadow.activeElement !== next) focus(next, keyboardFocus.current);
     }
     return () => {
       arrange.current = undefined;
       resize.disconnect();
     };
-  }, [mate, opened, searchExpanded, searchOpened]);
+  }, [canFocusBubble, mate, opened, searchExpanded, searchOpened, shadow]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -959,12 +976,24 @@ function MateBubble({
       !opened ||
       !element ||
       searchOpened ||
+      !canFocusBubble() ||
       (!refocus && shadow.activeElement && shadow.activeElement !== element)
     )
       return;
     if (refocus) element.dataset.keyboard = String(keyboardFocus.current);
-    focus(bubbleFocusTarget(element), keyboardFocus.current);
-  }, [checking, confirmPanel, entryFocus, formPanel, managePanel, opened, searchOpened, shadow]);
+    const target = bubbleFocusTarget(element);
+    if (shadow.activeElement !== target) focus(target, keyboardFocus.current);
+  }, [
+    canFocusBubble,
+    checking,
+    confirmPanel,
+    entryFocus,
+    formPanel,
+    managePanel,
+    opened,
+    searchOpened,
+    shadow,
+  ]);
 
   useEffect(() => {
     if (!opened) return;
@@ -1167,7 +1196,7 @@ function MateBubble({
     hidingSite.current = false;
     if (!hidden || siteHost(getPage().url) !== host) return;
     if (openedFrom.current.kind === 'entry') returnEntryFocus();
-    else focus(body, keyboardFocus.current);
+    else if (canFocusBubble()) focus(body, keyboardFocus.current);
     mate.releasePressPose();
     setPhase((current) => (current === 'open' ? 'closing' : current));
   }
@@ -1305,6 +1334,14 @@ function MateBubble({
           aria-hidden={!opened || undefined}
           inert={!opened}
           tabIndex={-1}
+          onFocus={() => {
+            hadBubbleFocus.current = true;
+          }}
+          onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+              hadBubbleFocus.current = false;
+            }
+          }}
           onKeyDown={handleKeyDown}
           onPointerDownCapture={(event) => {
             keyboardFocus.current = false;
@@ -1362,6 +1399,7 @@ function MateBubble({
                       ? { ...optimistic.primary, savedAt: optimisticEntry }
                       : undefined
                   }
+                  canFocus={canFocusBubble}
                   drafts={manageDrafts}
                   onDraftsChange={handleManageDraftsChange}
                   onActivity={(activity) => {
@@ -1394,6 +1432,7 @@ function MateBubble({
                 surface="bubble"
                 authRevision={page.authRevision}
                 openCount={search.count}
+                canFocus={canFocusBubble}
                 onBack={handleSearchBack}
                 onOpen={handleOpenSearchLink}
                 onSignedOut={handleManageSignedOut}
