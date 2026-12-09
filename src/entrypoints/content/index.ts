@@ -26,7 +26,12 @@ import {
 } from '@/features/save/messages';
 import { readPageInfo } from '@/features/save/page-info';
 import { searchEntry, type SearchEntryResult } from '@/features/search/messages';
-import { readDisplaySettings, settingsKeys, siteHost } from '@/features/settings/settings-keys';
+import {
+  readDisplaySettings,
+  readMateEnabled,
+  settingsKeys,
+  siteHost,
+} from '@/features/settings/settings-keys';
 import {
   urlIndexChanged,
   urlIndexLookup,
@@ -53,9 +58,9 @@ export default defineContentScript({
   cssInjectionMode: 'manual',
   async main(ctx) {
     const e2e = import.meta.env.MODE === 'e2e';
-    const ui = await createAlinkShadowRoot(ctx, {
-      mode: e2e ? 'open' : 'closed',
-      onMount(root) {
+    const mateUiOptions = {
+      mode: e2e ? ('open' as const) : ('closed' as const),
+      onMount(root: HTMLElement) {
         let presses = 0;
         if (e2e) root.dataset.matePresses = '0';
         const bubbleLink: { current?: ReturnType<typeof mountMateBubble> } = {};
@@ -102,15 +107,18 @@ export default defineContentScript({
           },
         };
       },
-      onRemove(mate) {
+      onRemove(mate: { dispose(): void } | undefined) {
         mate?.dispose();
       },
-    });
-    if (ctx.isInvalid) return;
-    const linkTargets = trackLinkTargets(ctx.signal);
-
+    };
+    const createMateUi = () => createAlinkShadowRoot(ctx, mateUiOptions);
     const stored: Record<string, unknown> = {};
-    const host = siteHost(location.href);
+    let uiPromise: ReturnType<typeof createMateUi> | undefined;
+    let ui: Awaited<ReturnType<typeof createMateUi>> | undefined;
+    let activation: AbortController | undefined;
+    let initialized: Promise<void> | undefined;
+    let linkTargets: ReturnType<typeof trackLinkTargets> | undefined;
+    let host: string | undefined;
     let displaySettings = readDisplaySettings(stored);
     let summoned = false;
     let entrance: Animation | undefined;
@@ -130,15 +138,15 @@ export default defineContentScript({
     let lookupRevision = 0;
     let entryRevision = 0;
     let authRevision = 0;
-    let pageUrl = location.href;
+    let pageUrl = '';
 
     async function handleSaveEntry(message: SaveEntryMessage): Promise<SaveEntryResult> {
       const url = location.href;
       const candidate =
         message.entry === 'menu-link'
-          ? linkTargets.readMenuLink(message.url)
+          ? linkTargets?.readMenuLink(message.url)
           : message.entry === 'cursor-link'
-            ? linkTargets.readHoveredLink()
+            ? linkTargets?.readHoveredLink()
             : undefined;
       const target = candidate && resolveLinkTarget(candidate, url);
       if (!(await summonMate())) return { handled: false };
@@ -151,7 +159,7 @@ export default defineContentScript({
       target: ReturnType<typeof resolveLinkTarget> | undefined,
       url: string,
     ) {
-      const mate = ui.mounted?.value;
+      const mate = ui?.mounted?.value;
       const stage = mate?.body.parentElement;
       if (!mate || !stage || stage.hidden || stage.dataset.state === 'dragging' || exit) return;
       const revision = ++entryRevision;
@@ -161,7 +169,7 @@ export default defineContentScript({
         ctx.isInvalid ||
         revision !== entryRevision ||
         url !== location.href ||
-        mate !== ui.mounted?.value ||
+        mate !== ui?.mounted?.value ||
         exit ||
         stage.hidden ||
         stage.getAttribute('data-state') === 'dragging'
@@ -190,7 +198,7 @@ export default defineContentScript({
         revision !== entryRevision ||
         session !== authRevision ||
         url !== location.href ||
-        mate !== ui.mounted?.value ||
+        mate !== ui?.mounted?.value ||
         exit ||
         stage.hidden ||
         stage.dataset.state === 'dragging'
@@ -214,9 +222,10 @@ export default defineContentScript({
 
     async function refreshLinkLook() {
       const request = ++lookupRevision;
-      const mate = ui.mounted?.value;
+      const mate = ui?.mounted?.value;
+      if (!mate) return;
       const url = location.href;
-      if (!mate || !isHttpUrl(url)) return;
+      if (!isHttpUrl(url)) return;
       const result: UrlIndexResult | undefined = await browser.runtime
         .sendMessage({ type: urlIndexLookup, url })
         .catch(() => undefined);
@@ -224,7 +233,7 @@ export default defineContentScript({
         ctx.isInvalid ||
         request !== lookupRevision ||
         url !== location.href ||
-        mate !== ui.mounted?.value
+        mate !== ui?.mounted?.value
       ) {
         return;
       }
@@ -241,10 +250,10 @@ export default defineContentScript({
       if (pageUrl === nextUrl) return;
       const sameLink = normalizeUrl(pageUrl) === normalizeUrl(nextUrl);
       if (!sameLink) {
-        ui.mounted?.value?.setLinkLook('unknown');
+        ui?.mounted?.value?.setLinkLook('unknown');
       }
       pageUrl = nextUrl;
-      ui.mounted?.value?.bubble.handlePageChange(nextUrl, sameLink);
+      ui?.mounted?.value?.bubble.handlePageChange(nextUrl, sameLink);
       void refreshLinkLook();
     }
 
@@ -253,15 +262,17 @@ export default defineContentScript({
     }
 
     function isBusy() {
-      const stage = ui.mounted?.value?.body.parentElement;
+      const stage = ui?.mounted?.value?.body.parentElement;
       const state = stage?.dataset.state;
       return (
-        state === 'saving' || state === 'dragging' || !!ui.uiContainer.querySelector('.mate-bubble')
+        state === 'saving' ||
+        state === 'dragging' ||
+        !!ui?.uiContainer.querySelector('.mate-bubble')
       );
     }
 
     function syncIdleHold() {
-      if (!summoned || displaySettings.display !== 'summoned' || exit) return;
+      if (!ui || !summoned || displaySettings.display !== 'summoned' || exit) return;
       const hovered = Array.from(ui.uiContainer.querySelectorAll(mateSurfaces)).some((surface) =>
         surface.matches(':hover'),
       );
@@ -274,11 +285,12 @@ export default defineContentScript({
       entrance = undefined;
       exit?.cancel();
       exit = undefined;
-      if (ui.mounted) ui.remove();
-      ui.uiContainer.inert = false;
+      if (ui?.mounted) ui.remove();
+      if (ui) ui.uiContainer.inert = false;
     }
 
     function hideMate(duration: 160 | 240) {
+      if (!ui) return;
       const mate = ui.mounted?.value;
       const stage = mate?.body.parentElement;
       idle.dispose();
@@ -306,6 +318,7 @@ export default defineContentScript({
     }
 
     function refreshMate() {
+      if (!ui) return;
       const settings = readMateSettings(
         stored[settingsKeys.character],
         stored[settingsKeys.size],
@@ -334,7 +347,7 @@ export default defineContentScript({
         .then((next) => {
           if (ctx.isInvalid || loading?.task !== task) return;
           assets = next;
-          if (ui.mounted) ui.mounted.value?.setAssets(next);
+          if (ui?.mounted) ui.mounted.value?.setAssets(next);
           else mount();
         })
         .catch(() => {
@@ -349,6 +362,7 @@ export default defineContentScript({
     }
 
     function mount() {
+      if (!ui) return;
       ui.mount();
       initialLinkLook = refreshLinkLook();
       if (displaySettings.display !== 'summoned') return;
@@ -374,7 +388,7 @@ export default defineContentScript({
         summoned = false;
         idle.dispose();
       } else if (previous.display === 'always') {
-        summoned = !!ui.mounted && !exit && isBusy();
+        summoned = !!ui?.mounted && !exit && isBusy();
         if (summoned) {
           idle.start();
           syncIdleHold();
@@ -386,23 +400,31 @@ export default defineContentScript({
     }
 
     async function summonMate() {
+      const signal = activation?.signal;
       await initialized;
-      if (ctx.isInvalid || isSiteHidden() || stored[settingsKeys.visible] === false) return false;
+      if (
+        !signal ||
+        signal.aborted ||
+        !ui ||
+        isSiteHidden() ||
+        stored[settingsKeys.visible] === false
+      )
+        return false;
       if (ui.mounted && !exit) {
         idle.touch();
         return true;
       }
       if (displaySettings.display === 'summoned') summoned = true;
       refreshMate();
-      while (!ui.mounted && loading) await loading.task;
-      const shown = !!ui.mounted && !exit && !isSiteHidden();
-      if (!shown) summoned = false;
+      while (!signal.aborted && !ui.mounted && loading) await loading.task;
+      const shown = !signal.aborted && !!ui.mounted && !exit && !isSiteHidden();
+      if (!signal.aborted && !shown) summoned = false;
       return shown;
     }
 
     function applyPosition(next: MatePosition) {
       position = next;
-      ui.mounted?.value?.setPosition(next);
+      ui?.mounted?.value?.setPosition(next);
     }
 
     function handleMove(next: MatePosition) {
@@ -416,7 +438,7 @@ export default defineContentScript({
         })
         .finally(() => {
           pendingMoves--;
-          if (pendingMoves || !positionChangedDuringMove || ctx.isInvalid) return;
+          if (pendingMoves || !positionChangedDuringMove || !ready) return;
           positionChangedDuringMove = false;
           if (!samePosition(position, latestStoredPosition)) {
             applyPosition(latestStoredPosition);
@@ -431,13 +453,20 @@ export default defineContentScript({
       sendResponse,
     ) => {
       if (sender.id !== browser.runtime.id || !isRecord(message)) return;
+      if (message.type === savePageInfo) {
+        if (!sender.tab && isHttpUrl(location.href) && document.contentType !== 'application/pdf') {
+          sendResponse(readPageInfo());
+        }
+        return;
+      }
+      if (!activation) return;
       if (message.type === matePing) {
         const answer: MatePingResponse =
           stored[settingsKeys.visible] === false
             ? { mounted: false, reason: 'hidden' }
             : host !== undefined && isSiteHidden()
               ? { mounted: false, reason: 'site-hidden', host }
-              : ui.mounted && !exit
+              : ui?.mounted && !exit
                 ? { mounted: true }
                 : {
                     mounted: false,
@@ -455,20 +484,20 @@ export default defineContentScript({
       if (message.type === searchEntry) {
         void (async () => {
           const shown = await summonMate();
-          const mate = shown ? ui.mounted?.value : undefined;
+          const mate = shown ? ui?.mounted?.value : undefined;
           if (mate) {
             await (displaySettings.display === 'summoned'
               ? waitForEntry(mate)
               : mate.bubble.whenEntryReady());
           }
           const opened =
-            !exit && mate === ui.mounted?.value && (mate?.bubble.handleSearchEntry() ?? false);
+            !exit && mate === ui?.mounted?.value && (mate?.bubble.handleSearchEntry() ?? false);
           sendResponse({ opened } satisfies SearchEntryResult);
         })();
         return true;
       }
       if (message.type === saveArchived && typeof message.url === 'string') {
-        ui.mounted?.value?.bubble.handleArchived(message.url);
+        ui?.mounted?.value?.bubble.handleArchived(message.url);
         return;
       }
       if (message.type === saveEntry) {
@@ -483,17 +512,11 @@ export default defineContentScript({
         void handleSaveEntry(entry).then(sendResponse);
         return true;
       }
-      if (message.type === savePageInfo) {
-        if (isHttpUrl(location.href) && document.contentType !== 'application/pdf') {
-          sendResponse(readPageInfo());
-        }
-        return;
-      }
       if (message.type === 'auth/changed' || message.type === urlIndexChanged) {
         if (message.type === 'auth/changed') {
           authRevision++;
-          ui.mounted?.value?.setLinkLook('unknown');
-          ui.mounted?.value?.bubble.handleAuthChange(message.status === 'signed-out');
+          ui?.mounted?.value?.setLinkLook('unknown');
+          ui?.mounted?.value?.bubble.handleAuthChange(message.status === 'signed-out');
         }
         void refreshLinkLook();
         return;
@@ -508,34 +531,69 @@ export default defineContentScript({
       }
     };
     const changedSettings = new Set<string>();
+    let receivedEnabled = false;
     const handleSettingsChange: Parameters<typeof browser.storage.sync.onChanged.addListener>[0] = (
       changes,
     ) => {
+      const enabled = changes[settingsKeys.enabled];
+      if (enabled) {
+        receivedEnabled = true;
+        setMateEnabled(readMateEnabled({ [settingsKeys.enabled]: enabled.newValue }));
+      }
+      if (!activation) return;
+      let changed = false;
       for (const key of settingKeys) {
         if (!changes[key]) continue;
+        changed = true;
         changedSettings.add(key);
         stored[key] = changes[key].newValue;
       }
-      if (ready) applyDisplaySettings();
+      if (ready && changed) applyDisplaySettings();
     };
     browser.storage.sync.onChanged.addListener(handleSettingsChange);
     browser.runtime.onMessage.addListener(handleMessage);
-    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
-    navigation?.addEventListener('currententrychange', handleUrlChange);
     ctx.onInvalidated(() => {
-      navigation?.removeEventListener('currententrychange', handleUrlChange);
       browser.storage.sync.onChanged.removeListener(handleSettingsChange);
       browser.runtime.onMessage.removeListener(handleMessage);
-      removeMate();
-      idle.dispose();
+      setMateEnabled(false);
     });
 
-    async function readInitialSettings() {
-      const [settings, local] = await Promise.all([
+    function setMateEnabled(enabled: boolean) {
+      if (enabled === !!activation) return;
+      if (enabled) {
+        const controller = new AbortController();
+        activation = controller;
+        changedSettings.clear();
+        receivedPosition = false;
+        initialized = startMate(controller.signal).catch(() => {
+          if (!controller.signal.aborted) setMateEnabled(false);
+        });
+        return;
+      }
+      activation?.abort();
+      activation = undefined;
+      linkTargets = undefined;
+      initialLinkLook = undefined;
+      loading = undefined;
+      summoned = false;
+      ready = false;
+      idle.dispose();
+      removeMate();
+    }
+
+    async function startMate(signal: AbortSignal) {
+      const [mateUi, settings, local] = await Promise.all([
+        (uiPromise ??= createMateUi()),
         browser.storage.sync.get([...settingKeys]),
         browser.storage.local.get(matePositionKey),
       ]);
-      if (ctx.isInvalid) return;
+      if (signal.aborted) return;
+      ui = mateUi;
+      pageUrl = location.href;
+      host = siteHost(pageUrl);
+      linkTargets = trackLinkTargets(signal);
+      const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+      navigation?.addEventListener('currententrychange', handleUrlChange, { signal });
       for (const key of settingKeys) {
         if (!changedSettings.has(key)) stored[key] = settings[key];
       }
@@ -546,7 +604,9 @@ export default defineContentScript({
       ready = true;
       applyDisplaySettings();
     }
-    const initialized = readInitialSettings();
+
+    const enabled = await browser.storage.sync.get(settingsKeys.enabled);
+    if (!ctx.isInvalid && !receivedEnabled) setMateEnabled(readMateEnabled(enabled));
     await initialized;
   },
 });

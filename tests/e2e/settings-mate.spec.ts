@@ -66,17 +66,17 @@ test('shows loading before restoring settings and defaults invalid saved values 
     [settingsKeys.hiddenSites]: ['http://invalid.test'],
   };
   await writeSettings(context, invalid);
-  await page.addInitScript(() => {
+  await page.addInitScript(({ theme, enabled }) => {
     const wait = new Promise<void>((resolve) =>
       window.addEventListener('release-settings', () => resolve(), { once: true }),
     );
     chrome.storage.sync.get = new Proxy(chrome.storage.sync.get, {
       async apply(target, receiver, args) {
-        if (args[0] !== 'settings.appearance.theme') await wait;
+        if (args[0] !== theme && args[0] !== enabled) await wait;
         return Reflect.apply(target, receiver, args);
       },
     });
-  });
+  }, settingsKeys);
   const requests = mockApi.requests.length;
   await page.goto(options(extensionId));
   await expect(figure(page)).toHaveAttribute('aria-busy', 'true');

@@ -1,4 +1,5 @@
 export const settingsKeys = {
+  enabled: 'settings.mate.enabled',
   character: 'settings.mate.character',
   size: 'settings.mate.size',
   visible: 'settings.mate.visible',
@@ -9,6 +10,10 @@ export const settingsKeys = {
   accent: 'settings.appearance.accent',
   folderStyle: 'settings.preview.folderStyle',
 } as const;
+
+export function readMateEnabled(values: Record<string, unknown>) {
+  return values[settingsKeys.enabled] !== false;
+}
 
 export function siteHost(url: string): string | undefined {
   try {

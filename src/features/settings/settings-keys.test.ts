@@ -2,11 +2,19 @@ import { expect, it } from 'vitest';
 import {
   readAccentSetting,
   readDisplaySettings,
+  readMateEnabled,
   readSaveDefaults,
   readThemeSetting,
   settingsKeys,
   siteHost,
 } from './settings-keys';
+
+it('enables the mate unless the stored setting is false', () => {
+  expect(readMateEnabled({})).toBe(true);
+  expect(readMateEnabled({ [settingsKeys.enabled]: 'false' })).toBe(true);
+  expect(readMateEnabled({ [settingsKeys.enabled]: true })).toBe(true);
+  expect(readMateEnabled({ [settingsKeys.enabled]: false })).toBe(false);
+});
 
 it('uses gray when no accent has been saved, even when a mate color is saved', () => {
   expect(readAccentSetting({})).toBe('gray');

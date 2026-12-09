@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { settingsKeys } from '@/features/settings/settings-keys';
 import { registerSaveEntries, toEntryMessage, toMenuEntryMessage } from './save-entries';
 
 const browser = vi.hoisted(() => ({
@@ -11,12 +12,15 @@ const browser = vi.hoisted(() => ({
   },
   tabs: { sendMessage: vi.fn() },
   action: { openPopup: vi.fn() },
+  storage: { sync: { get: vi.fn(), onChanged: { addListener: vi.fn() } } },
 }));
 vi.mock('wxt/browser', () => ({ browser }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   browser.contextMenus.removeAll.mockResolvedValue(undefined);
+  browser.contextMenus.create.mockImplementation((_item, callback: () => void) => callback());
+  browser.storage.sync.get.mockResolvedValue({});
   browser.tabs.sendMessage.mockResolvedValue(undefined);
   browser.action.openPopup.mockResolvedValue(undefined);
 });
@@ -59,28 +63,47 @@ it('replaces the menu with one HTTP(S) link item on installation or update', asy
   registerSaveEntries();
   const install = browser.runtime.onInstalled.addListener.mock.lastCall?.[0];
 
-  install({ reason: 'update' });
-  expect(browser.contextMenus.removeAll).toHaveBeenCalledOnce();
+  const installed = install({ reason: 'update' });
+  await vi.waitFor(() => expect(browser.contextMenus.removeAll).toHaveBeenCalledOnce());
   expect(browser.contextMenus.create).not.toHaveBeenCalled();
   removal.resolve();
-  await removal.promise;
-  expect(browser.contextMenus.create).toHaveBeenCalledExactlyOnceWith({
-    id: 'save-link',
-    title: 'ALink에 저장',
-    contexts: ['link'],
-    targetUrlPatterns: ['http://*/*', 'https://*/*'],
-  });
+  await installed;
+  expect(browser.contextMenus.create).toHaveBeenCalledExactlyOnceWith(
+    {
+      id: 'save-link',
+      title: 'ALink에 저장',
+      contexts: ['link'],
+      targetUrlPatterns: ['http://*/*', 'https://*/*'],
+    },
+    expect.any(Function),
+  );
 });
 
-it('sends commands and menu clicks to the given tab’s top frame only', () => {
+it('removes the menu and ignores entries while the mate is disabled', async () => {
+  browser.storage.sync.get.mockResolvedValue({ [settingsKeys.enabled]: false });
+  registerSaveEntries();
+  const change = browser.storage.sync.onChanged.addListener.mock.lastCall?.[0];
+  const command = browser.commands.onCommand.addListener.mock.lastCall?.[0];
+  const click = browser.contextMenus.onClicked.addListener.mock.lastCall?.[0];
+
+  await change({ [settingsKeys.enabled]: { newValue: false } });
+  expect(browser.contextMenus.removeAll).toHaveBeenCalledOnce();
+  expect(browser.contextMenus.create).not.toHaveBeenCalled();
+  await command('save-page', { id: 1 });
+  await click({ menuItemId: 'save-link', linkUrl: 'https://example.com' }, { id: 1 });
+  expect(browser.tabs.sendMessage).not.toHaveBeenCalled();
+  expect(browser.action.openPopup).not.toHaveBeenCalled();
+});
+
+it('sends commands and menu clicks to the given tab’s top frame only', async () => {
   registerSaveEntries();
   const command = browser.commands.onCommand.addListener.mock.lastCall?.[0];
   const click = browser.contextMenus.onClicked.addListener.mock.lastCall?.[0];
   const url = 'https://example.com/link';
 
-  command('save-page', { id: 1 });
-  command('save-link-under-cursor', { id: 2 });
-  click({ menuItemId: 'save-link', linkUrl: url, frameId: 8 }, { id: 3 });
+  await command('save-page', { id: 1 });
+  await command('save-link-under-cursor', { id: 2 });
+  await click({ menuItemId: 'save-link', linkUrl: url, frameId: 8 }, { id: 3 });
 
   expect(browser.tabs.sendMessage.mock.calls).toEqual([
     [1, { type: 'save/entry', entry: 'page' }, { frameId: 0 }],

@@ -36,6 +36,7 @@ import { removeHiddenSite } from '@/features/settings/hidden-sites';
 import {
   readAccentSetting,
   readDisplaySettings,
+  readMateEnabled,
   settingsKeys,
   siteHost,
 } from '@/features/settings/settings-keys';
@@ -56,7 +57,12 @@ import '@/features/save/save-form.css';
 import '@/features/save/saved-liner.css';
 import '@/features/search/search-panel.css';
 
-const { character: characterKey, display: displayKey, hiddenSites: hiddenSitesKey } = settingsKeys;
+const {
+  character: characterKey,
+  display: displayKey,
+  enabled: enabledKey,
+  hiddenSites: hiddenSitesKey,
+} = settingsKeys;
 const notices = {
   unavailable: '이 페이지에는 메이트를 띄울 수 없어요',
   hidden: '메이트가 숨겨져 있어요',
@@ -502,9 +508,10 @@ function Popup() {
   );
   const [assets, setAssets] = useState<MateAssets>();
   const [hiddenSites, setHiddenSites] = useState<string[]>([]);
+  const [mateEnabled, setMateEnabled] = useState(true);
   const notice = mateStatus?.notice;
   const host = (tab?.url ? siteHost(tab.url) : undefined) ?? mateStatus?.hiddenHost;
-  const siteHidden = !!host && hiddenSites.includes(host);
+  const siteHidden = mateEnabled && !!host && hiddenSites.includes(host);
 
   if (status === 'signed-out' && startSearch) setStartSearch(false);
 
@@ -541,6 +548,25 @@ function Popup() {
     let active = true;
     const changed = new Set<string>();
     let display: ReturnType<typeof readDisplaySettings>['display'] = 'always';
+    let enabled = true;
+    let currentTab: Browser.tabs.Tab | undefined;
+    let mateRevision = 0;
+
+    async function updateMateStatus(summon: boolean) {
+      const revision = ++mateRevision;
+      if (!enabled) {
+        setMateStatus(undefined);
+        return;
+      }
+      if (summon && currentTab?.id !== undefined && display === 'summoned') {
+        void browser.tabs
+          .sendMessage(currentTab.id, { type: mateSummon }, { frameId: 0 })
+          .catch(() => undefined);
+      }
+      const next = await checkMate(currentTab);
+      if (active && revision === mateRevision) setMateStatus(next);
+    }
+
     const handleChange: Parameters<typeof browser.storage.sync.onChanged.addListener>[0] = (
       changes,
     ) => {
@@ -560,10 +586,16 @@ function Popup() {
         changed.add(displayKey);
         display = readDisplaySettings({ [displayKey]: changes[displayKey].newValue }).display;
       }
+      if (changes[enabledKey]) {
+        changed.add(enabledKey);
+        enabled = readMateEnabled({ [enabledKey]: changes[enabledKey].newValue });
+        setMateEnabled(enabled);
+        if (currentTab) void updateMateStatus(false);
+      }
     };
     browser.storage.sync.onChanged.addListener(handleChange);
     const settings = browser.storage.sync
-      .get([characterKey, hiddenSitesKey, displayKey])
+      .get([characterKey, hiddenSitesKey, displayKey, enabledKey])
       .then((value) => {
         if (!active) return;
         if (!changed.has(characterKey)) {
@@ -572,22 +604,21 @@ function Popup() {
         const next = readDisplaySettings(value);
         if (!changed.has(hiddenSitesKey)) setHiddenSites(next.hiddenSites);
         if (!changed.has(displayKey)) display = next.display;
+        if (!changed.has(enabledKey)) {
+          enabled = readMateEnabled(value);
+          setMateEnabled(enabled);
+        }
       })
       .catch(() => undefined);
     const unsubscribe = subscribeToAuthView(({ status }) => {
       if (status === 'signed-in') setAuthRevision((revision) => revision + 1);
     });
     void Promise.all([browser.tabs.query({ active: true, currentWindow: true }), settings])
-      .then(async ([[tab]]) => {
+      .then(([[tab]]) => {
         if (!active) return;
+        currentTab = tab;
         setTab(tab ?? null);
-        if (tab?.id !== undefined && display === 'summoned') {
-          void browser.tabs
-            .sendMessage(tab.id, { type: mateSummon }, { frameId: 0 })
-            .catch(() => undefined);
-        }
-        const next = await checkMate(tab);
-        if (active) setMateStatus(next);
+        return updateMateStatus(true);
       })
       .catch(() => {
         if (active) setTab(null);
@@ -658,12 +689,12 @@ function Popup() {
             key={authRevision}
             tab={tab}
             authRevision={authRevision}
-            legacyHidden={notice === 'hidden'}
+            legacyHidden={mateEnabled && notice === 'hidden'}
             hiddenSiteNotice={hiddenSiteNotice}
             portrait={portrait}
             popup={popup}
             startSearch={startSearch}
-            searchShortcut={searchShortcut}
+            searchShortcut={mateEnabled ? searchShortcut : undefined}
             onSearchEntry={() => setStartSearch(false)}
             onSettings={() => void handleOpenSettings()}
             onSignedOut={() => void recheck().catch(() => undefined)}
@@ -672,7 +703,7 @@ function Popup() {
           <div className="popup-layout">
             <div className="popup-panel">
               {hiddenSiteNotice ??
-                (status !== 'signed-in' && notice && (
+                (mateEnabled && status !== 'signed-in' && notice && (
                   <div className="popup-notice">{notices[notice]}</div>
                 ))}
               {status !== 'signed-in' && (
