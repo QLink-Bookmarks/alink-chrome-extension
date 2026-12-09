@@ -1,11 +1,26 @@
 import { expect, it } from 'vitest';
 import {
+  readAccentSetting,
   readDisplaySettings,
   readSaveDefaults,
   readThemeSetting,
   settingsKeys,
   siteHost,
 } from './settings-keys';
+
+it('uses gray when no accent has been saved, even when a mate color is saved', () => {
+  expect(readAccentSetting({})).toBe('gray');
+  expect(readAccentSetting({ [settingsKeys.character]: 'linky-pink' })).toBe('gray');
+});
+
+it.each([
+  ['gray', 'gray'],
+  ['pink', 'pink'],
+  ['blue', 'blue'],
+  ['sepia', 'gray'],
+])('reads the saved accent %s as %s', (stored, accent) => {
+  expect(readAccentSetting({ [settingsKeys.accent]: stored })).toBe(accent);
+});
 
 it.each([
   ['https://www.YouTube.com:8080/watch?v=1', 'youtube.com'],

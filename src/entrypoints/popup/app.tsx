@@ -12,7 +12,6 @@ import { browser, type Browser } from 'wxt/browser';
 import { subscribeToAuthView } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import { AuthPanel } from '@/features/bubble/auth-panel';
-import { mateAccent } from '@/features/bubble/mate-accent';
 import { matePing, mateSummon, type MatePingResponse } from '@/features/bubble/mate-ping';
 import { OptionRail } from '@/features/bubble/option-rail';
 import type { ManageDrafts } from '@/features/manage/manage-drafts';
@@ -34,7 +33,13 @@ import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { searchPopupEntryKey, type SearchLink } from '@/features/search/messages';
 import { SearchPanel } from '@/features/search/search-panel';
 import { removeHiddenSite } from '@/features/settings/hidden-sites';
-import { readDisplaySettings, settingsKeys, siteHost } from '@/features/settings/settings-keys';
+import {
+  readAccentSetting,
+  readDisplaySettings,
+  settingsKeys,
+  siteHost,
+} from '@/features/settings/settings-keys';
+import { useSyncSetting } from '@/features/settings/use-sync-setting';
 import {
   urlIndexChanged,
   urlIndexLookup,
@@ -491,6 +496,7 @@ function Popup() {
   const popup = useRef<HTMLElement>(null);
   const openingSettings = useRef(false);
   const showingSite = useRef(false);
+  const [accent] = useSyncSetting(settingsKeys.accent, readAccentSetting);
   const [character, setCharacter] = useState(
     () => readMateSettings(undefined, undefined, undefined).character,
   );
@@ -645,7 +651,7 @@ function Popup() {
     />
   );
   return (
-    <ThemeProvider accent={mateAccent(character)}>
+    <ThemeProvider accent={accent}>
       <main ref={popup} className="toolbar-popup" tabIndex={-1}>
         {status === 'signed-in' && tab !== undefined && startSearch !== undefined ? (
           <SavePanel

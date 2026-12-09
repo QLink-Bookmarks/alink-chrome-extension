@@ -66,13 +66,13 @@ export default defineContentScript({
             bubbleLink.current?.handlePress(input);
           },
           onPlacement() {
-            bubbleLink.current?.handlePlacement(assets!.manifest.id);
+            bubbleLink.current?.handlePlacement();
           },
           onUnavailable() {
             bubbleLink.current?.handleUnavailable();
           },
         });
-        const bubble = mountMateBubble(root, mate, assets!.manifest.id);
+        const bubble = mountMateBubble(root, mate);
         bubbleLink.current = bubble;
         const activity = new AbortController();
         function handleActivity(event: Event) {

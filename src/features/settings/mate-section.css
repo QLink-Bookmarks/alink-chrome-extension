@@ -94,67 +94,6 @@
   position: absolute;
   right: 12px;
   bottom: 6px;
-  display: flex;
-  gap: 6px;
-  padding: 3px 4px;
-  border: 1px solid hsl(var(--border-soft));
-  border-radius: 9999px;
-  background: hsl(var(--card) / 0.85);
-}
-
-.settings-stage-colors label {
-  position: relative;
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  cursor: pointer;
-}
-
-.settings-stage-colors label span {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border: 2px solid transparent;
-  border-radius: 50%;
-}
-
-.settings-stage-colors label span::before {
-  width: 14px;
-  height: 14px;
-  border: 1px solid hsl(var(--swatch-border));
-  border-radius: 50%;
-  background: hsl(var(--swatch-color));
-  content: '';
-}
-
-.settings-stage-colors [data-color='pink'] {
-  --swatch-color: 338 100% 71%;
-  --swatch-border: 338 72% 40%;
-}
-
-.settings-stage-colors [data-color='blue'] {
-  --swatch-color: 218 100% 65%;
-  --swatch-border: 218 80% 42%;
-}
-
-.settings-stage-colors [data-color='gray'] {
-  --swatch-color: 220 9% 46%;
-  --swatch-border: 220 12% 34%;
-}
-
-[data-theme='dark'] .settings-stage-colors label span {
-  --swatch-border: var(--swatch-color);
-}
-
-.settings-stage-colors input:checked + span {
-  border-color: hsl(var(--foreground));
-}
-
-.settings-stage-colors input:focus-visible + span {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
 }
 
 .settings-stage-sample {

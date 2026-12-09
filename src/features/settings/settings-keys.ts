@@ -6,6 +6,7 @@ export const settingsKeys = {
   hiddenSites: 'settings.mate.hiddenSites',
   generateTodo: 'settings.save.generateTodo',
   theme: 'settings.appearance.theme',
+  accent: 'settings.appearance.accent',
   folderStyle: 'settings.preview.folderStyle',
 } as const;
 
@@ -45,4 +46,9 @@ export function readSaveDefaults(values: Record<string, unknown>) {
 export function readThemeSetting(values: Record<string, unknown>) {
   const theme = values[settingsKeys.theme];
   return theme === 'light' || theme === 'dark' ? theme : 'system';
+}
+
+export function readAccentSetting(values: Record<string, unknown>) {
+  const accent = values[settingsKeys.accent];
+  return accent === 'pink' || accent === 'blue' ? accent : 'gray';
 }

@@ -1,6 +1,7 @@
 import { Play } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { ColorDots } from '@/components/ui/color-dots';
 import { circlePreviewDurationsMs, loadMateAssets, type MateAssets } from '@/features/mate/assets';
 import { mateNames } from '@/features/mate/mate-names';
 import { createMateMotion, playMatePreview, type MatePreview } from '@/features/mate/motion';
@@ -65,7 +66,6 @@ export function MateStage({ character, size, preview, onCharacterChange }: MateS
     setPlayback(undefined);
   }
   const playing = playback?.value;
-  const colorGroup = useId();
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLButtonElement>(null);
@@ -328,21 +328,13 @@ export function MateStage({ character, size, preview, onCharacterChange }: MateS
           </>
         )}
         {family && color && (
-          <div className="settings-stage-colors" role="radiogroup" aria-label="메이트 색">
-            {colors.map(({ value, label: colorLabel }) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  className="sr-only"
-                  name={colorGroup}
-                  aria-label={colorLabel}
-                  checked={color === value}
-                  onChange={() => onCharacterChange(`${family}-${value}`)}
-                />
-                <span data-color={value} />
-              </label>
-            ))}
-          </div>
+          <ColorDots
+            label="메이트 색"
+            className="settings-stage-colors"
+            value={color}
+            options={colors}
+            onValueChange={(value) => onCharacterChange(`${family}-${value}`)}
+          />
         )}
         <span className="sr-only" aria-live="polite">
           {label ? `${label} 재생 중` : '서 있기'}
