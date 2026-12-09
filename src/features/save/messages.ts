@@ -20,6 +20,10 @@ export type SaveEntryMessage =
   | { type: typeof saveEntry; entry: 'cursor-link' }
   | { type: typeof saveEntry; entry: 'menu-link'; url: string };
 
+export interface SaveEntryResult {
+  handled: boolean;
+}
+
 export interface SaveFolder {
   id: number;
   name: string;

@@ -136,6 +136,9 @@ export function createMateMotion(
   }
 
   return {
+    sleepNow() {
+      if (manifest.animations.sleep) show('sleep');
+    },
     setLinkLook(next: LinkLook) {
       if (look === next) return;
       const wasBase = state === baseState;
