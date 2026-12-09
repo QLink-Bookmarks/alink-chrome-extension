@@ -1448,6 +1448,7 @@ function MateBubble({
             onSearch={status === 'signed-in' ? handleToggleSearch : undefined}
             onSettings={handleOpenSettings}
             onHideSite={host ? () => void handleHideSite() : undefined}
+            onClose={handleConfirmDismiss}
           />
         </div>
       )}

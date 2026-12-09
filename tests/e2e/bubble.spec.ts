@@ -144,11 +144,12 @@ test('traps Tab, restores focus with the input modality and leaves capture-phase
   await expect(mate(page)).toHaveAttribute('aria-expanded', 'true');
   const settings = dialog(page).getByRole('button', { name: '메이트 설정' });
   const hide = dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' });
-  for (const target of [settings, hide, login(page)]) {
+  const close = dialog(page).getByRole('button', { name: '닫기' });
+  for (const target of [settings, hide, close, login(page)]) {
     await page.keyboard.press('Tab');
     await expect(target).toBeFocused();
   }
-  for (const target of [hide, settings, login(page)]) {
+  for (const target of [close, hide, settings, login(page)]) {
     await page.keyboard.press('Shift+Tab');
     await expect(target).toBeFocused();
   }
