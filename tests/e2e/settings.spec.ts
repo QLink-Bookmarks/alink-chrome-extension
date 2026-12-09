@@ -132,7 +132,7 @@ test('applies the theme live to settings, popup and open bubbles and preserves t
     await expect(radio(otherOptions, label)).toBeChecked();
     for (const root of roots) {
       await expect(root).toHaveAttribute('data-theme', theme);
-      await expect(root).toHaveAttribute('data-accent', 'pink');
+      await expect(root).toHaveAttribute('data-accent', 'blue');
     }
   }
 
