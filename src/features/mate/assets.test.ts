@@ -9,11 +9,11 @@ vi.mock('wxt/browser', () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('defaults missing and unknown settings and accepts circle and both uncolored characters', () => {
-  const defaults = { character: 'a-pink', size: 32, visible: true };
+test('defaults missing and unknown settings and keeps stored character choices', () => {
+  const defaults = { character: 'min', size: 32, visible: true };
   expect(readMateSettings(undefined, undefined, undefined)).toEqual(defaults);
   expect(readMateSettings('../a-blue', '64', null)).toEqual(defaults);
-  for (const character of ['jun', 'min', 'circle']) {
+  for (const character of ['a-pink', 'jun', 'min', 'circle']) {
     expect(readMateSettings(character, 64, false)).toEqual({ character, size: 64, visible: false });
   }
 });

@@ -1,5 +1,5 @@
 import { mateAccent } from '@/features/bubble/mate-accent';
-import { readMateSettings } from '@/features/mate/assets';
+import { defaultMateCharacter, readMateSettings } from '@/features/mate/assets';
 import { settingsKeys } from '@/features/settings/settings-keys';
 import { SettingsPage } from '@/features/settings/settings-page';
 import { useSyncSetting } from '@/features/settings/use-sync-setting';
@@ -11,7 +11,7 @@ function readCharacter(values: Record<string, unknown>) {
 }
 
 export function App() {
-  const [character = 'a-pink'] = useSyncSetting(settingsKeys.character, readCharacter);
+  const [character = defaultMateCharacter] = useSyncSetting(settingsKeys.character, readCharacter);
   return (
     <ThemeProvider accent={mateAccent(character)}>
       <QueryProvider>

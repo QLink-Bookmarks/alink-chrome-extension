@@ -303,7 +303,7 @@ test('uses the default mate and display when the stored settings are invalid', a
   });
   await page.goto(fixture);
   await expect(mate(page)).toBeVisible();
-  await expect(mate(page)).toHaveCSS('background-image', /a-pink\/32\/atlas\.png/);
+  await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
 });
 
 for (const entry of ['save-page', 'save-link-under-cursor', 'menu-link', 'search-links'] as const) {

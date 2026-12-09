@@ -25,6 +25,7 @@ interface SearchPanelProps {
   surface: 'bubble' | 'popup';
   authRevision: number;
   openCount: number;
+  canFocus?: () => boolean;
   onBack: () => void;
   onOpen: (link: SearchLink) => void;
   onSignedOut: () => void;
@@ -48,6 +49,7 @@ export function SearchPanel({
   surface,
   authRevision,
   openCount,
+  canFocus,
   onBack,
   onOpen,
   onSignedOut,
@@ -90,8 +92,8 @@ export function SearchPanel({
   }));
 
   useLayoutEffect(() => {
-    input.current?.focus({ preventScroll: true });
-  }, []);
+    if (canFocus?.() !== false) input.current?.focus({ preventScroll: true });
+  }, [canFocus]);
 
   const notifyExpanded = useEffectEvent(() => onExpand?.());
   useLayoutEffect(() => {

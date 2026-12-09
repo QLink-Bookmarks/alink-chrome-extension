@@ -22,12 +22,14 @@ export const circlePreviewDurationsMs = {
   error: 600,
 } as const;
 
+export const defaultMateCharacter = 'min';
+
 export function readMateSettings(character: unknown, size: unknown, visible: unknown) {
   return {
     character:
       character === 'circle' || (typeof character === 'string' && characterIds.has(character))
         ? character
-        : 'a-pink',
+        : defaultMateCharacter,
     size: size === 64 ? (64 as const) : (32 as const),
     visible: visible !== false,
   };

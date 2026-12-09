@@ -84,7 +84,7 @@ test('shows loading before restoring settings and defaults invalid saved values 
   await expect(play(page, '저장 중')).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event('release-settings')));
   await expect(
-    radioGroup(page, '메이트 고르기').getByRole('radio', { name: '링키' }),
+    radioGroup(page, '메이트 고르기').getByRole('radio', { name: '미니' }),
   ).toBeChecked();
   await expect(radioGroup(page, '메이트 크기').getByRole('radio', { name: '작게' })).toBeChecked();
   await expect(radioGroup(page, '표시 방식').getByRole('radio', { name: '항상' })).toBeChecked();
@@ -128,7 +128,7 @@ test('plays and interrupts the real poses without changing storage or another ta
   );
   await expect(figure(page)).toHaveText('32px · 실제 크기서 있기');
 
-  await page.getByRole('link', { name: '계정' }).focus();
+  await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await expect(player(page)).toHaveAttribute('data-state', 'hover');
@@ -214,18 +214,25 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
   await popup.goto(popupUrl(extensionId));
   await otherSettings.goto(options(extensionId));
   await page.goto(options(extensionId));
+  await page.bringToFront();
   const picker = radioGroup(page, '메이트 고르기');
   const chips = radioGroup(page, '메이트 색');
   const sizes = radioGroup(page, '메이트 크기');
-  await expect(picker.getByRole('radio')).toHaveCount(7);
-  for (const name of ['링키', '부키', '비티', '호기', '주니', '미니', '없음'])
-    await expect(picker.getByRole('radio', { name })).toHaveCount(1);
+  const radios = picker.getByRole('radio');
+  await expect(radios).toHaveCount(7);
+  for (const [index, name] of ['미니', '주니', '링키', '비티', '부키', '호기', '없음'].entries()) {
+    await expect(radios.nth(index)).toHaveAccessibleName(name);
+  }
+  await expect(picker.getByRole('radio', { name: '미니' })).toBeChecked();
+  await expect(chips).toHaveCount(0);
   await expect(picker).toHaveCSS('grid-template-rows', '76px 76px');
   await expect(picker.getByRole('radio', { name: '없음' }).locator('..')).toHaveCSS(
     'height',
     '160px',
   );
-  await page.getByRole('link', { name: '계정' }).focus();
+  await choose(page, '메이트 고르기', '링키');
+  await expect(body(page)).toHaveAccessibleName('링키');
+  await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await page.keyboard.press('Tab');
@@ -237,6 +244,8 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
     chips.getByRole('radio', { name: '파랑' }).locator('xpath=following-sibling::span'),
   ).toHaveCSS('outline-width', '2px');
   await picker.getByRole('radio', { name: '링키' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(picker.getByRole('radio', { name: '비티' })).toBeChecked();
   await page.keyboard.press('ArrowRight');
   const book = picker.getByRole('radio', { name: '부키' });
   await expect(book).toBeChecked();

@@ -21,16 +21,17 @@ const optionsUrl = (id: string) => `chrome-extension://${id}/options.html`;
 const radio = (page: Page, name: string) => page.getByRole('radio', { name });
 const actionSwitch = (page: Page) => page.getByRole('switch', { name: '액션 자동 추가' });
 
-test('opens the settings tab and navigates the three sections by hash at both layout widths', async ({
+test('opens the settings tab and navigates the two sections by hash at both layout widths', async ({
   page,
   extensionId,
+  context,
 }) => {
   await page.goto(optionsUrl(extensionId));
   await expect(page).toHaveTitle('메이트 설정');
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByText('ALink', { exact: true })).toBeVisible();
   const navigation = page.getByRole('navigation', { name: '메이트 설정' });
-  await expect(navigation.getByRole('link')).toHaveText(['메이트', '일반', '계정']);
+  await expect(navigation.getByRole('link')).toHaveText(['메이트', '일반']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('메이트');
   await expect(page.getByText('일상 브라우저 메이트')).toBeVisible();
   await expect(navigation.getByRole('link', { name: '메이트' })).toHaveAttribute(
@@ -43,6 +44,7 @@ test('opens the settings tab and navigates the three sections by hash at both la
   await expect(general).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(`${optionsUrl(extensionId)}#general`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('일반');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['저장', '단축키', '계정']);
   await expect(page.locator('main header p')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('일반');
@@ -54,12 +56,13 @@ test('opens the settings tab and navigates the three sections by hash at both la
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await page.goto(`${optionsUrl(extensionId)}#account`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('계정');
-  await expect(navigation.getByRole('link', { name: '계정' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await expect(page.locator('main header p')).toHaveCount(0);
+  await expect(page).toHaveURL(`${optionsUrl(extensionId)}#general`);
+  await expect(general).toHaveAttribute('aria-current', 'page');
+  const legacy = await context.newPage();
+  await legacy.goto(`${optionsUrl(extensionId)}#account`);
+  await expect(legacy).toHaveURL(`${optionsUrl(extensionId)}#general`);
+  await expect(legacy.getByRole('heading', { level: 1 })).toHaveText('일반');
+  await expect(legacy.getByRole('region', { name: '계정' })).toBeVisible();
 });
 
 test('loads saved values after the skeletons without writing settings or renewing overdue auth', async ({
@@ -69,7 +72,7 @@ test('loads saved values after the skeletons without writing settings or renewin
   mockApi,
 }) => {
   const options = `${optionsUrl(extensionId)}#general`;
-  await page.goto(`${optionsUrl(extensionId)}#account`);
+  await page.goto(options);
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
   const background = await worker(context);
   const values = { [settingsKeys.theme]: 'dark', [settingsKeys.generateTodo]: true };
@@ -98,7 +101,6 @@ test('loads saved values after the skeletons without writing settings or renewin
   await expect(actionSwitch(readPage)).toHaveCount(0);
   await readPage.evaluate(() => window.dispatchEvent(new Event('release-settings')));
   await expect(actionSwitch(readPage)).toBeChecked();
-  await readPage.getByRole('link', { name: '계정' }).click();
   await expect(readPage.getByRole('status')).toHaveText('로그인되어 있지 않아요');
   expect(await background.evaluate(() => chrome.storage.sync.get())).toEqual(values);
   expect(mockApi.requests.slice(priorRequests)).toEqual([]);
@@ -130,7 +132,7 @@ test('applies the theme live to settings, popup and open bubbles and preserves t
     await expect(radio(otherOptions, label)).toBeChecked();
     for (const root of roots) {
       await expect(root).toHaveAttribute('data-theme', theme);
-      await expect(root).toHaveAttribute('data-accent', 'pink');
+      await expect(root).toHaveAttribute('data-accent', 'blue');
     }
   }
 
@@ -271,22 +273,23 @@ test('shows only account status and opens the appropriate ALink tab', async ({
   extensionId,
 }) => {
   await mockWeb(context);
-  await page.goto(`${optionsUrl(extensionId)}#account`);
-  await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
-  await expect(page.getByRole('button')).toHaveText('ALink 로그인');
+  await page.goto(`${optionsUrl(extensionId)}#general`);
+  const account = page.getByRole('region', { name: '계정' });
+  await expect(account.getByRole('status')).toHaveText('로그인되어 있지 않아요');
+  await expect(account.getByRole('button')).toHaveText('ALink 로그인');
   const [loginPage] = await Promise.all([
     context.waitForEvent('page'),
-    page.getByRole('button', { name: 'ALink 로그인' }).click(),
+    account.getByRole('button', { name: 'ALink 로그인' }).click(),
   ]);
   await expect(loginPage).toHaveURL(`${webOrigin}/login`);
   await loginPage.goto(`${mockOrigin}/fixture/login`);
   await loginPage.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await loginPage.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
-  await expect(page.getByRole('status')).toHaveText('로그인되어 있어요');
-  await expect(page.locator('main')).toHaveText('계정로그인되어 있어요ALink 열기');
+  await expect(account.getByRole('status')).toHaveText('로그인되어 있어요');
+  await expect(account).toHaveText('계정로그인되어 있어요ALink 열기로그아웃로그아웃');
   const [web] = await Promise.all([
     context.waitForEvent('page'),
-    page.getByRole('button', { name: 'ALink 열기' }).click(),
+    account.getByRole('button', { name: 'ALink 열기' }).click(),
   ]);
   await expect(web).toHaveURL(`${webOrigin}/`);
 });
@@ -295,9 +298,10 @@ test.describe('while the account is being checked', () => {
   test.use({ initialRefresh: { behavior: 'disconnect' } });
 
   test('shows the checking state without account actions', async ({ page, extensionId }) => {
-    await page.goto(`${optionsUrl(extensionId)}#account`);
-    await expect(page.getByRole('status')).toHaveText('로그인 상태를 확인하고 있어요');
-    await expect(page.getByRole('button')).toHaveCount(0);
+    await page.goto(`${optionsUrl(extensionId)}#general`);
+    const account = page.getByRole('region', { name: '계정' });
+    await expect(account.getByRole('status')).toHaveText('로그인 상태를 확인하고 있어요');
+    await expect(account.getByRole('button')).toHaveCount(0);
   });
 });
 
@@ -317,7 +321,6 @@ test('navigates the general settings by keyboard and draws outline focus only fo
   await page.keyboard.press('Enter');
   await expect(radio(page, '시스템')).toBeChecked();
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
   await expect(radio(page, '시스템')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(radio(page, '라이트')).toBeChecked();
@@ -333,7 +336,9 @@ test('navigates the general settings by keyboard and draws outline focus only fo
   const shortcutButton = page.getByRole('button', { name: '단축키 바꾸기' });
   await expect(shortcutButton).toBeFocused();
   await expect(shortcutButton).toHaveCSS('box-shadow', 'none');
-  await page.getByRole('link', { name: '계정' }).click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'ALink 로그인' })).toBeFocused();
+  await page.getByRole('link', { name: '메이트' }).click();
   await general.click();
   await actionSwitch(page).click();
   await expect(actionSwitch(page)).toHaveCSS('outline-style', 'none');
@@ -375,7 +380,7 @@ test('keeps controls and sidebar icons legible without shadows across themes and
           return { glyph: style.color, tile: style.backgroundColor };
         }),
       );
-      expect(new Set(tiles.map(({ tile }) => tile)).size).toBe(3);
+      expect(new Set(tiles.map(({ tile }) => tile)).size).toBe(2);
       for (const { glyph, tile } of tiles) expect(contrast(glyph, tile)).toBeGreaterThanOrEqual(3);
       const toggle = actionSwitch(page);
       await expect(toggle).not.toBeChecked();

@@ -33,7 +33,7 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
     await expect(stage(tab)).toHaveAttribute('data-kind', 'sprite');
   }
   await popup.goto(popupUrl(extensionId));
-  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /a-pink\/32\/atlas/);
+  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /min\/32\/atlas/);
   await page.bringToFront();
   await page.getByRole('textbox', { name: 'Text' }).focus();
   await page.keyboard.press('Tab');

@@ -90,6 +90,7 @@ function applySavedStep(
 export function ManageActions({
   link,
   linkId,
+  canFocus,
   drafts,
   readOnly,
   onDraftsChange,
@@ -134,12 +135,12 @@ export function ManageActions({
     : undefined;
 
   useLayoutEffect(() => {
-    if (!focusTarget) return;
+    if (!focusTarget || canFocus?.() === false) return;
     const row = root.current?.querySelector(`[data-action-key="${CSS.escape(focusTarget.key)}"]`);
     const target = row?.querySelector<HTMLElement>(`[data-action-field="${focusTarget.field}"]`);
     target?.focus({ preventScroll: true });
     (focusTarget.showAdd ? add.current : target)?.scrollIntoView(scrollOptions);
-  }, [focusTarget]);
+  }, [canFocus, focusTarget]);
 
   useLayoutEffect(() => {
     if (checkFailures.length) {

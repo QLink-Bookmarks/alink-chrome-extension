@@ -108,7 +108,7 @@ test('uses the selected portrait and theme and opens login via Tab and Enter', a
   await mockWeb(context);
   await openPage(page);
   const popup = await openPopup(context, extensionId);
-  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /a-pink\/32\/atlas/);
+  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /min\/32\/atlas/);
   await expect(popup.getByRole('heading')).toHaveText(title);
   await expect(popup.locator('p')).toHaveCount(0);
   await expect(popup.locator('.popup-notice')).toHaveCount(0);

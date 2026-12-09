@@ -47,6 +47,7 @@ interface ManagePanelProps {
   openCount: number;
   entry?: ManageEntry;
   optimisticLink?: SavedFolder & Pick<ManageLinkEntry, 'savedAt'>;
+  canFocus?: () => boolean;
   drafts: ManageDrafts;
   onDraftsChange: Dispatch<SetStateAction<ManageDrafts>>;
   onActivity: (activity: 'saving' | 'archive_success' | 'error' | null) => void;
@@ -59,7 +60,7 @@ interface ManagePanelProps {
 
 export interface ManageLeafProps extends Pick<
   ManagePanelProps,
-  'drafts' | 'onDraftsChange' | 'onActivity' | 'onAnnounce' | 'onSignedOut' | 'onClose'
+  'canFocus' | 'drafts' | 'onDraftsChange' | 'onActivity' | 'onAnnounce' | 'onSignedOut' | 'onClose'
 > {
   linkId: number;
   link: ManageLink;
@@ -90,6 +91,7 @@ export function ManagePanel({
   openCount,
   entry: initialEntry,
   optimisticLink,
+  canFocus,
   drafts,
   onDraftsChange,
   onActivity,
@@ -178,8 +180,8 @@ export function ManagePanel({
       const scroll = bubble.querySelector('.mate-bubble-scroll');
       if (scroll) scroll.scrollTop = 0;
     }
-    target.focus(options);
-  }, [backFocus, leafReady, returnTo, route, signedOut]);
+    if (canFocus?.() !== false) target.focus(options);
+  }, [backFocus, canFocus, leafReady, returnTo, route, signedOut]);
 
   const pickerRows =
     screen === 'picker'
@@ -226,6 +228,7 @@ export function ManagePanel({
       linkId,
       link,
       readOnly,
+      canFocus,
       drafts: resolvedDrafts,
       onDraftsChange,
       onActivity,

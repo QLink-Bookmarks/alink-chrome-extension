@@ -8,8 +8,8 @@ import {
   type Page,
   type Worker,
 } from '@playwright/test';
-import smallSprite from '../../public/mates/characters/a-pink/32/manifest.json' with { type: 'json' };
-import largeSprite from '../../public/mates/characters/a-pink/64/manifest.json' with { type: 'json' };
+import smallSprite from '../../public/mates/characters/min/32/manifest.json' with { type: 'json' };
+import largeSprite from '../../public/mates/characters/min/64/manifest.json' with { type: 'json' };
 import icons from '../../public/mates/icons/manifest.json' with { type: 'json' };
 import { expect, test } from './extension';
 import { mockOrigin, startMockApi } from './support/mock-api';
@@ -221,7 +221,7 @@ test('starts standing at the right rail and only the body receives pointer input
   expect(await stage(page).boundingBox()).toEqual({ x: 944, y: 524, width: 48, height: 48 });
   await expect(stage(page)).toHaveAttribute('data-state', 'standing');
   await expect(mate(page)).toHaveCSS('width', '32px');
-  await expect(mate(page)).toHaveCSS('background-image', /a-pink\/32\/atlas\.png/);
+  await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
   await expect(mate(page)).toHaveCSS('image-rendering', 'pixelated');
   const { x, y } = (await stage(page).boundingBox())!;
   await page.mouse.click(x + 16, y + 8);
@@ -309,14 +309,14 @@ test('shows only centered overhead rays at either size including the top rail', 
     await expect(stage(page)).toHaveAttribute('data-state', 'hover');
     await expect(mate(page)).toHaveCSS('cursor', 'grab');
     await expect(rays(page)).toBeVisible();
-    await expect(rays(page)).toHaveCSS('background-image', /hover-rays-pink\.png/);
+    await expect(rays(page)).toHaveCSS('background-image', /hover-rays-blue\.png/);
     const body = (await mate(page).boundingBox())!;
     const light = (await rays(page).boundingBox())!;
     expect(light.x + light.width / 2).toBe(body.x + body.width / 2);
     expect(light.y).toBeGreaterThan(8);
     const { animations, frames } = size === 32 ? smallSprite : largeSprite;
     const held = frames.find(({ index }) => index === animations.hover.frames.at(-1))!;
-    const lightBounds = icons.icons['hover-rays-pink'].renders[size].visibleBounds;
+    const lightBounds = icons.icons['hover-rays-blue'].renders[size].visibleBounds;
     expect(light.y + lightBounds[3]!).toBeLessThan(body.y + held.visibleBounds[1]!);
     await expect(mate(page)).toHaveCSS('background-position', `${-held.x}px ${-held.y}px`);
     await page.mouse.move(500, 400);
@@ -473,7 +473,7 @@ test('keeps the previous sprite after a failed switch and leaves a new page unto
     const switchWarning = waitingForWarning();
     await writeSetting(worker, 'sync', { 'settings.mate.character': 'a-blue' });
     await switchWarning;
-    await expect(mate(page)).toHaveCSS('background-image', /a-pink\/32\/atlas\.png/);
+    await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
     const loadWarning = waitingForWarning();
     await page.reload();
     await loadWarning;
@@ -519,6 +519,26 @@ test('leaves page shortcuts and Tab order intact and exposes a named, keyboard-p
   await expect(presses(page)).toHaveAttribute('data-mate-presses', '2');
   expect(await page.evaluate(() => scrollY)).toBe(scroll);
   await page.getByRole('textbox').focus();
+  await page.keyboard.press('k');
+  await expect(page.locator('body')).toHaveAttribute('data-shortcut', 'k');
+});
+
+test('keeps page input focus when a keyboard reopen finishes', async ({ page, context }) => {
+  await openFixture(page, context);
+  const dialog = page.getByRole('dialog');
+  const pageInput = page.getByRole('textbox', { name: 'Input' });
+  await mate(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mate(page)).toBeFocused();
+  await mate(page).evaluate((button) => {
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Input"]')!;
+    button.addEventListener('keydown', () => input.focus(), { once: true });
+  });
+  await page.keyboard.press('Space');
+  await expect(dialog).toBeVisible();
+  await expect(pageInput).toBeFocused();
   await page.keyboard.press('k');
   await expect(page.locator('body')).toHaveAttribute('data-shortcut', 'k');
 });

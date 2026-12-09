@@ -10,7 +10,7 @@ interface FolderPage {
 interface ProviderModels {
   providerId: number;
   providerType: string;
-  models: { id: number; priority: number; userProviderId: number | null }[];
+  models: { id: number; model: string; priority: number; userProviderId?: number | null }[];
 }
 
 interface UserSettings {
@@ -44,30 +44,52 @@ export async function getSaveFolders(userId: string): Promise<SaveFolder[]> {
   }
 }
 
-export async function getSaveProviders(): Promise<SaveProvider[]> {
-  const [providers, settings] = await Promise.all([
-    apiRequest<ProviderModels[]>('/api/ai/providers/models', { query: { isMine: true } }),
-    apiRequest<UserSettings>('/api/users/me/settings').catch(() => undefined),
-  ]);
-  const available = providers.flatMap(({ providerId, providerType, models }) => {
-    const model = [...models]
-      .sort((left, right) => left.priority - right.priority)
-      .find((entry) => entry.userProviderId != null);
-    if (model?.userProviderId == null) return [];
+function getAiProviderSettings({ ignoreSettingsError = false } = {}) {
+  const providers = apiRequest<ProviderModels[]>('/api/ai/providers/models', {
+    query: { isMine: true },
+  });
+  const settings = apiRequest<UserSettings>('/api/users/me/settings');
+  return Promise.all([providers, ignoreSettingsError ? settings.catch(() => undefined) : settings]);
+}
+
+function getCompatibleProviders(providers: ProviderModels[]) {
+  return providers.flatMap(({ providerId, providerType, models }) => {
+    const compatible = models
+      .filter(({ userProviderId }) => userProviderId != null)
+      .sort((left, right) => left.priority - right.priority);
+    if (!compatible.length) return [];
     return [
       {
         providerId,
-        provider: {
-          key: providerType,
-          label: providerLabels.get(providerType) ?? providerType,
-          kind: getProviderKind(providerType),
-          userProviderId: model.userProviderId,
-          modelId: model.id,
-        },
+        providerType,
+        label: providerLabels.get(providerType) ?? providerType,
+        models: compatible,
       },
     ];
   });
+}
+
+export async function getSaveProviders(): Promise<SaveProvider[]> {
+  const [providers, settings] = await getAiProviderSettings({ ignoreSettingsError: true });
   const defaultProviderId = settings?.ai?.defaultProvider?.id;
+  const available = getCompatibleProviders(providers).flatMap(
+    ({ providerId, providerType, label, models }) => {
+      const model = models[0];
+      if (model?.userProviderId == null) return [];
+      return [
+        {
+          providerId,
+          provider: {
+            key: providerType,
+            label,
+            kind: getProviderKind(providerType),
+            userProviderId: model.userProviderId,
+            modelId: model.id,
+          },
+        },
+      ];
+    },
+  );
   const defaultIndex =
     defaultProviderId == null
       ? 0
@@ -79,6 +101,32 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
     ...provider,
     isDefault: index === defaultIndex,
   }));
+}
+
+export async function getAiDefault() {
+  const [response, settings] = await getAiProviderSettings();
+  const defaultProvider = settings?.ai?.defaultProvider;
+  if (
+    !defaultProvider ||
+    (defaultProvider.id != null && !Number.isSafeInteger(defaultProvider.id))
+  ) {
+    throw new Error('Invalid AI settings response');
+  }
+  if (response.some(({ models }) => models.some(({ model }) => typeof model !== 'string'))) {
+    throw new Error('Invalid AI model response');
+  }
+  const providers = getCompatibleProviders(response).map(({ models, ...provider }) => ({
+    ...provider,
+    models: models.map(({ id, model }) => ({ id, model })),
+  }));
+  return { providers, providerId: defaultProvider.id ?? null };
+}
+
+export async function updateAiDefault(providerId: number, modelId: number): Promise<void> {
+  await apiRequest('/api/users/me/settings', {
+    method: 'PATCH',
+    body: { defaultProviderId: providerId, defaultModelId: modelId },
+  });
 }
 
 export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: number }> {
