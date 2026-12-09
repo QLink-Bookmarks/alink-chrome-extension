@@ -645,7 +645,7 @@ test('uses the primary token in each accent and keeps read-only rows locked', as
   await titleInput(page).fill('테마 확인');
   for (const accent of ['gray', 'pink', 'blue']) {
     await service.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {

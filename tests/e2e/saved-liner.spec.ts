@@ -184,7 +184,7 @@ test('positions both sizes on all rails and preserves the shared label and count
 
   for (const accent of ['gray', 'pink', 'blue']) {
     await background.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {

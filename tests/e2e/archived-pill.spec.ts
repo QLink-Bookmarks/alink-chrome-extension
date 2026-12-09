@@ -851,7 +851,7 @@ for (const accent of ['gray', 'pink', 'blue']) {
     await (
       await worker(context)
     ).evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
       accent,
     );
     await page.emulateMedia({ reducedMotion: 'reduce' });

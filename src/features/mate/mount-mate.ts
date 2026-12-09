@@ -1,4 +1,4 @@
-import { animations } from '../../../public/mates/characters/a-pink/32/manifest.json';
+import { animations } from '../../../public/mates/characters/linky-pink/32/sprite.json';
 import type { MateManifest } from '@/lib/mates/manifest';
 import type { MateAssets } from './assets';
 import mateCss from './mate.css?inline';

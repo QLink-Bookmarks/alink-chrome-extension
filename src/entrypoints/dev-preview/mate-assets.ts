@@ -27,7 +27,7 @@ async function loadImage(path: string) {
 export async function loadMateCatalog(signal: AbortSignal) {
   const [catalog, icons, overlay] = await Promise.all([
     readAsset('catalog.json', signal),
-    readAsset('icons/manifest.json', signal),
+    readAsset('icons/icons.json', signal),
     readAsset('icons/overlay_manifest.json', signal),
   ]);
   return {
@@ -47,7 +47,7 @@ export async function loadMateAssets(
 ) {
   const directory = `${character.path}/${size}`;
   const manifest = readMateManifest(
-    await readAsset(`${directory}/manifest.json`, signal),
+    await readAsset(`${directory}/sprite.json`, signal),
     character.id,
     size,
   );

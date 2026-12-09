@@ -12,11 +12,11 @@ test('previews every character, state, scale, icon and badge composition', async
   await expect(character.locator('option')).toHaveCount(14);
   await expect(character.getByRole('option', { name: '주니', exact: true })).toHaveAttribute(
     'value',
-    'jun',
+    'juni',
   );
   await expect(character.getByRole('option', { name: '미니', exact: true })).toHaveAttribute(
     'value',
-    'min',
+    'mini',
   );
   const ids = await character
     .locator('option')
@@ -138,12 +138,12 @@ test('reports a blocked atlas in the affected character and keeps other sections
   context,
   extensionId,
 }) => {
-  await context.route('**/characters/a-pink/32/atlas.png', (route) => route.abort());
+  await context.route('**/characters/linky-pink/32/atlas.png', (route) => route.abort());
   await page.goto(previewUrl(extensionId));
   await expect(page.getByRole('alert')).toHaveText('링키 분홍 스프라이트를 불러오지 못했습니다.');
   await expect(page.getByRole('region', { name: '버튼' })).toBeVisible();
   await page.getByRole('textbox', { name: 'md 빈 값' }).fill('입력 유지');
-  await page.getByLabel('캐릭터').selectOption('a-blue');
+  await page.getByLabel('캐릭터').selectOption('linky-blue');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '메이트 상태' }).locator('figure')).toHaveCount(13);
   await expect(page.getByRole('textbox', { name: 'md 빈 값' })).toHaveValue('입력 유지');

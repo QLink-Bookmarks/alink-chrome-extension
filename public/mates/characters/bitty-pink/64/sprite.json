@@ -1,0 +1,566 @@
+{
+  "schemaVersion": 1,
+  "id": "bitty-pink",
+  "displayName": "비티 분홍",
+  "family": "bitty",
+  "accent": "pink",
+  "frameSize": 64,
+  "atlas": "atlas.png",
+  "atlasColumns": 6,
+  "atlasRows": 6,
+  "frameCount": 36,
+  "anchor": {
+    "x": 32.0,
+    "y": 58.0
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 58, 58]
+    },
+    {
+      "index": 1,
+      "x": 64,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 58, 58]
+    },
+    {
+      "index": 2,
+      "x": 128,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 59, 58]
+    },
+    {
+      "index": 3,
+      "x": 192,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 59, 58]
+    },
+    {
+      "index": 4,
+      "x": 256,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 58, 58]
+    },
+    {
+      "index": 5,
+      "x": 320,
+      "y": 0,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [4, 8, 59, 58]
+    },
+    {
+      "index": 6,
+      "x": 0,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [4, 8, 59, 58]
+    },
+    {
+      "index": 7,
+      "x": 64,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 8, 59, 58]
+    },
+    {
+      "index": 8,
+      "x": 128,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [7, 10, 57, 59]
+    },
+    {
+      "index": 9,
+      "x": 192,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 7, 59, 56]
+    },
+    {
+      "index": 10,
+      "x": 256,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 4, 58, 51]
+    },
+    {
+      "index": 11,
+      "x": 320,
+      "y": 64,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 5, 58, 55]
+    },
+    {
+      "index": 12,
+      "x": 0,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [7, 10, 57, 59]
+    },
+    {
+      "index": 13,
+      "x": 64,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 58, 58]
+    },
+    {
+      "index": 14,
+      "x": 128,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 59, 58]
+    },
+    {
+      "index": 15,
+      "x": 192,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 8, 59, 58]
+    },
+    {
+      "index": 16,
+      "x": 256,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [4, 8, 60, 58]
+    },
+    {
+      "index": 17,
+      "x": 320,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 57, 58]
+    },
+    {
+      "index": 18,
+      "x": 0,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 9, 57, 58]
+    },
+    {
+      "index": 19,
+      "x": 64,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 9, 55, 58]
+    },
+    {
+      "index": 20,
+      "x": 128,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 9, 55, 58]
+    },
+    {
+      "index": 21,
+      "x": 192,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 9, 59, 58]
+    },
+    {
+      "index": 22,
+      "x": 256,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 57, 58]
+    },
+    {
+      "index": 23,
+      "x": 320,
+      "y": 192,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 9, 59, 58]
+    },
+    {
+      "index": 24,
+      "x": 0,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 8, 57, 58]
+    },
+    {
+      "index": 25,
+      "x": 64,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [7, 7, 59, 58]
+    },
+    {
+      "index": 26,
+      "x": 128,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 8, 59, 58]
+    },
+    {
+      "index": 27,
+      "x": 192,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 4, 59, 53]
+    },
+    {
+      "index": 28,
+      "x": 256,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [4, 2, 57, 53]
+    },
+    {
+      "index": 29,
+      "x": 320,
+      "y": 256,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [6, 3, 61, 53]
+    },
+    {
+      "index": 30,
+      "x": 0,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 56, 58]
+    },
+    {
+      "index": 31,
+      "x": 64,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 56, 58]
+    },
+    {
+      "index": 32,
+      "x": 128,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 57, 58]
+    },
+    {
+      "index": 33,
+      "x": 192,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [8, 8, 56, 58]
+    },
+    {
+      "index": 34,
+      "x": 256,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 8, 59, 58]
+    },
+    {
+      "index": 35,
+      "x": 320,
+      "y": 320,
+      "width": 64,
+      "height": 64,
+      "visibleBounds": [5, 8, 59, 58]
+    }
+  ],
+  "animations": {
+    "standing": {
+      "durationsMs": [0],
+      "mode": "static",
+      "priority": 0,
+      "label": "기본 서 있기",
+      "description": "상태 배지와 소품 없이 서 있는 기본 포즈. 고유 핑크 북마크나 리본은 유지한다.",
+      "holdLast": true,
+      "timerPolicy": "stopped",
+      "frames": [0],
+      "frameCount": 1,
+      "totalDurationMs": 0,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/standing.png",
+      "frameFiles": ["frames/standing/000.png"]
+    },
+    "blink": {
+      "durationsMs": [70, 110, 70],
+      "mode": "once-return",
+      "priority": 10,
+      "label": "눈 깜박이기",
+      "description": "반쯤 감긴 눈, 완전히 감긴 눈, 뜬눈의 3개 프레임을 순서대로 한 번 재생한다.",
+      "returnTo": "current_base",
+      "entryCondition": "페이지가 보이고 기본 몸 포즈가 standing이며 호버·관리 창·저장 작업·더 높은 우선순위 동작이 없을 때 10–20초 간격",
+      "intervalRangeMs": [10000, 20000],
+      "timingBasis": "recommended-default",
+      "frames": [1, 2, 3],
+      "frameCount": 3,
+      "totalDurationMs": 250,
+      "loop": false,
+      "strip": "strips/blink.png",
+      "frameFiles": ["frames/blink/000.png", "frames/blink/001.png", "frames/blink/002.png"]
+    },
+    "active": {
+      "durationsMs": [90, 100, 120, 170],
+      "mode": "once-hold",
+      "priority": 50,
+      "label": "선택 · 관리 창 열림",
+      "description": "관리 창을 열 때 한 번 안내 동작을 재생하고 마지막 포즈를 유지한다.",
+      "holdLast": true,
+      "entryCondition": "메이트 관리 창이 열림",
+      "exitCondition": "관리 창 닫힘 또는 더 높은 우선순위 작업 시작",
+      "timerPolicy": "stop-after-last-frame",
+      "timingBasis": "recommended-default",
+      "frames": [4, 5, 6, 7],
+      "frameCount": 4,
+      "totalDurationMs": 480,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/active.png",
+      "frameFiles": [
+        "frames/active/000.png",
+        "frames/active/001.png",
+        "frames/active/002.png",
+        "frames/active/003.png"
+      ]
+    },
+    "archive_success": {
+      "durationsMs": [80, 90, 110, 100, 140, 220],
+      "mode": "once-return",
+      "priority": 60,
+      "label": "저장 성공",
+      "description": "실제 저장 성공 응답 후 준비하며 웅크림, 이륙, 정점, 내려오기, 착지, 기본 자세로 정렬의 6개 프레임을 전체 740 ms 동안 한 번 재생한다.",
+      "returnTo": "current_base",
+      "entryCondition": "가장 최근 저장 요청의 성공 응답",
+      "suppressOnInitialStateLoad": true,
+      "maxDeferredAgeMs": 1200,
+      "timingBasis": "package-default-total-740ms",
+      "frames": [8, 9, 10, 11, 12, 13],
+      "frameCount": 6,
+      "totalDurationMs": 740,
+      "loop": false,
+      "strip": "strips/archive_success.png",
+      "frameFiles": [
+        "frames/archive_success/000.png",
+        "frames/archive_success/001.png",
+        "frames/archive_success/002.png",
+        "frames/archive_success/003.png",
+        "frames/archive_success/004.png",
+        "frames/archive_success/005.png"
+      ]
+    },
+    "archived_no_folder": {
+      "durationsMs": [0],
+      "mode": "static",
+      "priority": 0,
+      "label": "저장됨 · 폴더 미지정",
+      "description": "폴더가 지정되지 않은 저장 링크를 표현하는 만족스러운 정지 포즈. 경고나 실패로 표현하지 않는다.",
+      "holdLast": true,
+      "timerPolicy": "stopped",
+      "frames": [14],
+      "frameCount": 1,
+      "totalDurationMs": 0,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/archived_no_folder.png",
+      "frameFiles": ["frames/archived_no_folder/000.png"]
+    },
+    "archived_folder": {
+      "durationsMs": [0],
+      "mode": "static",
+      "priority": 0,
+      "label": "저장됨 · 폴더 지정",
+      "description": "외부 HTML 레이어의 우측 폴더 정보를 가리키는 정지 포즈.",
+      "holdLast": true,
+      "timerPolicy": "stopped",
+      "frames": [15],
+      "frameCount": 1,
+      "totalDurationMs": 0,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/archived_folder.png",
+      "frameFiles": ["frames/archived_folder/000.png"]
+    },
+    "action_available": {
+      "durationsMs": [0],
+      "mode": "static",
+      "priority": 0,
+      "label": "액션 있음",
+      "description": "액션을 안내하는 정지 제스처. 저장과 폴더 정보는 함께 유지한다.",
+      "holdLast": true,
+      "timerPolicy": "stopped",
+      "frames": [16],
+      "frameCount": 1,
+      "totalDurationMs": 0,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/action_available.png",
+      "frameFiles": ["frames/action_available/000.png"]
+    },
+    "saving": {
+      "durationsMs": [160, 160, 160, 160],
+      "mode": "loop",
+      "priority": 80,
+      "label": "저장 처리 중",
+      "description": "실제 요청 처리 중에만 작업 동작을 반복한다. 저장 결과가 오면 현재 루프를 즉시 끝낸다.",
+      "entryCondition": "저장 요청 처리 중",
+      "exitCondition": "성공 또는 실패 응답, 취소",
+      "timingBasis": "recommended-default",
+      "frames": [17, 18, 19, 20],
+      "frameCount": 4,
+      "totalDurationMs": 640,
+      "loop": true,
+      "returnTo": null,
+      "strip": "strips/saving.png",
+      "frameFiles": [
+        "frames/saving/000.png",
+        "frames/saving/001.png",
+        "frames/saving/002.png",
+        "frames/saving/003.png"
+      ]
+    },
+    "hover": {
+      "durationsMs": [80, 100, 140],
+      "mode": "once-hold",
+      "priority": 30,
+      "label": "마우스 호버",
+      "description": "호버 진입 시 한 번 반응한 뒤 마지막 포즈를 유지한다.",
+      "holdLast": true,
+      "entryCondition": "메이트 위로 포인터 진입",
+      "exitCondition": "포인터 이탈 또는 더 높은 우선순위 작업 시작",
+      "timerPolicy": "stop-after-last-frame",
+      "timingBasis": "recommended-default",
+      "frames": [21, 22, 23],
+      "frameCount": 3,
+      "totalDurationMs": 320,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/hover.png",
+      "frameFiles": ["frames/hover/000.png", "frames/hover/001.png", "frames/hover/002.png"]
+    },
+    "error": {
+      "durationsMs": [100, 140, 360],
+      "mode": "once-return",
+      "priority": 70,
+      "label": "오류 피드백",
+      "description": "가장 최근 요청의 실패에 한 번 반응한다. 기존 저장 정보와 외부 오류 설명은 동작 종료 후에도 유지한다.",
+      "returnTo": "current_base",
+      "entryCondition": "가장 최근 요청의 실패 응답",
+      "timingBasis": "recommended-default",
+      "frames": [24, 25, 26],
+      "frameCount": 3,
+      "totalDurationMs": 600,
+      "loop": false,
+      "strip": "strips/error.png",
+      "frameFiles": ["frames/error/000.png", "frames/error/001.png", "frames/error/002.png"]
+    },
+    "dragging": {
+      "durationsMs": [100, 100, 100],
+      "mode": "loop",
+      "priority": 90,
+      "label": "드래그 중",
+      "description": "실제로 잡아 끄는 동안만 들린 몸과 팔다리의 흔들림을 반복한다.",
+      "entryCondition": "메이트 드래그 시작",
+      "exitCondition": "놓기 또는 드래그 취소",
+      "timingBasis": "recommended-default",
+      "frames": [27, 28, 29],
+      "frameCount": 3,
+      "totalDurationMs": 300,
+      "loop": true,
+      "returnTo": null,
+      "strip": "strips/dragging.png",
+      "frameFiles": [
+        "frames/dragging/000.png",
+        "frames/dragging/001.png",
+        "frames/dragging/002.png"
+      ]
+    },
+    "sleep": {
+      "durationsMs": [160, 200, 240],
+      "mode": "once-hold",
+      "priority": 20,
+      "label": "잠들기 · 휴식",
+      "description": "페이지 입력이 120초 동안 없고 다른 동작이 없으면 한 번 잠든 뒤 마지막 포즈에서 정지한다. 호흡 루프는 사용하지 않는다.",
+      "holdLast": true,
+      "idleThresholdMs": 120000,
+      "entryConditions": [
+        "페이지가 보임",
+        "마지막 실제 페이지 입력 이후 120초 이상",
+        "메이트 위에 포인터가 없음",
+        "관리 창이 닫힘",
+        "저장 작업이 없음",
+        "드래그와 일시 피드백이 없음"
+      ],
+      "exitCondition": "실제 페이지 입력 또는 메이트 조작",
+      "breathingLoop": false,
+      "timerPolicy": "stop-after-last-frame",
+      "timingBasis": "package-default-entry-600ms-idle-threshold-and-hold",
+      "frames": [30, 31, 32],
+      "frameCount": 3,
+      "totalDurationMs": 600,
+      "loop": false,
+      "returnTo": null,
+      "strip": "strips/sleep.png",
+      "frameFiles": ["frames/sleep/000.png", "frames/sleep/001.png", "frames/sleep/002.png"]
+    },
+    "wake": {
+      "durationsMs": [100, 140, 260],
+      "mode": "once-return",
+      "priority": 40,
+      "label": "잠에서 깨기",
+      "description": "잠든 상태에서 실제 활동이 발생하면 3개 프레임을 전체 500 ms 동안 한 번 재생한다. 저장이나 드래그 입력을 지연시키지 않는다.",
+      "returnTo": "current_base",
+      "entryCondition": "sleep 상태에서 실제 활동 발생",
+      "interruptible": true,
+      "timingBasis": "package-default-total-500ms",
+      "frames": [33, 34, 35],
+      "frameCount": 3,
+      "totalDurationMs": 500,
+      "loop": false,
+      "strip": "strips/wake.png",
+      "frameFiles": ["frames/wake/000.png", "frames/wake/001.png", "frames/wake/002.png"]
+    }
+  },
+  "metadata": {
+    "alpha": "RGBA source alpha retained",
+    "resampling": "nearest-neighbour",
+    "reminderIncluded": false
+  }
+}

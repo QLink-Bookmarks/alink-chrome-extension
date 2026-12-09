@@ -184,22 +184,22 @@ suspended는 표시 여부를 결정하는 상위 조건이다. 화면에 보이
 
 캐릭터 ID는 아래 하이픈 표기를 그대로 사용한다. 상태 ID는 앞 표의 밑줄 표기를 유지한다. 경로는 ZIP을 푼 폴더를 기준으로 한다.
 
-| 캐릭터 ID     | 캐릭터·색상     | 에셋 폴더                 |
-| ------------- | --------------- | ------------------------- |
-| a-pink        | A · 분홍        | characters/a-pink/        |
-| a-blue        | A · 파랑        | characters/a-blue/        |
-| a-gray        | A · 회색        | characters/a-gray/        |
-| book-pink     | 책 · 분홍       | characters/book-pink/     |
-| book-blue     | 책 · 파랑       | characters/book-blue/     |
-| book-gray     | 책 · 회색       | characters/book-gray/     |
-| computer-pink | 컴퓨터 · 분홍   | characters/computer-pink/ |
-| computer-blue | 컴퓨터 · 파랑   | characters/computer-blue/ |
-| computer-gray | 컴퓨터 · 회색   | characters/computer-gray/ |
-| hedgehog-pink | 고슴도치 · 분홍 | characters/hedgehog-pink/ |
-| hedgehog-blue | 고슴도치 · 파랑 | characters/hedgehog-blue/ |
-| hedgehog-gray | 고슴도치 · 회색 | characters/hedgehog-gray/ |
-| jun           | 준              | characters/jun/           |
-| min           | 민              | characters/min/           |
+| 캐릭터 ID  | 캐릭터·색상     | 에셋 폴더              |
+| ---------- | --------------- | ---------------------- |
+| linky-pink | A · 분홍        | characters/linky-pink/ |
+| linky-blue | A · 파랑        | characters/linky-blue/ |
+| linky-gray | A · 회색        | characters/linky-gray/ |
+| booky-pink | 책 · 분홍       | characters/booky-pink/ |
+| booky-blue | 책 · 파랑       | characters/booky-blue/ |
+| booky-gray | 책 · 회색       | characters/booky-gray/ |
+| bitty-pink | 컴퓨터 · 분홍   | characters/bitty-pink/ |
+| bitty-blue | 컴퓨터 · 파랑   | characters/bitty-blue/ |
+| bitty-gray | 컴퓨터 · 회색   | characters/bitty-gray/ |
+| hogi-pink  | 고슴도치 · 분홍 | characters/hogi-pink/  |
+| hogi-blue  | 고슴도치 · 파랑 | characters/hogi-blue/  |
+| hogi-gray  | 고슴도치 · 회색 | characters/hogi-gray/  |
+| juni       | 준              | characters/juni/       |
+| mini       | 민              | characters/mini/       |
 
 아래 경로의 `<id>`는 위 캐릭터 ID, `<size>`는 몸 크기 32 또는 64, `<stage>`는 합성 크기 48 또는 96, `<state>`는 상태 ID로 바꿔 읽는다. `<icon>`은 공용 아이콘 ID다.
 
@@ -332,7 +332,7 @@ state_overrides.json은 패키저의 --states 입력으로 사용한다. 각 상
 {
   "stage": { "width": 96, "height": 96 },
   "body": {
-    "src": "characters/a-pink/64/frames/active/000.png",
+    "src": "characters/linky-pink/64/frames/active/000.png",
     "x": 4,
     "y": 28,
     "width": 64,

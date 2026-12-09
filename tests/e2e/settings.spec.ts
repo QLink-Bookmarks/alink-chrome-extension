@@ -370,7 +370,7 @@ test('keeps controls and sidebar icons legible without shadows across themes and
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const accent of ['gray', 'pink', 'blue'] as const) {
       await background.evaluate(
-        ({ key, accent }) => chrome.storage.sync.set({ [key]: `a-${accent}` }),
+        ({ key, accent }) => chrome.storage.sync.set({ [key]: `linky-${accent}` }),
         { key: settingsKeys.character, accent },
       );
       await expect(page.locator('html')).toHaveAttribute('data-accent', accent);

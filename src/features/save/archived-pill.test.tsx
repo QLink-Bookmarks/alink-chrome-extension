@@ -28,7 +28,7 @@ vi.mock('wxt/browser', () => ({
 
 vi.mock('@/features/mate/assets', () => ({
   loadMateAssets: vi.fn(async () => ({})),
-  readMateSettings: () => ({ visible: true, character: 'jun', size: 32 }),
+  readMateSettings: () => ({ visible: true, character: 'juni', size: 32 }),
 }));
 
 vi.mock('@/lib/shadow-root', () => ({

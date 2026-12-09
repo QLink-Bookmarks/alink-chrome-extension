@@ -33,7 +33,7 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
     await expect(stage(tab)).toHaveAttribute('data-kind', 'sprite');
   }
   await popup.goto(popupUrl(extensionId));
-  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /min\/32\/atlas/);
+  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /mini\/32\/atlas/);
   await page.bringToFront();
   await page.getByRole('textbox', { name: 'Text' }).focus();
   await page.keyboard.press('Tab');
@@ -93,9 +93,14 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   await page.reload();
   await expect.poll(() => mate(page).boundingBox()).toEqual(docked);
 
-  await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.character': 'a-blue' }));
-  await expect(popup.locator('.popup-portrait')).toHaveCSS('background-image', /a-blue\/32\/atlas/);
-  await expect(mate(page)).toHaveCSS('background-image', /a-blue\/64\/atlas/);
+  await service.evaluate(() =>
+    chrome.storage.sync.set({ 'settings.mate.character': 'linky-blue' }),
+  );
+  await expect(popup.locator('.popup-portrait')).toHaveCSS(
+    'background-image',
+    /linky-blue\/32\/atlas/,
+  );
+  await expect(mate(page)).toHaveCSS('background-image', /linky-blue\/64\/atlas/);
   await expect(stage(page)).toHaveCSS('left', '8px');
 
   await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.character': 'circle' }));

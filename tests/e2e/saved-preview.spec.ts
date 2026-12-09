@@ -1292,7 +1292,7 @@ test('preserves text contrast and a shadow-free surface across themes and accent
   const background = await worker(context);
   for (const accent of ['gray', 'pink', 'blue']) {
     await background.evaluate(
-      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `a-${accent}` }),
+      (accent) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${accent}` }),
       accent,
     );
     for (const theme of ['light', 'dark'] as const) {

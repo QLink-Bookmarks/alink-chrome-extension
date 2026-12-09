@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import sprite from '../../../public/mates/characters/a-pink/32/manifest.json';
+import sprite from '../../../public/mates/characters/linky-pink/32/sprite.json';
 import { readMateManifest } from '@/lib/mates/manifest';
 import { createMateMotion, playMatePreview, selectHeadImage } from './motion';
 
@@ -7,7 +7,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'perf
 afterEach(() => vi.useRealTimers());
 
 test('the settings preview uses two manifest saving cycles and holds the final sleep pose for two seconds', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const render = vi.fn();
   const finish = vi.fn();
   const motion = createMateMotion(manifest, false, render, vi.fn());
@@ -39,7 +39,7 @@ test('the settings preview uses two manifest saving cycles and holds the final s
 });
 
 test('uses the supplied frame sequence, durations, blink interval and sleep threshold', () => {
-  const manifest = readMateManifest(structuredClone(sprite), 'a-pink', 32);
+  const manifest = readMateManifest(structuredClone(sprite), 'linky-pink', 32);
   Object.assign(manifest.animations.blink!, {
     intervalRangeMs: [100, 100],
     frames: [3, 2],
@@ -63,19 +63,19 @@ test('uses the supplied frame sequence, durations, blink interval and sleep thre
 });
 
 test('sprite changes and blink frames do not reset the idle deadline', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const render = vi.fn();
   const motion = createMateMotion(manifest, false, render, vi.fn());
   motion.setPaused(false);
   vi.advanceTimersByTime(119_000);
-  motion.setManifest(readMateManifest(sprite, 'a-pink', 32));
+  motion.setManifest(readMateManifest(sprite, 'linky-pink', 32));
   vi.advanceTimersByTime(1_000);
   expect(render).toHaveBeenLastCalledWith('sleep', 30);
   motion.dispose();
 });
 
 test('going straight from a sleeping press to a drag skips waking', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const render = vi.fn();
   const motion = createMateMotion(manifest, false, render, vi.fn());
   motion.setPaused(false);
@@ -91,7 +91,7 @@ test('going straight from a sleeping press to a drag skips waking', () => {
 });
 
 test('wakes on queued input even when the motion preference changes before it runs', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const render = vi.fn();
   const motion = createMateMotion(manifest, true, render, vi.fn());
   motion.setPaused(false);
@@ -116,7 +116,7 @@ test('selects exactly one head image in priority order', () => {
 });
 
 test('plays saving over active, retains the chain during drag, and returns from error to active', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const saving = manifest.animations.saving!;
   const error = manifest.animations.error!;
   const render = vi.fn();
@@ -152,7 +152,7 @@ test('plays saving over active, retains the chain during drag, and returns from 
 });
 
 test('shows the new badge at the start of success and finishes in the latest saved pose', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const success = manifest.animations.archive_success!;
   const render = vi.fn();
   const head = vi.fn();
@@ -176,7 +176,7 @@ test('shows the new badge at the start of success and finishes in the latest sav
 });
 
 test('uses static saving and success poses and times the error badge in reduced motion', () => {
-  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const manifest = readMateManifest(sprite, 'linky-pink', 32);
   const render = vi.fn();
   const head = vi.fn();
   const motion = createMateMotion(manifest, true, render, head);

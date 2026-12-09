@@ -8,9 +8,9 @@ import {
   type Page,
   type Worker,
 } from '@playwright/test';
-import smallSprite from '../../public/mates/characters/min/32/manifest.json' with { type: 'json' };
-import largeSprite from '../../public/mates/characters/min/64/manifest.json' with { type: 'json' };
-import icons from '../../public/mates/icons/manifest.json' with { type: 'json' };
+import smallSprite from '../../public/mates/characters/mini/32/sprite.json' with { type: 'json' };
+import largeSprite from '../../public/mates/characters/mini/64/sprite.json' with { type: 'json' };
+import icons from '../../public/mates/icons/icons.json' with { type: 'json' };
 import { expect, test } from './extension';
 import { mockOrigin, startMockApi } from './support/mock-api';
 
@@ -221,7 +221,7 @@ test('starts standing at the right rail and only the body receives pointer input
   expect(await stage(page).boundingBox()).toEqual({ x: 944, y: 524, width: 48, height: 48 });
   await expect(stage(page)).toHaveAttribute('data-state', 'standing');
   await expect(mate(page)).toHaveCSS('width', '32px');
-  await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
+  await expect(mate(page)).toHaveCSS('background-image', /mini\/32\/atlas\.png/);
   await expect(mate(page)).toHaveCSS('image-rendering', 'pixelated');
   const { x, y } = (await stage(page).boundingBox())!;
   await page.mouse.click(x + 16, y + 8);
@@ -442,10 +442,10 @@ test('applies settings in place, detaches when turned off, and preserves page la
   await writeSetting(worker, 'sync', { 'settings.mate.visible': true });
   await expect.poll(() => stage(page).boundingBox()).toEqual(initial);
   await writeSetting(worker, 'sync', {
-    'settings.mate.character': 'jun',
+    'settings.mate.character': 'juni',
     'settings.mate.size': 64,
   });
-  await expect(mate(page)).toHaveCSS('background-image', /jun\/64\/atlas\.png/);
+  await expect(mate(page)).toHaveCSS('background-image', /juni\/64\/atlas\.png/);
   expect(await stage(page).boundingBox()).toEqual({ x: 896, y: 476, width: 96, height: 96 });
   await mate(page).hover();
   await expect(rays(page)).toHaveCSS('background-image', /hover-rays-blue\.png/);
@@ -456,7 +456,7 @@ test('keeps the previous sprite after a failed switch and leaves a new page unto
 }, testInfo) => {
   const extension = testInfo.outputPath('extension-with-missing-atlas');
   await cp(resolve(`.output/chrome-mv3-${build}`), extension, { recursive: true });
-  await rm(resolve(extension, 'mates/characters/a-blue/32/atlas.png'));
+  await rm(resolve(extension, 'mates/characters/linky-blue/32/atlas.png'));
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
@@ -471,9 +471,9 @@ test('keeps the previous sprite after a failed switch and leaves a new page unto
         predicate: (message) => message.text() === 'ALink Mate: could not load sprite assets.',
       });
     const switchWarning = waitingForWarning();
-    await writeSetting(worker, 'sync', { 'settings.mate.character': 'a-blue' });
+    await writeSetting(worker, 'sync', { 'settings.mate.character': 'linky-blue' });
     await switchWarning;
-    await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
+    await expect(mate(page)).toHaveCSS('background-image', /mini\/32\/atlas\.png/);
     const loadWarning = waitingForWarning();
     await page.reload();
     await loadWarning;

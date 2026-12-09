@@ -257,7 +257,7 @@ test('keeps the rail and its labels readable across themes and mate accents', as
           chrome.storage.sync.set({
             'settings.mate.character': character,
           }),
-        `a-${accent}`,
+        `linky-${accent}`,
       );
       await visit(page);
       await page.evaluate(() => {

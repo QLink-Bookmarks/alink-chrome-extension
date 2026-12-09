@@ -21,7 +21,7 @@ function MatePickerTile({
   const label = useId();
   const [currentFamily, color = 'pink'] = character.split('-');
   const selected = currentFamily === family;
-  const hasColors = family !== 'jun' && family !== 'min' && family !== 'circle';
+  const hasColors = family !== 'juni' && family !== 'mini' && family !== 'circle';
   const next = hasColors ? `${family}-${color}` : family;
   const assets = useMateStageAssets(
     selected ? character : hasColors ? `${family}-pink` : family,

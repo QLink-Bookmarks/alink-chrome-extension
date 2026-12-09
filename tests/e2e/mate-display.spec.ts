@@ -303,7 +303,7 @@ test('uses the default mate and display when the stored settings are invalid', a
   });
   await page.goto(fixture);
   await expect(mate(page)).toBeVisible();
-  await expect(mate(page)).toHaveCSS('background-image', /min\/32\/atlas\.png/);
+  await expect(mate(page)).toHaveCSS('background-image', /mini\/32\/atlas\.png/);
 });
 
 for (const entry of ['save-page', 'save-link-under-cursor', 'menu-link', 'search-links'] as const) {
@@ -442,7 +442,7 @@ test('opens the popup for save and search when a summoned sprite cannot load', a
 }, testInfo) => {
   const extension = testInfo.outputPath('extension-with-missing-atlas');
   await cp(resolve(`.output/chrome-mv3-${build}`), extension, { recursive: true });
-  await rm(resolve(extension, 'mates/characters/a-blue/32/atlas.png'));
+  await rm(resolve(extension, 'mates/characters/linky-blue/32/atlas.png'));
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
@@ -454,7 +454,7 @@ test('opens the popup for save and search when a summoned sprite cannot load', a
     await signIn(context, extensionId);
     await writeSettings(context, {
       [settingsKeys.display]: 'summoned',
-      [settingsKeys.character]: 'a-blue',
+      [settingsKeys.character]: 'linky-blue',
     });
     const popup = await inspectPopup(context, extensionId);
     await page.goto(fixture);
@@ -477,7 +477,7 @@ test('opens the popup for save and search when a summoned sprite cannot load', a
     await expect.poll(popup.count).toBe(0);
 
     expect(await send(page, 'mate/ping')).toEqual({ mounted: false, reason: 'summoned' });
-    await writeSettings(context, { [settingsKeys.character]: 'a-pink' });
+    await writeSettings(context, { [settingsKeys.character]: 'linky-pink' });
     expect(await send(page, 'mate/ping')).toEqual({ mounted: false, reason: 'summoned' });
     expect(await send(page, 'mate/summon')).toEqual({ shown: true });
     await expect(mate(page)).toBeVisible();
