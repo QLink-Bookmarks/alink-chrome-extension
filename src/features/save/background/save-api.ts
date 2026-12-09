@@ -104,7 +104,13 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
 }
 
 export async function getAiDefault() {
-  const [response, settings] = await getAiProviderSettings();
+  const [[response, settings], catalog] = await Promise.all([
+    getAiProviderSettings(),
+    apiRequest<ProviderModels[]>('/api/ai/providers/models', {
+      auth: false,
+      query: { isMine: false },
+    }).catch(() => []),
+  ]);
   const defaultProvider = settings?.ai?.defaultProvider;
   if (
     !defaultProvider ||
@@ -115,10 +121,20 @@ export async function getAiDefault() {
   if (response.some(({ models }) => models.some(({ model }) => typeof model !== 'string'))) {
     throw new Error('Invalid AI model response');
   }
-  const providers = getCompatibleProviders(response).map(({ models, ...provider }) => ({
-    ...provider,
-    models: models.map(({ id, model }) => ({ id, model })),
-  }));
+  const providers = getCompatibleProviders(response).flatMap(({ models: [model], ...provider }) => {
+    if (!model) return [];
+    const catalogProvider = catalog?.find(({ providerId }) => providerId === provider.providerId);
+    return [
+      {
+        ...provider,
+        modelId: model.id,
+        modelNames:
+          catalogProvider?.models
+            .toSorted((left, right) => left.priority - right.priority)
+            .map(({ model }) => model) ?? [],
+      },
+    ];
+  });
   return { providers, providerId: defaultProvider.id ?? null };
 }
 

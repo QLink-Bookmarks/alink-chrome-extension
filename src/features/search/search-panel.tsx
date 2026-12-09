@@ -74,7 +74,7 @@ export function SearchPanel({
   const activeOption =
     active && active.query === resultsQuery && links[active.index] ? active : undefined;
   const activeId = activeOption ? `${listId}-${activeOption.index}` : undefined;
-  const waitingForInput = composing || value.trim() !== query;
+  const waitingForInput = value.trim() !== query;
   const current = query !== '' && !waitingForInput && !results.isPlaceholderData;
   const signedOut = results.error instanceof SearchSignedOutError;
   const firstPageFailed = results.isError && !pages && !signedOut;
@@ -112,10 +112,10 @@ export function SearchPanel({
 
   useEffect(() => {
     const keyword = value.trim();
-    if (!keyword || composing) return;
+    if (!keyword) return;
     const timer = window.setTimeout(() => submitKeyword(keyword), 300);
     return () => window.clearTimeout(timer);
-  }, [composing, value]);
+  }, [value]);
 
   useEffect(() => {
     if (!searching) return;

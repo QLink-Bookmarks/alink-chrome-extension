@@ -109,6 +109,7 @@ test('opens with the page title and default folder, and supports the form keyboa
     dialog(page).getByRole('button', { name: '링크 검색' }),
     dialog(page).getByRole('button', { name: '메이트 설정' }),
     dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
+    dialog(page).getByRole('button', { name: '닫기' }),
     titleInput(page),
   ]) {
     await page.keyboard.press('Tab');
@@ -306,6 +307,7 @@ test('keeps the focused button and draft through failure, prevents duplicate sav
       dialog(page).getByRole('button', { name: '링크 검색' }),
       dialog(page).getByRole('button', { name: '메이트 설정' }),
       dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
+      dialog(page).getByRole('button', { name: '닫기' }),
       busy,
     ]) {
       await page.keyboard.press('Tab');

@@ -1,7 +1,5 @@
-.settings-row.settings-ai-default {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
+.settings-row + .settings-ai-default {
+  border-top: 1px solid hsl(var(--border-soft));
 }
 
 .settings-ai-skeleton {
@@ -11,11 +9,7 @@
 }
 
 .settings-ai-control {
-  display: flex;
-  min-height: 35px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  position: relative;
 }
 
 .settings-ai-trigger {
@@ -40,22 +34,47 @@
   opacity: 0.5;
 }
 
-.settings-ai-trigger span {
+.settings-ai-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.settings-ai-trigger svg {
+.settings-ai-trigger > svg {
   width: 14px;
   height: 14px;
 }
 
+.settings-ai-default .save-provider-logo {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.settings-ai-default .save-provider-logo > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-ai-default .save-provider-logo > svg + svg,
+[data-theme='dark'] .settings-ai-default [data-provider-logo='openai'] > svg:first-child {
+  display: none;
+}
+
+[data-theme='dark'] .settings-ai-default [data-provider-logo='openai'] > svg + svg {
+  display: block;
+}
+
 .settings-ai-options {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% - 4px);
+  right: 0;
   width: 260px;
   max-width: 100%;
   max-height: 280px;
-  margin: 0 0 4px auto;
   padding: 6px;
   overflow: auto;
   border: 1px solid hsl(var(--border));
@@ -65,12 +84,17 @@
 }
 
 .settings-ai-models {
+  padding-bottom: 8px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
 
 .settings-ai-options [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
   font-size: 13px;

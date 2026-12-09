@@ -20,7 +20,7 @@ test.use({ trace: 'off' });
 
 const fixture = `${mockOrigin}/fixture/page/option-rail`;
 const otherHost = fixture.replace('localhost', '127.0.0.1');
-const names = ['링크 검색', '메이트 설정', '이 사이트에서 숨기기'];
+const names = ['링크 검색', '메이트 설정', '이 사이트에서 숨기기', '닫기'];
 const rail = (page: Page) => dialog(page).locator('.option-rail');
 const search = (page: Page) => rail(page).getByRole('button', { name: names[0] });
 const settings = (page: Page) => rail(page).getByRole('button', { name: names[1] });
@@ -201,13 +201,49 @@ test('shows hover and focus labels without sending rail input to the site', asyn
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
+test('centers each horizontal rail tooltip and restores mate focus when closing', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await signIn(context, extensionId);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 420, height: 760 });
+  await position(context, 'right');
+  await visit(page);
+  await mate(page).click();
+  await checkRailGap(page, 'top');
+
+  for (const name of names) {
+    const button = rail(page).getByRole('button', { name });
+    const tooltip = button.locator('.option-rail-label');
+    await button.hover();
+    await expect(tooltip).toBeVisible();
+    const control = (await button.boundingBox())!;
+    const label = (await tooltip.boundingBox())!;
+    expect(label.x + label.width / 2).toBeCloseTo(control.x + control.width / 2);
+  }
+
+  const close = rail(page).getByRole('button', { name: '닫기' });
+  await expect(rail(page).getByRole('button').last()).toHaveAccessibleName('닫기');
+  await close.click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(mate(page)).toBeFocused();
+
+  await mate(page).press('Enter');
+  await expect(dialog(page)).toBeVisible();
+  await close.press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(mate(page)).toBeFocused();
+});
+
 test('omits search before login and routes the search shortcut through the existing entry', async ({
   page,
   context,
 }) => {
   await visit(page);
   await mate(page).click();
-  await expect(rail(page).getByRole('button')).toHaveCount(2);
+  await expect(rail(page).getByRole('button')).toHaveCount(3);
   await expect(settings(page)).toBeVisible();
   await expect(hide(page)).toBeVisible();
   await expect(login(page)).toBeVisible();
@@ -233,7 +269,7 @@ test.describe('initial session check', () => {
     await mate(page).click();
     await expect(dialog(page)).toBeFocused();
     await expect(dialog(page).getByText(checking)).toHaveCount(1);
-    await expect(rail(page).getByRole('button')).toHaveCount(2);
+    await expect(rail(page).getByRole('button')).toHaveCount(3);
     await expect(settings(page)).toBeVisible();
     await expect(hide(page)).toBeVisible();
     await expect(login(page)).toBeVisible();

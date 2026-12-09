@@ -376,10 +376,9 @@ test('keeps input and composition events inside the search and restores page sho
     composed: true,
   });
   await expect(input(page)).not.toHaveAttribute('aria-activedescendant');
-  expect(mockApi.searchRequests).toEqual([]);
   await ime.send('Input.insertText', { text: '한글' });
   await expect(options(page)).toHaveAccessibleName('한글 문서');
-  expect(mockApi.searchRequests.map(({ query }) => query.query)).toEqual(['한글']);
+  expect(mockApi.searchRequests.at(-1)?.query.query).toBe('한글');
   await ime.send('Input.imeSetComposition', { text: '가', selectionStart: 1, selectionEnd: 1 });
   await input(page).dispatchEvent('keydown', {
     key: 'ArrowDown',
@@ -442,6 +441,7 @@ test('paginates in place and retries a failed next page without a failure announ
       opener(page),
       dialog(page).getByRole('button', { name: '메이트 설정' }),
       dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
+      dialog(page).getByRole('button', { name: '닫기' }),
       back(page),
     ]) {
       await page.keyboard.press('Tab');

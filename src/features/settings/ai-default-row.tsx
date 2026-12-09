@@ -5,11 +5,18 @@ import { browser } from 'wxt/browser';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AuthStatus } from '@/features/auth/messages';
+import type { SaveProvider } from '@/features/save/messages';
+import { ProviderLogo } from '@/features/save/provider-logo';
 import type { AiDefaultResult, AiDefaultSelection } from './messages';
 import './ai-default-row.css';
 
 const aiDefaultKey = ['settings', 'ai-default'] as const;
 const label = '기본 제공자';
+const providerKinds = new Map<string, SaveProvider['kind']>([
+  ['GEMINI', 'gemini'],
+  ['CLAUDE', 'claude'],
+  ['OPENAI', 'openai'],
+]);
 
 export function useAiDefaultQuery(status: AuthStatus) {
   const query = useQuery({
@@ -65,7 +72,13 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
-  const providers = result?.status === 'ok' ? result.providers : [];
+  const providers =
+    result?.status === 'ok'
+      ? result.providers.flatMap((provider) => {
+          const kind = providerKinds.get(provider.providerType);
+          return kind ? [{ ...provider, kind }] : [];
+        })
+      : [];
   const open = active !== null && providers.length > 0 && !pending;
 
   useEffect(() => {
@@ -80,10 +93,12 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
 
   if (!result) {
     return (
-      <div className="settings-row" aria-busy="true">
-        <span className="settings-label">{label}</span>
-        <Skeleton className="settings-ai-skeleton" />
-      </div>
+      <section className="settings-ai-default" aria-label={label} aria-busy="true">
+        <div className="settings-row">
+          <span className="settings-label">{label}</span>
+          <Skeleton className="settings-ai-skeleton" />
+        </div>
+      </section>
     );
   }
   if (result.status !== 'ok' || !providers.length) return null;
@@ -92,6 +107,7 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     ({ providerId }) => providerId === (pending ?? result).providerId,
   );
   const selected = providers[selectedIndex];
+  const modelNames = selected?.modelNames.join(', ');
 
   function handleClose() {
     setActive(null);
@@ -100,14 +116,13 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
 
   function handleSelect(index: number) {
     const provider = providers[index];
-    const model = provider?.models[0];
     handleClose();
-    if (!pending && provider && model && index !== selectedIndex) {
-      onChange({ providerId: provider.providerId, modelId: model.id });
+    if (!pending && provider && index !== selectedIndex) {
+      onChange({ providerId: provider.providerId, modelId: provider.modelId });
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (pending) return;
     const { key } = event;
     if (key === 'ArrowUp' || key === 'ArrowDown') {
@@ -136,14 +151,15 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
   }
 
   return (
-    <div
-      className="settings-row settings-ai-default"
+    <section
+      className="settings-ai-default"
+      aria-label={label}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
       }}
       onKeyDown={handleKeyDown}
     >
-      <div className="settings-ai-control">
+      <div className="settings-row settings-ai-control">
         <span className="settings-label">{label}</span>
         <Button
           ref={trigger}
@@ -158,40 +174,46 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
             if (!pending) setActive(open ? null : Math.max(0, selectedIndex));
           }}
         >
-          {selected && <span>{selected.label}</span>}
+          {selected && (
+            <>
+              <ProviderLogo kind={selected.kind} />
+              <span className="settings-ai-name">{selected.label}</span>
+            </>
+          )}
           <ChevronDown aria-hidden="true" />
         </Button>
+        {open && (
+          <div
+            ref={list}
+            id={id}
+            role="listbox"
+            aria-label={label}
+            aria-activedescendant={`${id}-${active}`}
+            tabIndex={-1}
+            className="settings-ai-options"
+          >
+            {providers.map(({ providerId, label, kind }, index) => (
+              <div
+                key={providerId}
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={index === selectedIndex}
+                data-active={index === active}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => handleSelect(index)}
+              >
+                <ProviderLogo kind={kind} />
+                {label}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      {selected && (
+      {selected && modelNames && (
         <p className="settings-ai-models">
-          {selected.models.map(({ model }) => model).join(' · ')}
+          {selected.label} · {modelNames}
         </p>
       )}
-      {open && (
-        <div
-          ref={list}
-          id={id}
-          role="listbox"
-          aria-label={label}
-          aria-activedescendant={`${id}-${active}`}
-          tabIndex={-1}
-          className="settings-ai-options"
-        >
-          {providers.map(({ providerId, label }, index) => (
-            <div
-              key={providerId}
-              id={`${id}-${index}`}
-              role="option"
-              aria-selected={index === selectedIndex}
-              data-active={index === active}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => handleSelect(index)}
-            >
-              {label}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    </section>
   );
 }
