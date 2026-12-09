@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
+    "zip": "wxt zip && bun scripts/check-bundle.ts --zip",
     "build:dev": "wxt build --mode development",
     "build:e2e": "wxt build --mode e2e",
     "typecheck": "wxt prepare && tsc --noEmit",
@@ -18,7 +19,9 @@
     "tokens:check": "bun scripts/generate-tokens.ts --check",
     "shadow:generate": "bun scripts/generate-shadow-properties.ts",
     "sync-mates": "bun scripts/sync-mates.ts",
-    "check:bundle": "bun scripts/check-bundle.ts"
+    "icons:generate": "bun scripts/generate-icons.ts",
+    "check:bundle": "bun scripts/check-bundle.ts",
+    "verify:copy": "bun scripts/store-verify-copy.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
