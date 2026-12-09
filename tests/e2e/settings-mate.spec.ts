@@ -214,6 +214,7 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
   await popup.goto(popupUrl(extensionId));
   await otherSettings.goto(options(extensionId));
   await page.goto(options(extensionId));
+  await page.bringToFront();
   const picker = radioGroup(page, '메이트 고르기');
   const chips = radioGroup(page, '메이트 색');
   const sizes = radioGroup(page, '메이트 크기');
@@ -230,6 +231,7 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
     '160px',
   );
   await choose(page, '메이트 고르기', '링키');
+  await expect(body(page)).toHaveAccessibleName('링키');
   await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
