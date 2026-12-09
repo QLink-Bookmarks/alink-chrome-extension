@@ -11,6 +11,7 @@ import { registerSaveEntries } from '@/features/save/background/save-entries';
 import { registerSaveMessages } from '@/features/save/background/save-messages';
 import { registerSearchEntries } from '@/features/search/background/search-entries';
 import { registerSearchMessages } from '@/features/search/background/search-messages';
+import { registerSettingsMessages } from '@/features/settings/background/settings-messages';
 import { registerDevUrlIndexMessages } from '@/features/url-index/background/dev-url-index-messages';
 import { registerUrlIndex } from '@/features/url-index/background/url-index';
 
@@ -24,6 +25,7 @@ export default defineBackground(() => {
   registerSearchMessages();
   registerSearchEntries();
   registerMatePositionRelay();
+  registerSettingsMessages();
   startMessageRouter();
   browser.runtime.onStartup.addListener(() => void requestInitialAuthCheck());
   browser.runtime.onInstalled.addListener(() => void requestInitialAuthCheck());

@@ -90,7 +90,7 @@ async function openCursorLink(page: Page) {
   });
 }
 
-test('opens from page and link headers and returns to the same in-progress form', async ({
+test('opens from the option rail and returns to the same in-progress page and link forms', async ({
   page,
   context,
   extensionId,
@@ -108,17 +108,8 @@ test('opens from page and link headers and returns to the same in-progress form'
   await expect(save(page)).toBeEnabled();
   const header = dialog(page).locator('.save-form-header');
   await expect(opener(page)).toHaveAccessibleName('링크 검색');
-  await expect(header.locator('button:last-child')).toHaveAccessibleName('링크 검색');
-  expect(
-    await header.evaluate((element) => {
-      const withButton = element.getBoundingClientRect().height;
-      const button = element.querySelector('button')!;
-      button.hidden = true;
-      const withoutButton = element.getBoundingClientRect().height;
-      button.hidden = false;
-      return withButton - withoutButton;
-    }),
-  ).toBe(0);
+  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(header).toHaveCSS('height', '20px');
   const base = await opener(page).evaluate((element) => getComputedStyle(element).backgroundColor);
   await opener(page).hover();
   await expect(opener(page)).not.toHaveCSS('background-color', base);
@@ -136,6 +127,7 @@ test('opens from page and link headers and returns to the same in-progress form'
   await action.fill('작성 중인 액션');
 
   await opener(page).click();
+  await expect(opener(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(input(page)).toBeFocused();
   await expect(title(page)).toBeHidden();
   await expect(options(page)).toHaveCount(0);
@@ -152,7 +144,7 @@ test('opens from page and link headers and returns to the same in-progress form'
   await expect(memo).toHaveValue('작성 중인 메모');
   await expect(action).toHaveValue('작성 중인 액션');
 
-  await title(page).focus();
+  await dialog(page).getByRole('button', { name: '메이트 설정' }).focus();
   await page.keyboard.press('Shift+Tab');
   await expect(opener(page)).toBeFocused();
   await expect(opener(page)).toHaveCSS('outline-style', 'solid');
@@ -165,10 +157,11 @@ test('opens from page and link headers and returns to the same in-progress form'
 
   await openCursorLink(page);
   await expect(title(page)).toHaveValue('Winter camping checklist');
-  await expect(header.locator('button:last-child')).toHaveAccessibleName('링크 검색');
+  await expect(header.getByRole('button')).toHaveCount(0);
   await opener(page).click();
   await expect(input(page)).toBeFocused();
-  await back(page).click();
+  await opener(page).click();
+  await expect(opener(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(title(page)).toHaveValue('Winter camping checklist');
   await expect(opener(page)).toBeFocused();
 });
@@ -213,11 +206,9 @@ test('opens search on manage roots, preserves picker scroll, and returns to mana
   await mate(page).click();
   const launchAlink = dialog(page).getByRole('button', { name: 'ALink에서 열기' });
   await expect(launchAlink).toBeVisible();
-  expect(
-    await opener(page).evaluate((element) =>
-      element.nextElementSibling?.getAttribute('aria-label'),
-    ),
-  ).toBe('ALink에서 열기');
+  const header = dialog(page).locator('.manage-header');
+  await expect(header.getByRole('button', { name: '링크 검색' })).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'ALink에서 열기' })).toBeVisible();
   await opener(page).click();
   await back(page).click();
   await expect(launchAlink).toBeVisible();
@@ -226,13 +217,14 @@ test('opens search on manage roots, preserves picker scroll, and returns to mana
     const row = dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });
     await row.click();
     await expect(back(page)).toBeVisible();
-    await expect(opener(page)).toHaveCount(0);
+    await expect(header.getByRole('button', { name: '링크 검색' })).toHaveCount(0);
+    await expect(opener(page)).toBeVisible();
     if (name === '액션' || name === '메모') {
       await command(page);
       await expect(input(page)).toBeFocused();
       await input(page).press('Escape');
       await expect(dialog(page)).toHaveAccessibleName(name);
-      await expect(opener(page)).toHaveCount(0);
+      await expect(opener(page)).toHaveAttribute('aria-pressed', 'false');
     }
     await back(page).click();
   }
@@ -280,7 +272,9 @@ test('dispatches the registered search command through each bubble state', async
   await openCursorLink(page);
   const confirmation = page.getByRole('alertdialog');
   await expect(confirmation).toBeVisible();
-  await expect(confirmation.getByRole('button', { name: '링크 검색' })).toHaveCount(0);
+  await expect(
+    confirmation.locator('.mate-bubble-scroll').getByRole('button', { name: '링크 검색' }),
+  ).toHaveCount(0);
   await command(page);
   await expect(input(page)).toBeFocused();
   await expect(confirmation).toHaveCount(0);
@@ -313,6 +307,11 @@ test('offers search on a page the mate cannot save', async ({ page, context, ext
   await visit(page, pathToFileURL(path).href);
   await mate(page).click();
   await expect(dialog(page)).toHaveAccessibleName('이 페이지는 저장할 수 없어요');
+  await expect(dialog(page).locator('.cannot-save-panel')).toHaveCSS('height', '64px');
+  await expect(
+    dialog(page).locator('.cannot-save-panel').getByRole('button', { name: '링크 검색' }),
+  ).toHaveCount(0);
+  await expect(dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' })).toHaveCount(0);
   await opener(page).click();
   await expect(input(page)).toBeFocused();
   await back(page).click();
@@ -438,8 +437,15 @@ test('paginates in place and retries a failed next page without a failure announ
     await expect(searchStatus(page)).toHaveText('링크 10개 이상을 찾았어요');
     await input(page).press('Tab');
     await expect(clear(page)).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(back(page)).toBeFocused();
+    for (const target of [
+      opener(page),
+      dialog(page).getByRole('button', { name: '메이트 설정' }),
+      dialog(page).getByRole('button', { name: '이 사이트에서 숨기기' }),
+      back(page),
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+    }
     await expect(back(page)).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Tab');
     await expect(input(page)).toBeFocused();
