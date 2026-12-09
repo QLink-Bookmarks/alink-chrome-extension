@@ -227,3 +227,62 @@ export function createMateMotion(
     },
   };
 }
+
+export type MatePreview = 'saving' | 'success' | 'saved' | 'error' | 'sleep';
+
+export function playMatePreview(
+  motion: ReturnType<typeof createMateMotion> | undefined,
+  manifest: MateManifest,
+  preview: MatePreview,
+  reducedMotion: boolean,
+  onFinished: () => void,
+) {
+  let timer: ReturnType<typeof setTimeout>;
+  const duration = (name: string) =>
+    manifest.animations[name]!.durationsMs.reduce((sum, ms) => sum + ms, 0);
+  const next =
+    preview === 'saving'
+      ? 'saving'
+      : preview === 'error'
+        ? 'error'
+        : preview === 'success'
+          ? 'archive_success'
+          : null;
+
+  function cancel() {
+    clearTimeout(timer);
+    motion?.setActivity(null);
+    motion?.setLinkLook('unknown');
+    motion?.release(false);
+  }
+
+  function finish() {
+    cancel();
+    onFinished();
+  }
+
+  if (preview === 'sleep') {
+    const settle = reducedMotion
+      ? 0
+      : manifest.animations.sleep!.durationsMs.slice(0, -1).reduce((sum, ms) => sum + ms, 0);
+    motion?.sleepNow();
+    timer = setTimeout(() => {
+      motion?.recordInput();
+      timer = setTimeout(finish, reducedMotion ? 0 : duration('wake'));
+    }, settle + 2_000);
+  } else {
+    motion?.setLinkLook(preview === 'success' || preview === 'saved' ? 'folder' : 'unknown');
+    motion?.setActivity(next);
+    const playFor =
+      preview === 'saved'
+        ? 3_000
+        : preview === 'success'
+          ? (reducedMotion || !motion ? 0 : duration('archive_success')) + 1_500
+          : preview === 'saving'
+            ? duration('saving') * 2
+            : duration('error');
+    timer = setTimeout(finish, playFor);
+  }
+
+  return cancel;
+}
