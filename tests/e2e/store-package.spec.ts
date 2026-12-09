@@ -7,7 +7,7 @@ for (const [locale, name] of [
   ['ko', '링크 메이트 – ALink'],
 ] as const) {
   test.describe(`store package (${locale})`, () => {
-    test.use({ build: 'production', extensionLocale: locale });
+    test.use({ build: 'production', extensionLocale: locale, locale });
 
     test('shows the localized name and opens the four store icons without errors', async ({
       page,
