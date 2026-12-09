@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { requestAuthSnapshot } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import { AccountSection } from './account-section';
+import { MateSection } from './mate-section';
 import { SaveSection } from './save-section';
 import { ShortcutsSection } from './shortcuts-section';
 import { ThemeSection } from './theme-section';
@@ -54,6 +55,7 @@ export function SettingsPage() {
           <h1>{section.title}</h1>
           {section.id === 'mate' && <p>일상 브라우저 메이트</p>}
         </header>
+        {section.id === 'mate' && <MateSection />}
         {section.id === 'general' && (
           <>
             <ThemeSection />

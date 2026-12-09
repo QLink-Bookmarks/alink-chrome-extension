@@ -1,7 +1,10 @@
+import { settingsKeys } from '@/features/settings/settings-keys';
+
 export const previewKeys = {
   visible: 'settings.preview.visible',
   title: 'settings.preview.title',
   folder: 'settings.preview.folder',
+  folderStyle: settingsKeys.folderStyle,
   actions: 'settings.preview.actions',
   memo: 'settings.preview.memo',
   actionsStyle: 'settings.preview.actionsStyle',
@@ -11,7 +14,7 @@ export const previewKeys = {
 export interface PreviewSettings {
   visible: boolean;
   title: boolean;
-  folder: boolean;
+  folderStyle: 'always' | 'hover' | 'off';
   actions: boolean;
   memo: boolean;
   actionsStyle: 'summary' | 'titles' | 'full';
@@ -21,12 +24,18 @@ export interface PreviewSettings {
 export const defaultPreviewSettings: Readonly<PreviewSettings> = {
   visible: true,
   title: true,
-  folder: true,
+  folderStyle: 'always',
   actions: false,
   memo: false,
   actionsStyle: 'summary',
   memoStyle: 'preview',
 };
+
+export function readExplicitFolderStyle(values: Record<string, unknown>) {
+  const style = values[previewKeys.folderStyle];
+  if (style === undefined) return null;
+  return style === 'hover' || style === 'off' ? style : defaultPreviewSettings.folderStyle;
+}
 
 export function readPreviewSettings(values: Record<string, unknown>): PreviewSettings {
   const {
@@ -42,7 +51,7 @@ export function readPreviewSettings(values: Record<string, unknown>): PreviewSet
   return {
     visible: typeof visible === 'boolean' ? visible : defaultPreviewSettings.visible,
     title: typeof title === 'boolean' ? title : defaultPreviewSettings.title,
-    folder: typeof folder === 'boolean' ? folder : defaultPreviewSettings.folder,
+    folderStyle: readExplicitFolderStyle(values) ?? (folder === false ? 'off' : 'always'),
     actions: typeof actions === 'boolean' ? actions : defaultPreviewSettings.actions,
     memo: typeof memo === 'boolean' ? memo : defaultPreviewSettings.memo,
     actionsStyle:

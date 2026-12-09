@@ -1,10 +1,42 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import sprite from '../../../public/mates/characters/a-pink/32/manifest.json';
 import { readMateManifest } from '@/lib/mates/manifest';
-import { createMateMotion, selectHeadImage } from './motion';
+import { createMateMotion, playMatePreview, selectHeadImage } from './motion';
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
 afterEach(() => vi.useRealTimers());
+
+test('the settings preview uses two manifest saving cycles and holds the final sleep pose for two seconds', () => {
+  const manifest = readMateManifest(sprite, 'a-pink', 32);
+  const render = vi.fn();
+  const finish = vi.fn();
+  const motion = createMateMotion(manifest, false, render, vi.fn());
+  motion.setPaused(false);
+  playMatePreview(motion, manifest, 'saving', false, finish);
+  const saving = manifest.animations.saving!;
+  const cycle = saving.durationsMs.reduce((sum, ms) => sum + ms, 0);
+  vi.advanceTimersByTime(2 * cycle - 1);
+  expect(
+    render.mock.calls.filter(([state]) => state === 'saving').map(([, frame]) => frame),
+  ).toEqual([...saving.frames, ...saving.frames]);
+  expect(finish).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(render).toHaveBeenLastCalledWith('standing', manifest.animations.standing!.frames[0]);
+  expect(finish).toHaveBeenCalledTimes(1);
+
+  playMatePreview(motion, manifest, 'sleep', false, finish);
+  const sleep = manifest.animations.sleep!;
+  const settle = sleep.durationsMs.slice(0, -1).reduce((sum, ms) => sum + ms, 0);
+  vi.advanceTimersByTime(settle + 1_999);
+  expect(render).toHaveBeenLastCalledWith('sleep', sleep.frames.at(-1));
+  vi.advanceTimersByTime(2);
+  const wake = manifest.animations.wake!;
+  expect(render).toHaveBeenLastCalledWith('wake', wake.frames[0]);
+  vi.advanceTimersByTime(wake.durationsMs.reduce((sum, ms) => sum + ms, 0));
+  expect(render).toHaveBeenLastCalledWith('standing', manifest.animations.standing!.frames[0]);
+  expect(finish).toHaveBeenCalledTimes(2);
+  motion.dispose();
+});
 
 test('uses the supplied frame sequence, durations, blink interval and sleep threshold', () => {
   const manifest = readMateManifest(structuredClone(sprite), 'a-pink', 32);
