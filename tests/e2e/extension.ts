@@ -4,12 +4,15 @@ import { chromium, test as base } from '@playwright/test';
 
 type Build = 'e2e' | 'development' | 'production';
 
-export const test = base.extend<{ build: Build; extensionId: string }>({
+export const test = base.extend<{ build: Build; extensionId: string; extensionLocale?: string }>({
   build: ['e2e', { option: true }],
-  context: async ({ build, locale }, use, testInfo) => {
+  extensionLocale: [undefined, { option: true }],
+  context: async ({ build, extensionLocale }, use, testInfo) => {
     const directory = resolve(`.output/chrome-mv3-${build}`);
     const executablePath =
-      locale && process.platform === 'darwin' ? testInfo.outputPath('chromium') : undefined;
+      extensionLocale && process.platform === 'darwin'
+        ? testInfo.outputPath('chromium')
+        : undefined;
     if (executablePath) {
       await mkdir(dirname(executablePath), { recursive: true });
       await writeFile(
@@ -23,13 +26,17 @@ export const test = base.extend<{ build: Build; extensionId: string }>({
       executablePath,
       headless: true,
       ignoreDefaultArgs: executablePath ? ['about:blank'] : undefined,
-      env: locale
-        ? { ...process.env, LANGUAGE: locale, ALINK_TEST_CHROMIUM: chromium.executablePath() }
+      env: extensionLocale
+        ? {
+            ...process.env,
+            LANGUAGE: extensionLocale,
+            ALINK_TEST_CHROMIUM: chromium.executablePath(),
+          }
         : undefined,
       args: [
         `--disable-extensions-except=${directory}`,
         `--load-extension=${directory}`,
-        ...(locale ? [`--lang=${locale}`] : []),
+        ...(extensionLocale ? [`--lang=${extensionLocale}`] : []),
       ],
     });
     try {
