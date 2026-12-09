@@ -221,7 +221,7 @@ test('quietly restores the previous provider if account settings cannot be saved
   await expect(defaultProvider(page)).toHaveCSS('outline-style', 'none');
   await page.getByRole('option', { name: 'Gemini' }).click();
   await expect(defaultProvider(page)).toHaveText('Gemini');
-  await expect(page.getByText('gemini-2.0-flash', { exact: true })).toBeVisible();
+  await expect(page.getByText('Gemini · gemini-2.0-flash', { exact: true })).toBeVisible();
   writing.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
   await expect(page.getByText('OpenAI · gpt-4o-mini', { exact: true })).toBeVisible();
