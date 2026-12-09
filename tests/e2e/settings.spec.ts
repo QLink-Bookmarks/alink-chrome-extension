@@ -361,6 +361,10 @@ test('navigates the general settings by keyboard and draws outline focus only fo
     '2px',
   );
   await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('radiogroup', { name: '강조색' }).getByRole('radio', { name: '회색' }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(actionSwitch(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(actionSwitch(page)).toBeChecked();

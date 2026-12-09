@@ -130,6 +130,8 @@ test('plays and interrupts the real poses without changing storage or another ta
 
   await page.getByRole('link', { name: '일반' }).focus();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('switch', { name: '메이트', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await expect(player(page)).toHaveAttribute('data-state', 'hover');
   await expect(badge(page)).toHaveAttribute('data-image', 'hover-rays');
@@ -233,6 +235,8 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
   await choose(page, '메이트 고르기', '링키');
   await expect(body(page)).toHaveAccessibleName('링키');
   await page.getByRole('link', { name: '일반' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('switch', { name: '메이트', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(body(page)).toBeFocused();
   await page.keyboard.press('Tab');
