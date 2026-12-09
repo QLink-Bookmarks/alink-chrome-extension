@@ -265,9 +265,9 @@ test('selects mates, colors and sizes by mouse and keyboard across already open 
     /booky-blue\/32\/atlas/,
   );
   for (const tab of [page, otherSettings, popup])
-    await expect(tab.locator('html')).toHaveAttribute('data-accent', 'blue');
+    await expect(tab.locator('html')).toHaveAttribute('data-accent', 'gray');
   await mate(tabs[0]!).click();
-  await expect(tabs[0]!.getByRole('dialog').locator('..')).toHaveAttribute('data-accent', 'blue');
+  await expect(tabs[0]!.getByRole('dialog').locator('..')).toHaveAttribute('data-accent', 'gray');
 
   for (const name of ['주니', '미니', '없음']) {
     await choose(page, '메이트 고르기', name);
@@ -471,6 +471,7 @@ test('keeps both layout widths usable and previews still poses in reduced motion
     for (const accent of ['gray', 'pink', 'blue']) {
       await writeSettings(context, {
         [settingsKeys.theme]: theme,
+        [settingsKeys.accent]: accent,
         [settingsKeys.character]: `linky-${accent}`,
       });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

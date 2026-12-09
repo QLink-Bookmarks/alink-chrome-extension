@@ -717,14 +717,10 @@ test('uses all three accents in both themes and keeps save feedback still with r
     }
     await memoButton(page).click();
     const background = await worker(context);
-    for (const [character, accent] of [
-      ['linky-pink', 'pink'],
-      ['linky-gray', 'gray'],
-      ['linky-blue', 'blue'],
-    ]) {
+    for (const accent of ['pink', 'gray', 'blue']) {
       await background.evaluate(
-        (value) => chrome.storage.sync.set({ 'settings.mate.character': value }),
-        character,
+        (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
+        accent,
       );
       for (const theme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: theme });

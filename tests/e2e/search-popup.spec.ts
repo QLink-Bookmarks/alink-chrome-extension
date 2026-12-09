@@ -212,7 +212,7 @@ for (const accent of ['gray', 'pink', 'blue'] as const) {
     await signIn(context, extensionId);
     const service = await worker(context);
     await service.evaluate(
-      (value) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${value}` }),
+      (value) => chrome.storage.sync.set({ 'settings.appearance.accent': value }),
       accent,
     );
     await page.goto(fixture);

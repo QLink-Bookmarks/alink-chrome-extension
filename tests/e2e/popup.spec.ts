@@ -123,8 +123,12 @@ test('uses the selected portrait and theme and opens login via Tab and Enter', a
     ['mini', 'blue'],
   ] as const) {
     await service.evaluate(
-      (value) => chrome.storage.sync.set({ 'settings.mate.character': value }),
-      character,
+      ({ character, accent }) =>
+        chrome.storage.sync.set({
+          'settings.mate.character': character,
+          'settings.appearance.accent': accent,
+        }),
+      { character, accent },
     );
     await expect(popup.locator('html')).toHaveAttribute('data-accent', accent);
     await expect(popup.locator('.popup-portrait')).toHaveCSS(
@@ -642,7 +646,11 @@ test('opens the saved link picker and shared management screens in the popup', a
 
   for (const accent of ['gray', 'pink', 'blue'] as const) {
     await service.evaluate(
-      (value) => chrome.storage.sync.set({ 'settings.mate.character': `linky-${value}` }),
+      (value) =>
+        chrome.storage.sync.set({
+          'settings.mate.character': `linky-${value}`,
+          'settings.appearance.accent': value,
+        }),
       accent,
     );
     await expect(popup.locator('html')).toHaveAttribute('data-accent', accent);

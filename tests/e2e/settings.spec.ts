@@ -29,7 +29,7 @@ test('opens the settings tab and navigates the two sections by hash at both layo
   await page.goto(optionsUrl(extensionId));
   await expect(page).toHaveTitle('메이트 설정');
   const sidebar = page.getByRole('complementary');
-  await expect(sidebar.getByText('ALink', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('ALINK', { exact: true })).toBeVisible();
   const navigation = page.getByRole('navigation', { name: '메이트 설정' });
   await expect(navigation.getByRole('link')).toHaveText(['메이트', '일반']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('메이트');
@@ -106,7 +106,7 @@ test('loads saved values after the skeletons without writing settings or renewin
   expect(mockApi.requests.slice(priorRequests)).toEqual([]);
 });
 
-test('applies the theme live to settings, popup and open bubbles and preserves the mate accent', async ({
+test('applies theme and accent live across open surfaces independently of the mate color', async ({
   page,
   context,
   extensionId,
@@ -114,6 +114,9 @@ test('applies the theme live to settings, popup and open bubbles and preserves t
   const options = await context.newPage();
   const otherOptions = await context.newPage();
   const popup = await context.newPage();
+  await (
+    await worker(context)
+  ).evaluate((key) => chrome.storage.sync.set({ [key]: 'linky-blue' }), settingsKeys.character);
   await openPage(page);
   await mate(page).click();
   await expect(dialog(page)).toBeVisible();
@@ -132,7 +135,7 @@ test('applies the theme live to settings, popup and open bubbles and preserves t
     await expect(radio(otherOptions, label)).toBeChecked();
     for (const root of roots) {
       await expect(root).toHaveAttribute('data-theme', theme);
-      await expect(root).toHaveAttribute('data-accent', 'blue');
+      await expect(root).toHaveAttribute('data-accent', 'gray');
     }
   }
 
@@ -141,7 +144,36 @@ test('applies the theme live to settings, popup and open bubbles and preserves t
     for (const tab of [options, otherOptions, popup, page]) await tab.emulateMedia({ colorScheme });
     for (const root of roots) await expect(root).toHaveAttribute('data-theme', colorScheme);
   }
-  await expect(options.getByText('강조색', { exact: true })).toHaveCount(0);
+  const accents = (tab: Page) => tab.getByRole('radiogroup', { name: '강조색' });
+  const gray = accents(options).getByRole('radio', { name: '회색' });
+  await options.bringToFront();
+  await expect(gray).toBeChecked();
+  await gray.press('ArrowRight');
+  const pink = accents(options).getByRole('radio', { name: '핑크' });
+  await expect(pink).toBeFocused();
+  await expect(pink).toBeChecked();
+  await expect(accents(otherOptions).getByRole('radio', { name: '핑크' })).toBeChecked();
+  for (const root of roots) await expect(root).toHaveAttribute('data-accent', 'pink');
+  await expect(mate(page)).toHaveCSS('background-image', /linky-blue\/32\/atlas/);
+  await expect(page.locator('[data-mate-rays]')).toHaveCSS('background-image', /hover-rays-blue/);
+  const portrait = popup.locator('.popup-portrait');
+  await expect(portrait).toHaveCSS('background-image', /linky-blue\/32\/atlas/);
+
+  const blue = accents(options).getByRole('radio', { name: '블루' });
+  await blue.press('Space');
+  await expect(blue).toBeChecked();
+  for (const root of roots) await expect(root).toHaveAttribute('data-accent', 'blue');
+
+  await otherOptions.getByRole('link', { name: '메이트' }).click();
+  await otherOptions
+    .getByRole('radiogroup', { name: '메이트 색' })
+    .getByRole('radio', { name: '분홍' })
+    .locator('..')
+    .click();
+  await expect(mate(page)).toHaveCSS('background-image', /linky-pink\/32\/atlas/);
+  await expect(page.locator('[data-mate-rays]')).toHaveCSS('background-image', /hover-rays-pink/);
+  await expect(portrait).toHaveCSS('background-image', /linky-pink\/32\/atlas/);
+  for (const root of roots) await expect(root).toHaveAttribute('data-accent', 'blue');
 });
 
 test('defaults an invalid theme and updates the action default live across open settings tabs', async ({
@@ -369,10 +401,10 @@ test('keeps controls and sidebar icons legible without shadows across themes and
     await page.getByText(theme === 'dark' ? '다크' : '라이트', { exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const accent of ['gray', 'pink', 'blue'] as const) {
-      await background.evaluate(
-        ({ key, accent }) => chrome.storage.sync.set({ [key]: `linky-${accent}` }),
-        { key: settingsKeys.character, accent },
-      );
+      await background.evaluate(({ key, accent }) => chrome.storage.sync.set({ [key]: accent }), {
+        key: settingsKeys.accent,
+        accent,
+      });
       await expect(page.locator('html')).toHaveAttribute('data-accent', accent);
       const tiles = await page.locator('.settings-sidebar-icon').evaluateAll((elements) =>
         elements.map((tile) => {
@@ -406,7 +438,7 @@ test('keeps controls and sidebar icons legible without shadows across themes and
       expect(contrast(on.track, on.card)).toBeGreaterThanOrEqual(3);
       expect(contrast(on.thumb, on.track)).toBeGreaterThanOrEqual(3);
       await toggle.click();
-      const active = page.locator('input:checked + span');
+      const active = page.getByRole('radiogroup', { name: '테마' }).locator('input:checked + span');
       const selection = await active.evaluate((element) => ({
         edge: getComputedStyle(element).borderTopColor,
         track: getComputedStyle(element.closest('[role="radiogroup"]')!).backgroundColor,

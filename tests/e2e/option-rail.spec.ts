@@ -242,7 +242,7 @@ test.describe('initial session check', () => {
   });
 });
 
-test('keeps the rail and its labels readable across themes and mate accents', async ({
+test('keeps the rail and its labels readable across themes and accents', async ({
   page,
   context,
   extensionId,
@@ -253,11 +253,8 @@ test('keeps the rail and its labels readable across themes and mate accents', as
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     for (const accent of ['gray', 'pink', 'blue'] as const) {
       await service.evaluate(
-        (character) =>
-          chrome.storage.sync.set({
-            'settings.mate.character': character,
-          }),
-        `linky-${accent}`,
+        (accent) => chrome.storage.sync.set({ 'settings.appearance.accent': accent }),
+        accent,
       );
       await visit(page);
       await page.evaluate(() => {
