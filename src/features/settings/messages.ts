@@ -11,6 +11,10 @@ export type AiDefaultResult =
         providerType: string;
         label: string;
         modelId: number;
+      }[];
+      catalog: {
+        providerId: number;
+        label: string;
         modelNames: string[];
       }[];
       providerId: number | null;

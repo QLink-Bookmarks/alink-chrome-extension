@@ -107,7 +107,6 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
     ({ providerId }) => providerId === (pending ?? result).providerId,
   );
   const selected = providers[selectedIndex];
-  const modelNames = selected?.modelNames.join(', ');
 
   function handleClose() {
     setActive(null);
@@ -209,11 +208,14 @@ export function AiDefaultRow({ result, pending, onChange }: AiDefaultRowProps) {
           </div>
         )}
       </div>
-      {selected && modelNames && (
-        <p className="settings-ai-models">
-          {selected.label} · {modelNames}
-        </p>
-      )}
+      <div className="settings-ai-models">
+        <p>제공사 별 모델은 서비스의 사용량 제한에 따라 순차적으로 선택되어 사용됩니다.</p>
+        {result.catalog.map(({ providerId, label, modelNames }) => (
+          <p key={providerId}>
+            {label} · {modelNames.join(', ')}
+          </p>
+        ))}
+      </div>
     </section>
   );
 }

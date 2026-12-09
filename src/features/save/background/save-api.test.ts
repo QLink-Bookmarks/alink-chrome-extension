@@ -234,7 +234,7 @@ const aiDefaultProviderModels = [
   },
 ];
 
-it('selects compatible model IDs and displays public model names in priority order', async () => {
+it('keeps compatible selections and lists public providers with models in priority order', async () => {
   request
     .mockResolvedValueOnce(aiDefaultProviderModels)
     .mockResolvedValueOnce({ ai: { defaultProvider: { id: null } } })
@@ -247,6 +247,12 @@ it('selects compatible model IDs and displays public model names in priority ord
           { id: 11, model: 'catalog first', priority: 1 },
         ],
       },
+      {
+        providerId: 3,
+        providerType: 'GEMINI',
+        models: [{ id: 21, model: 'catalog only', priority: 1 }],
+      },
+      { providerId: 4, providerType: 'CLAUDE', models: [] },
     ]);
 
   await expect(getAiDefault()).resolves.toEqual({
@@ -257,15 +263,17 @@ it('selects compatible model IDs and displays public model names in priority ord
         providerType: 'OPENAI',
         label: 'OpenAI',
         modelId: 11,
-        modelNames: ['catalog first', 'catalog second'],
       },
       {
         providerId: 4,
         providerType: 'CLAUDE',
         label: 'Claude',
         modelId: 31,
-        modelNames: [],
       },
+    ],
+    catalog: [
+      { providerId: 2, label: 'OpenAI', modelNames: ['catalog first', 'catalog second'] },
+      { providerId: 3, label: 'Gemini', modelNames: ['catalog only'] },
     ],
   });
 });

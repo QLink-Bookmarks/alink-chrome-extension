@@ -104,7 +104,7 @@ export async function getSaveProviders(): Promise<SaveProvider[]> {
 }
 
 export async function getAiDefault() {
-  const [[response, settings], catalog] = await Promise.all([
+  const [[response, settings], publicProviders] = await Promise.all([
     getAiProviderSettings(),
     apiRequest<ProviderModels[]>('/api/ai/providers/models', {
       auth: false,
@@ -121,21 +121,18 @@ export async function getAiDefault() {
   if (response.some(({ models }) => models.some(({ model }) => typeof model !== 'string'))) {
     throw new Error('Invalid AI model response');
   }
-  const providers = getCompatibleProviders(response).flatMap(({ models: [model], ...provider }) => {
-    if (!model) return [];
-    const catalogProvider = catalog?.find(({ providerId }) => providerId === provider.providerId);
-    return [
-      {
-        ...provider,
-        modelId: model.id,
-        modelNames:
-          catalogProvider?.models
-            .toSorted((left, right) => left.priority - right.priority)
-            .map(({ model }) => model) ?? [],
-      },
-    ];
+  const providers = getCompatibleProviders(response).flatMap(({ models: [model], ...provider }) =>
+    model ? [{ ...provider, modelId: model.id }] : [],
+  );
+  const catalog = (publicProviders ?? []).flatMap(({ providerId, providerType, models }) => {
+    const label = providerLabels.get(providerType);
+    if (!label || !models.length) return [];
+    const modelNames = models
+      .toSorted((left, right) => left.priority - right.priority)
+      .map(({ model }) => model);
+    return [{ providerId, label, modelNames }];
   });
-  return { providers, providerId: defaultProvider.id ?? null };
+  return { providers, catalog, providerId: defaultProvider.id ?? null };
 }
 
 export async function updateAiDefault(providerId: number, modelId: number): Promise<void> {
