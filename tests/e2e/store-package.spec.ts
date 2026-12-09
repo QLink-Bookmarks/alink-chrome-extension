@@ -1,19 +1,20 @@
+import { readdir } from 'node:fs/promises';
 import { expect, test } from './extension';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
-for (const [locale, name, description] of [
-  [
-    'en-US',
-    'ALink Mate',
-    'An AI-organized bookmark archive that stays easy to find, even when you forget the title.',
-  ],
-  ['ko', '링크 메이트 – ALink', '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브'],
-] as const) {
+test('packages only the Korean locale', async () => {
+  expect(await readdir('.output/chrome-mv3-production/_locales')).toEqual(['ko']);
+});
+
+const name = '링크 메이트 – ALink';
+const description = '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브';
+
+for (const locale of ['en-US', 'ko'] as const) {
   test.describe(`store package (${locale})`, () => {
     test.use({ build: 'production', extensionLocale: locale, locale });
 
-    test('shows the localized name and description and opens the four store icons without errors', async ({
+    test('shows the Korean name and description and opens the four store icons without errors', async ({
       page,
       extensionId,
     }) => {
@@ -28,10 +29,12 @@ for (const [locale, name, description] of [
       const extension = await page.evaluate(async () => ({
         name: chrome.runtime.getManifest().name,
         description: chrome.runtime.getManifest().description,
+        defaultLocale: chrome.runtime.getManifest().default_locale,
         title: await chrome.action.getTitle({}),
         language: chrome.i18n.getUILanguage(),
       }));
       expect(extension.language).toBe(locale);
+      expect(extension.defaultLocale).toBe('ko');
       expect(extension.name).toBe(name);
       expect(extension.description).toBe(description);
       expect(extension.title).toBe(name);

@@ -3,11 +3,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'wxt';
 import { iconSizes } from './scripts/generate-icons';
 
-const extensionNames = { en: 'ALink Mate', ko: '링크 메이트 – ALink' };
-const extensionDescriptions = {
-  en: 'An AI-organized bookmark archive that stays easy to find, even when you forget the title.',
-  ko: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브',
-};
+const extensionNames = { ko: '링크 메이트 – ALink' };
+const extensionDescriptions = { ko: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브' };
 const icons = Object.fromEntries(iconSizes.map((size) => [size, `icons/${size}.png`]));
 const savePageDescription = '현재 페이지 저장';
 const saveLinkUnderCursorDescription = '커서 아래 링크 저장';
@@ -24,7 +21,7 @@ export default defineConfig({
   manifest: ({ mode }) => ({
     name: '__MSG_extensionName__',
     description: '__MSG_extensionDescription__',
-    default_locale: 'en',
+    default_locale: 'ko',
     icons,
     action: { default_icon: icons },
     permissions: ['storage', 'contextMenus'],
@@ -63,15 +60,13 @@ export default defineConfig({
   vite: () => ({ plugins: [react(), tailwindcss()] }),
   hooks: {
     'build:publicAssets': (_wxt, files) => {
-      for (const locale of ['en', 'ko'] as const) {
-        files.push({
-          relativeDest: `_locales/${locale}/messages.json`,
-          contents: JSON.stringify({
-            extensionName: { message: extensionNames[locale] },
-            extensionDescription: { message: extensionDescriptions[locale] },
-          }),
-        });
-      }
+      files.push({
+        relativeDest: '_locales/ko/messages.json',
+        contents: JSON.stringify({
+          extensionName: { message: extensionNames.ko },
+          extensionDescription: { message: extensionDescriptions.ko },
+        }),
+      });
     },
     'entrypoints:resolved': (wxt, entrypoints) => {
       if (wxt.config.mode === 'production') {

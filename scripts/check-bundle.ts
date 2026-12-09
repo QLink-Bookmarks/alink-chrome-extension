@@ -47,7 +47,6 @@ const allowedWebResources = [
   'mates/icons/for-64/error.png',
 ];
 const forbiddenDirectories = new Set(['strips', 'frames', 'composed', 'production']);
-const locales = ['en', 'ko'];
 const iconPaths = Object.fromEntries(iconSizes.map((size) => [size, `icons/${size}.png`]));
 const developmentEntrypoint = /dev-(?:auth|preview|isolation)/;
 const developmentAddress =
@@ -81,7 +80,7 @@ interface StoreManifest {
 async function checkStoreMetadata(root: string, manifest: StoreManifest, errors: string[]) {
   if (manifest.version !== version)
     errors.push(`Manifest version must match package.json (${version}).`);
-  if (manifest.default_locale !== 'en') errors.push('default_locale must be en.');
+  if (manifest.default_locale !== 'ko') errors.push('default_locale must be ko.');
   if (manifest.name !== '__MSG_extensionName__')
     errors.push('Manifest name must be __MSG_extensionName__.');
   if (manifest.description !== '__MSG_extensionDescription__') {
@@ -108,33 +107,24 @@ async function checkStoreMetadata(root: string, manifest: StoreManifest, errors:
   const localeEntries = await readdir(join(root, '_locales'), { withFileTypes: true }).catch(
     () => [],
   );
-  if (
-    !isDeepStrictEqual(
-      localeEntries
-        .filter((entry) => entry.isDirectory())
-        .map(({ name }) => name)
-        .sort(),
-      locales,
-    )
-  ) {
-    errors.push('_locales must contain exactly the en and ko folders.');
+  const [localeEntry] = localeEntries;
+  if (localeEntries.length !== 1 || localeEntry?.name !== 'ko' || !localeEntry.isDirectory()) {
+    errors.push('_locales must contain only the ko folder.');
   }
-  for (const locale of locales) {
-    const path = `_locales/${locale}/messages.json`;
-    try {
-      const messages = JSON.parse(await readFile(join(root, path), 'utf8'));
-      for (const [key, limit] of [
-        ['extensionName', 75],
-        ['extensionDescription', 132],
-      ] as const) {
-        const message: unknown = messages?.[key]?.message;
-        if (typeof message !== 'string' || !message.trim() || [...message].length > limit) {
-          errors.push(`${path}: ${key} must have a message of 1 to ${limit} characters.`);
-        }
+  const path = '_locales/ko/messages.json';
+  try {
+    const messages = JSON.parse(await readFile(join(root, path), 'utf8'));
+    for (const [key, limit] of [
+      ['extensionName', 75],
+      ['extensionDescription', 132],
+    ] as const) {
+      const message: unknown = messages?.[key]?.message;
+      if (typeof message !== 'string' || !message.trim() || [...message].length > limit) {
+        errors.push(`${path}: ${key} must have a message of 1 to ${limit} characters.`);
       }
-    } catch {
-      errors.push(`${path} must be a readable locale JSON file.`);
     }
+  } catch {
+    errors.push(`${path} must be a readable locale JSON file.`);
   }
 }
 

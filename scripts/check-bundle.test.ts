@@ -18,7 +18,7 @@ const manifest = {
   version,
   name: '__MSG_extensionName__',
   description: '__MSG_extensionDescription__',
-  default_locale: 'en',
+  default_locale: 'ko',
   icons,
   action: { default_icon: icons },
   permissions: ['storage', 'contextMenus'],
@@ -79,20 +79,15 @@ beforeEach(async () => {
   for (const path of Object.values(icons)) {
     await writeFile(join(root, path), await readFile(join('public', path)));
   }
-  for (const [locale, message] of [
-    ['en', 'ALink Mate'],
-    ['ko', '링크 메이트 – ALink'],
-  ] as const) {
-    const directory = join(root, '_locales', locale);
-    await mkdir(directory, { recursive: true });
-    await writeFile(
-      join(directory, 'messages.json'),
-      JSON.stringify({
-        extensionName: { message },
-        extensionDescription: { message: 'Short description' },
-      }),
-    );
-  }
+  const directory = join(root, '_locales', 'ko');
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    join(directory, 'messages.json'),
+    JSON.stringify({
+      extensionName: { message: '링크 메이트 – ALink' },
+      extensionDescription: { message: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브' },
+    }),
+  );
 });
 
 afterEach(async () => {
@@ -199,12 +194,12 @@ test('reports inline CSS properties without a fallback', async () => {
 test.each([
   [{ key: 'fixed-key' }, 'Unexpected manifest key key.'],
   [{ version: '9.0.0' }, 'Manifest version must match package.json'],
-  [{ name: 'ALink Mate' }, 'Manifest name must be __MSG_extensionName__'],
+  [{ name: '링크 메이트 – ALink' }, 'Manifest name must be __MSG_extensionName__'],
   [
     { description: 'Short description' },
     'Manifest description must be __MSG_extensionDescription__',
   ],
-  [{ default_locale: 'ko' }, 'default_locale must be en'],
+  [{ default_locale: 'en' }, 'default_locale must be ko'],
   [{ icons: { 16: 'icons/16.png' } }, 'icons must list exactly'],
   [
     { action: { default_icon: { ...icons, 64: 'icons/64.png' } } },
@@ -220,10 +215,17 @@ test('rejects an icon whose PNG dimensions differ from its name', async () => {
   await expect(checkBundle(root, fallback)).rejects.toThrow('icons/48.png must be a 48×48px PNG');
 });
 
-test('rejects an extra locale folder', async () => {
-  await mkdir(join(root, '_locales', 'fr'));
+test.each(['en', 'fr'])('rejects the extra %s locale folder', async (locale) => {
+  await mkdir(join(root, '_locales', locale));
   await expect(checkBundle(root, fallback)).rejects.toThrow(
-    '_locales must contain exactly the en and ko folders',
+    '_locales must contain only the ko folder',
+  );
+});
+
+test('rejects a missing Korean locale folder', async () => {
+  await rm(join(root, '_locales', 'ko'), { recursive: true });
+  await expect(checkBundle(root, fallback)).rejects.toThrow(
+    '_locales must contain only the ko folder',
   );
 });
 
