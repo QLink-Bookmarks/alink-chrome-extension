@@ -2,14 +2,18 @@ import { expect, test } from './extension';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
-for (const [locale, name] of [
-  ['en-US', 'ALink Mate'],
-  ['ko', '링크 메이트 – ALink'],
+for (const [locale, name, description] of [
+  [
+    'en-US',
+    'ALink Mate',
+    'An AI-organized bookmark archive that stays easy to find, even when you forget the title.',
+  ],
+  ['ko', '링크 메이트 – ALink', '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브'],
 ] as const) {
   test.describe(`store package (${locale})`, () => {
     test.use({ build: 'production', extensionLocale: locale, locale });
 
-    test('shows the localized name and opens the four store icons without errors', async ({
+    test('shows the localized name and description and opens the four store icons without errors', async ({
       page,
       extensionId,
     }) => {
@@ -23,11 +27,13 @@ for (const [locale, name] of [
       await expect(page.locator('main')).toBeVisible();
       const extension = await page.evaluate(async () => ({
         name: chrome.runtime.getManifest().name,
+        description: chrome.runtime.getManifest().description,
         title: await chrome.action.getTitle({}),
         language: chrome.i18n.getUILanguage(),
       }));
       expect(extension.language).toBe(locale);
       expect(extension.name).toBe(name);
+      expect(extension.description).toBe(description);
       expect(extension.title).toBe(name);
 
       for (const size of [16, 32, 48, 128] as const) {

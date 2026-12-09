@@ -1,21 +1,28 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
-import { decodePng, generateIcons, loadStandingFrame } from './generate-icons';
+import {
+  decodePng,
+  generateIcons,
+  loadArchivedFolderFrame,
+  validateFixedStoreIcon,
+} from './generate-icons';
 
 describe('store icons', () => {
-  test('match the generated standing-frame pixels at every size', async () => {
-    for (const { size, image } of await generateIcons()) {
+  test('match the generated archived_folder pixels at 16, 32 and 48px', async () => {
+    const icons = await generateIcons();
+    expect(icons.map(({ size }) => size)).toEqual([16, 32, 48]);
+    for (const { size, image } of icons) {
       const committed = decodePng(await readFile(`public/icons/${size}.png`));
       expect(committed).toEqual(image);
     }
   });
 
-  test('keep the standing-frame colors when enlarged', async () => {
+  test('keep the archived_folder frame colors with nearest-neighbor scaling', async () => {
     for (const { image, sourceSize, factor } of await generateIcons()) {
       if (factor < 1) continue;
       expect(Number.isInteger(factor)).toBe(true);
-      const source = await loadStandingFrame(sourceSize);
+      const source = await loadArchivedFolderFrame(sourceSize);
       const colors = new Set<number>();
       for (let offset = 0; offset < source.pixels.length; offset += 4) {
         colors.add(source.pixels.readUInt32BE(offset));
@@ -30,15 +37,14 @@ describe('store icons', () => {
     }
   });
 
-  test('keep the 128px artwork inside the centered 96px square', async () => {
-    const { pixels } = decodePng(await readFile('public/icons/128.png'));
-    let outerPixels = 0;
-    for (let y = 0; y < 128; y++) {
-      for (let x = 0; x < 128; x++) {
-        if (x >= 16 && x < 112 && y >= 16 && y < 112) continue;
-        if (pixels.readUInt8((y * 128 + x) * 4 + 3) > 0) outerPixels++;
-      }
-    }
-    expect(outerPixels).toBe(0);
+  test('preserve the exact supplied 128px RGBA PNG bytes', async () => {
+    const png = await readFile('public/icons/128.png');
+    const image = decodePng(png);
+    expect(image.width).toBe(128);
+    expect(image.height).toBe(128);
+    expect(() => validateFixedStoreIcon(png)).not.toThrow();
+    expect(() => validateFixedStoreIcon(Buffer.concat([png, Buffer.alloc(1)]))).toThrow(
+      'byte for byte',
+    );
   });
 });

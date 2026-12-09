@@ -5,8 +5,8 @@ import { iconSizes } from './scripts/generate-icons';
 
 const extensionNames = { en: 'ALink Mate', ko: '링크 메이트 – ALink' };
 const extensionDescriptions = {
-  en: "Save the page you're on to ALink, see if it's already saved, and find your saved links again, right from the page.",
-  ko: '보던 페이지를 ALink에 바로 저장하고, 저장했는지 확인하고, 저장한 링크를 다시 찾아요.',
+  en: 'An AI-organized bookmark archive that stays easy to find, even when you forget the title.',
+  ko: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브',
 };
 const icons = Object.fromEntries(iconSizes.map((size) => [size, `icons/${size}.png`]));
 const savePageDescription = '현재 페이지 저장';

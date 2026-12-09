@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { readMateManifest, type MateSize } from '../src/lib/mates/manifest';
@@ -16,11 +17,9 @@ interface Image {
   pixels: Buffer;
 }
 
-export const iconSizes = [16, 32, 48, 128] as const;
-const faceRects: Record<MateSize, Rect> = {
-  32: { x: 5, y: 0, width: 22, height: 14 },
-  64: { x: 10, y: 0, width: 46, height: 28 },
-};
+const generatedIconSizes = [16, 32, 48] as const;
+export const iconSizes = [...generatedIconSizes, 128] as const;
+const fixedIconSha256 = '8c75b0b352544a4c2e0c100e4c6b8a03a42e00b936a5fbbad9d892946d51c2f3';
 const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
 const rgbaFormat = Buffer.from([8, 6, 0, 0, 0]);
 
@@ -34,6 +33,12 @@ export function pngDimensions(png: Buffer) {
     throw new Error('Invalid PNG header.');
   }
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
+export function validateFixedStoreIcon(png: Buffer) {
+  if (createHash('sha256').update(png).digest('hex') !== fixedIconSha256) {
+    throw new Error('public/icons/128.png must match the supplied 128×128 RGBA PNG byte for byte.');
+  }
 }
 
 function paeth(left: number, above: number, upperLeft: number) {
@@ -145,11 +150,11 @@ function trim(image: Image) {
       bottom = Math.max(bottom, y);
     }
   }
-  if (right < 0) throw new Error('The standing frame crop is transparent.');
+  if (right < 0) throw new Error('The archived_folder frame is transparent.');
   return crop(image, { x: left, y: top, width: right - left + 1, height: bottom - top + 1 });
 }
 
-export async function loadStandingFrame(size: MateSize) {
+export async function loadArchivedFolderFrame(size: MateSize) {
   const directory = join('public/mates/characters/a-pink', String(size));
   const manifest = readMateManifest(
     JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8')),
@@ -157,9 +162,9 @@ export async function loadStandingFrame(size: MateSize) {
     size,
   );
   const frame = manifest.frames.find(
-    ({ index }) => index === manifest.animations.standing?.frames[0],
+    ({ index }) => index === manifest.animations.archived_folder?.frames[0],
   );
-  if (!frame) throw new Error(`Missing a-pink/${size} standing frame.`);
+  if (!frame) throw new Error(`Missing a-pink/${size} archived_folder frame.`);
   return crop(decodePng(await readFile(join(directory, manifest.atlas))), frame);
 }
 
@@ -191,22 +196,19 @@ function averagePixel(
   }
 }
 
-export async function generateIcons(region: 'face' | 'full' = 'face') {
+export async function generateIcons() {
   async function loadSource(size: MateSize) {
-    const frame = await loadStandingFrame(size);
-    const rect = region === 'face' ? faceRects[size] : { x: 0, y: 0, width: size, height: size };
-    const image = trim(crop(frame, rect));
+    const image = trim(await loadArchivedFolderFrame(size));
     return { size, image, extent: Math.max(image.width, image.height) };
   }
   const [large, small] = await Promise.all([loadSource(64), loadSource(32)]);
 
-  return iconSizes.map((size) => {
-    const limit = size === 128 ? 96 : size;
-    const largeFactor = Math.floor(limit / large.extent);
-    const smallFactor = Math.floor(limit / small.extent);
+  return generatedIconSizes.map((size) => {
+    const largeFactor = Math.floor(size / large.extent);
+    const smallFactor = Math.floor(size / small.extent);
     const useLarge = largeFactor > 0 && large.extent * largeFactor >= small.extent * smallFactor;
     const source = useLarge ? large : small;
-    const factor = useLarge ? largeFactor : smallFactor || 1 / Math.ceil(small.extent / limit);
+    const factor = useLarge ? largeFactor : smallFactor || 1 / Math.ceil(small.extent / size);
     const width = Math.ceil(source.image.width * factor);
     const height = Math.ceil(source.image.height * factor);
     const left = Math.floor((size - width) / 2);
@@ -239,9 +241,10 @@ export async function generateIcons(region: 'face' | 'full' = 'face') {
 
 if (import.meta.main) {
   const directory = 'public/icons';
-  await mkdir(directory, { recursive: true });
+  validateFixedStoreIcon(await readFile(join(directory, '128.png')));
   for (const { size, sourceSize, factor, width, height, image } of await generateIcons()) {
     await writeFile(join(directory, `${size}.png`), encodePng(image));
     console.log(`${size}px: ${sourceSize}px × ${factor} → ${width}×${height}px`);
   }
+  console.log('128px: verified supplied PNG (SHA-256)');
 }
