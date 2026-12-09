@@ -9,13 +9,22 @@ vi.mock('wxt/browser', () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('defaults missing and unknown settings and accepts both uncolored characters', () => {
+test('defaults missing and unknown settings and accepts circle and both uncolored characters', () => {
   const defaults = { character: 'a-pink', size: 32, visible: true };
   expect(readMateSettings(undefined, undefined, undefined)).toEqual(defaults);
   expect(readMateSettings('../a-blue', '64', null)).toEqual(defaults);
-  for (const character of ['jun', 'min']) {
+  for (const character of ['jun', 'min', 'circle']) {
     expect(readMateSettings(character, 64, false)).toEqual({ character, size: 64, visible: false });
   }
+});
+
+test.each([32, 64] as const)('keeps the circle the same size with the %i setting', async (size) => {
+  vi.stubGlobal('Image', undefined);
+  expect(await loadMateAssets('circle', size)).toEqual({
+    kind: 'circle',
+    manifest: { id: 'circle', frameSize: size },
+    layout: { stageSize: 24, rects: { body: [4, 4, 16, 16] } },
+  });
 });
 
 test.each([
@@ -35,7 +44,9 @@ test.each([
       }
     },
   );
-  const { atlas, hoverRays, headBadges } = await loadMateAssets('a-pink', size);
+  const assets = await loadMateAssets('a-pink', size);
+  if (assets.kind !== 'sprite') throw new Error('Expected sprite assets.');
+  const { atlas, hoverRays, headBadges } = assets;
   const origin = 'chrome-extension://fixture/mates';
   const icons = `${origin}/icons/for-${size}`;
   expect(atlas).toBe(`${origin}/characters/a-pink/${size}/atlas.png`);
