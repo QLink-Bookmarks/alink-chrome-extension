@@ -55,17 +55,33 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
 }) => {
   mockApi.providerModels.set(
     'A',
-    mockSaveProviders.map((provider) =>
-      provider.providerType === 'CLAUDE'
-        ? {
+    mockSaveProviders
+      .map((provider) => {
+        if (provider.providerType === 'CLAUDE') {
+          return {
             ...provider,
             models: [
               { id: 16, model: 'claude-incompatible', priority: 0, userProviderId: null },
               ...provider.models,
             ],
-          }
-        : provider,
-    ),
+          };
+        }
+        if (provider.providerType === 'OPENAI') {
+          return {
+            ...provider,
+            models: [
+              { id: 6, model: 'DEFAULT', priority: 1, userProviderId: 10 },
+              ...provider.models,
+            ],
+          };
+        }
+        return provider;
+      })
+      .concat({
+        providerId: 4,
+        providerType: 'UNKNOWN_PROVIDER',
+        models: [{ id: 8, model: 'unknown-model', priority: 1, userProviderId: 13 }],
+      }),
   );
   mockApi.defaultProviderIds.set('A', 2);
   mockApi.accountSettings.set('A', accountSettings);
@@ -82,12 +98,14 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
     .poll(() => mockApi.saveRequests.map(({ path }) => path).sort())
     .toEqual([providersPath, settingsPath]);
   await page.getByRole('link', { name: '일반' }).click();
-  const row = page.locator('.settings-row').filter({ hasText: '기본 제공자' });
+  const row = page.getByRole('region', { name: '기본 제공자' });
   await expect(row).toHaveAttribute('aria-busy', 'true');
   await expect(defaultProvider(page)).toHaveCount(0);
   reading.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
-  await expect(row.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
+  await expect(defaultProvider(page).locator('[data-provider-logo="openai"]')).toBeVisible();
+  const openAiModels = row.getByText('OpenAI · DEFAULT, gpt-4o-mini', { exact: true });
+  await expect(openAiModels).toBeVisible();
   const providerLabel = await row.getByText('기본 제공자', { exact: true }).boundingBox();
   const actionLabel = await page.getByText('액션 자동 추가', { exact: true }).boundingBox();
   expect(providerLabel!.x).toBe(actionLabel!.x);
@@ -107,12 +125,23 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await expect(defaultProvider(page)).toBeFocused();
   await expect(defaultProvider(page)).toHaveCSS('outline-width', '2px');
   await expect(defaultProvider(page)).toHaveCSS('box-shadow', 'none');
+  const closedHeight = (await row.boundingBox())!.height;
   await page.keyboard.press('Enter');
   const list = page.getByRole('listbox', { name: '기본 제공자' });
   await expect(list).toBeFocused();
+  expect((await row.boundingBox())!.height).toBe(closedHeight);
   await expect(list.getByRole('option')).toHaveText(['Claude', 'OpenAI', 'Gemini']);
+  for (const [name, kind] of [
+    ['Claude', 'claude'],
+    ['OpenAI', 'openai'],
+    ['Gemini', 'gemini'],
+  ]) {
+    await expect(
+      list.getByRole('option', { name }).locator(`[data-provider-logo="${kind}"]`),
+    ).toBeVisible();
+  }
   await expect(list.getByText('gpt-4o-mini', { exact: true })).toHaveCount(0);
-  await expect(row.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
+  await expect(openAiModels).toBeVisible();
   await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('OpenAI');
   await page.keyboard.press('ArrowUp');
   await expect(list.getByRole('option', { name: 'Claude' })).toHaveCSS('outline-width', '2px');
@@ -121,13 +150,13 @@ test('reads settings once on tab open and saves the keyboard-selected provider a
   await expect(list).toHaveCount(0);
   await expect(defaultProvider(page)).toBeDisabled();
   await expect(defaultProvider(page)).toHaveText('Claude');
-  const models = row.getByText('claude-haiku-4.5 · claude-sonnet-4', { exact: true });
+  const models = row.getByText('Claude · claude-haiku-4.5, claude-sonnet-4', { exact: true });
   await expect(models).toBeVisible();
   const selectedControl = (await defaultProvider(page).boundingBox())!;
   expect((await models.boundingBox())!.y).toBeGreaterThanOrEqual(
     selectedControl.y + selectedControl.height,
   );
-  await expect(row.getByText('gpt-4o-mini', { exact: true })).toHaveCount(0);
+  await expect(openAiModels).toHaveCount(0);
   await expect
     .poll(() => mockApi.settingsWrites.map(({ body }) => body))
     .toEqual([{ defaultProviderId: 1, defaultModelId: 5 }]);
@@ -195,7 +224,7 @@ test('quietly restores the previous provider if account settings cannot be saved
   await expect(page.getByText('gemini-2.0-flash', { exact: true })).toBeVisible();
   writing.release();
   await expect(defaultProvider(page)).toHaveText('OpenAI');
-  await expect(page.getByText('gpt-4o-mini', { exact: true })).toBeVisible();
+  await expect(page.getByText('OpenAI · gpt-4o-mini', { exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(mockApi.settingsWrites).toHaveLength(1);
   expect(mockApi.accountSettings.get('A')).toEqual(accountSettings);
@@ -222,7 +251,7 @@ test('hides only the provider row when signed out, when there are no models, or 
     };
     if (!failure) await signIn(context, extensionId);
     else await page.reload();
-    const row = page.locator('.settings-row').filter({ hasText: '기본 제공자' });
+    const row = page.getByRole('region', { name: '기본 제공자' });
     await expect(row).toHaveAttribute('aria-busy', 'true');
     reading.release();
     await expect(row).toHaveCount(0);
