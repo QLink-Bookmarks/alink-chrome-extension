@@ -191,16 +191,17 @@ test('opens search on manage roots, preserves picker scroll, and returns to mana
   await mate(page).click();
   await expect(dialog(page)).toHaveAccessibleName(/유사한 링크가 16개/);
   const scroll = dialog(page).locator('.mate-bubble-scroll');
-  await scroll.evaluate((element) => {
-    element.scrollTop = 125;
-  });
-  const before = await scroll.evaluate((element) => element.scrollTop);
-  expect(before).toBeGreaterThan(0);
-  await opener(page).click();
+  const scrollTop = () => scroll.evaluate((element) => element.scrollTop);
+  const pickerBox = (await scroll.boundingBox())!;
+  await page.mouse.move(pickerBox.x + pickerBox.width / 2, pickerBox.y + pickerBox.height / 2);
+  await page.mouse.wheel(0, 125);
+  await expect.poll(scrollTop).toBe(125);
+  const openerBox = (await opener(page).boundingBox())!;
+  await page.mouse.click(openerBox.x + openerBox.width / 2, openerBox.y + openerBox.height / 2);
   await expect(input(page)).toBeFocused();
   await input(page).press('Escape');
   await expect(opener(page)).toBeFocused();
-  expect(await scroll.evaluate((element) => element.scrollTop)).toBe(before);
+  expect(await scrollTop()).toBe(125);
   await visit(page, single);
   await expect(page.locator('.saved-liner, .saved-preview')).toBeVisible();
   await mate(page).click();
