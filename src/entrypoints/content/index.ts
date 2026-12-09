@@ -456,7 +456,11 @@ export default defineContentScript({
         void (async () => {
           const shown = await summonMate();
           const mate = shown ? ui.mounted?.value : undefined;
-          if (mate && displaySettings.display === 'summoned') await waitForEntry(mate);
+          if (mate) {
+            await (displaySettings.display === 'summoned'
+              ? waitForEntry(mate)
+              : mate.bubble.whenEntryReady());
+          }
           const opened =
             !exit && mate === ui.mounted?.value && (mate?.bubble.handleSearchEntry() ?? false);
           sendResponse({ opened } satisfies SearchEntryResult);
