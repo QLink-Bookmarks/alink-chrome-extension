@@ -621,12 +621,14 @@ test('keeps the search keyword and results when switching tabs and returning', a
   extensionId,
   mockApi,
 }) => {
+  mockApi.indexDatasets.set('A', { links: [storedLink(2, fixture)], folders: [] });
   mockApi.searchPages.set('여행', [
     { contents: [result(1, '여행 계획')], hasNext: false, nextCursor: null },
   ]);
   await signIn(context, extensionId);
   const other = await context.newPage();
   await visit(page);
+  await expect(mate(page)).toHaveAccessibleDescription('저장됨, 미분류');
   await command(page);
   await input(page).fill('여행');
   await expect(options(page)).toHaveAccessibleName('여행 계획');
@@ -688,11 +690,14 @@ test('shows login on session expiry and does not reuse the previous account resu
   extensionId,
   mockApi,
 }) => {
+  mockApi.indexDatasets.set('A', { links: [storedLink(1, fixture, folder.id)], folders: [folder] });
+  mockApi.indexDatasets.set('B', { links: [storedLink(2, fixture)], folders: [] });
   mockApi.searchPages.set('account', [
     { contents: [result(1, 'First account')], hasNext: false, nextCursor: null },
   ]);
   await signIn(context, extensionId);
   await visit(page);
+  await expect(mate(page)).toHaveAccessibleDescription('저장됨, 여행');
   await command(page);
   await input(page).fill('account');
   await expect(options(page)).toHaveAccessibleName('First account');
@@ -710,6 +715,7 @@ test('shows login on session expiry and does not reuse the previous account resu
   ]);
   await signIn(context, extensionId, 'B');
   await visit(page);
+  await expect(mate(page)).toHaveAccessibleDescription('저장됨, 미분류');
   await command(page);
   await expect(input(page)).toHaveValue('');
   await input(page).fill('account');

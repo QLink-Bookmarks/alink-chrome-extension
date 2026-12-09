@@ -148,7 +148,7 @@ test('hides the mate and saved preview on the same host, then restores them live
     await expect(preview(tab)).toHaveCount(0);
     await expect
       .poll(() => send(tab, 'mate/ping'))
-      .toEqual({ mounted: false, reason: 'site-hidden' });
+      .toEqual({ mounted: false, reason: 'site-hidden', host: 'localhost' });
   }
   await expect(preview(otherHost)).toBeVisible();
   await page.reload();
@@ -157,6 +157,7 @@ test('hides the mate and saved preview on the same host, then restores them live
     .toEqual({
       mounted: false,
       reason: 'site-hidden',
+      host: 'localhost',
     });
 
   await hiddenSites(context, []);
@@ -183,6 +184,7 @@ test('uses the popup for hidden-site entries and for a tab without content', asy
     .toEqual({
       mounted: false,
       reason: 'site-hidden',
+      host: 'localhost',
     });
 
   for (const input of ['save-page', 'save-link-under-cursor', 'menu-link'] as const) {
@@ -280,6 +282,7 @@ test('keeps a hidden site across browser restarts', async ({ build }, testInfo) 
         .toEqual({
           mounted: false,
           reason: 'site-hidden',
+          host: 'localhost',
         });
       await expect(mate(page)).toHaveCount(0);
     } finally {

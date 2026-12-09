@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -12,7 +13,8 @@ import { subscribeToAuthView } from '@/features/auth/client/auth-client';
 import { useAuthState } from '@/features/auth/client/use-auth-state';
 import { AuthPanel } from '@/features/bubble/auth-panel';
 import { mateAccent } from '@/features/bubble/mate-accent';
-import { matePing, type MatePingResponse } from '@/features/bubble/mate-ping';
+import { matePing, mateSummon, type MatePingResponse } from '@/features/bubble/mate-ping';
+import { OptionRail } from '@/features/bubble/option-rail';
 import type { ManageDrafts } from '@/features/manage/manage-drafts';
 import { ManagePanel, type ManagePanelHandle } from '@/features/manage/manage-panel';
 import { loadMateAssets, readMateSettings, type MateAssets } from '@/features/mate/assets';
@@ -31,6 +33,8 @@ import { useSaveLinkMutation } from '@/features/save/use-save-link-mutation';
 import { useSaveOptionsQuery } from '@/features/save/use-save-options-query';
 import { searchPopupEntryKey, type SearchLink } from '@/features/search/messages';
 import { SearchPanel } from '@/features/search/search-panel';
+import { removeHiddenSite } from '@/features/settings/hidden-sites';
+import { readDisplaySettings, settingsKeys, siteHost } from '@/features/settings/settings-keys';
 import {
   urlIndexChanged,
   urlIndexLookup,
@@ -40,13 +44,14 @@ import { isHttpUrl } from '@/lib/url/normalize-url';
 import { linkDetailUrl } from '@/lib/web-origin';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
+import '@/features/bubble/option-rail.css';
 import '@/features/manage/manage-actions.css';
 import '@/features/manage/manage-panel.css';
 import '@/features/save/save-form.css';
 import '@/features/save/saved-liner.css';
 import '@/features/search/search-panel.css';
 
-const characterKey = 'settings.mate.character';
+const { character: characterKey, display: displayKey, hiddenSites: hiddenSitesKey } = settingsKeys;
 const notices = {
   unavailable: '이 페이지에는 메이트를 띄울 수 없어요',
   hidden: '메이트가 숨겨져 있어요',
@@ -103,7 +108,9 @@ export function toAriaKeyShortcut(shortcut: string | undefined): string | undefi
   return [...modifiers, key].join('+');
 }
 
-async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | undefined> {
+async function checkMate(
+  tab: Browser.tabs.Tab | undefined,
+): Promise<{ notice?: Notice; hiddenHost?: string } | undefined> {
   if (tab?.id === undefined) return;
   let timer: number | undefined;
   try {
@@ -111,14 +118,15 @@ async function checkMate(tab: Browser.tabs.Tab | undefined): Promise<Notice | un
       timer = window.setTimeout(resolve, 1000);
     });
     const answer = await Promise.race<MatePingResponse | undefined>([
-      browser.tabs.sendMessage(tab.id, { type: matePing }),
+      browser.tabs.sendMessage(tab.id, { type: matePing }, { frameId: 0 }),
       timeout,
     ]);
-    if (tab.status !== 'loading' && answer?.mounted === false && answer.reason === 'hidden') {
-      return 'hidden';
+    if (answer?.mounted === false) {
+      if (answer.reason === 'site-hidden') return { hiddenHost: answer.host };
+      if (answer.reason === 'hidden' && tab.status !== 'loading') return { notice: 'hidden' };
     }
   } catch {
-    if (tab.status === 'complete') return 'unavailable';
+    if (tab.status === 'complete') return { notice: 'unavailable' };
   } finally {
     window.clearTimeout(timer);
   }
@@ -134,24 +142,28 @@ async function lookupPage(url: string): Promise<UrlIndexResult> {
 interface SavePanelProps {
   tab: Browser.tabs.Tab | null;
   authRevision: number;
-  hidden: boolean;
+  legacyHidden: boolean;
+  hiddenSiteNotice: ReactNode;
   portrait: ReactNode;
   popup: RefObject<HTMLElement | null>;
   startSearch: boolean;
   searchShortcut?: string;
   onSearchEntry: () => void;
+  onSettings: () => void;
   onSignedOut: () => void;
 }
 
 function SavePanel({
   tab,
   authRevision,
-  hidden,
+  legacyHidden,
+  hiddenSiteNotice,
   portrait,
   popup,
   startSearch,
   searchShortcut,
   onSearchEntry,
+  onSettings,
   onSignedOut,
 }: SavePanelProps) {
   const tabId = tab?.id;
@@ -176,7 +188,7 @@ function SavePanel({
   const savedLine = useRef<HTMLDivElement>(null);
   const formScroll = useRef<HTMLDivElement>(null);
   const manage = useRef<ManagePanelHandle>(null);
-  const basePanel = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const restoreSearchFocus = useRef(false);
   const openingSearchLink = useRef(false);
   const screen = savedFolder
@@ -188,7 +200,7 @@ function SavePanel({
         : page && lookup && draft
           ? 'form'
           : 'loading';
-  const showingSearch = searchOpen && screen !== 'loading' && screen !== 'success';
+  const showingSearch = searchOpen && screen !== 'loading';
   const options = useSaveOptionsQuery(screen === 'form', authRevision);
   const { mutateAsync } = useSaveLinkMutation();
 
@@ -252,7 +264,7 @@ function SavePanel({
     if (showingSearch) return;
     if (restoreSearchFocus.current) {
       restoreSearchFocus.current = false;
-      const opener = basePanel.current?.querySelector<HTMLElement>('[data-search-opener]');
+      const opener = rail.current?.querySelector<HTMLElement>('[data-search-opener]');
       if (opener) {
         opener.focus({ preventScroll: true });
         return;
@@ -322,6 +334,7 @@ function SavePanel({
       if (showingSearch) {
         event.preventDefault();
         handleSearchBack();
+        return;
       } else if (manage.current?.handleEscape()) {
         event.preventDefault();
       }
@@ -329,7 +342,7 @@ function SavePanel({
     if (event.key !== 'Tab') return;
     const targets = [
       ...event.currentTarget.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
+        ':is(button, input, textarea):not(:disabled, [hidden] *)',
       ),
     ];
     const target = event.target as HTMLElement;
@@ -351,7 +364,11 @@ function SavePanel({
       .catch(() => undefined);
   }
 
-  function handleSearch() {
+  function handleToggleSearch() {
+    if (searchOpen) {
+      handleSearchBack();
+      return;
+    }
     setOpenCount((count) => count + 1);
     setSearchOpen(true);
   }
@@ -383,15 +400,10 @@ function SavePanel({
   }
 
   return (
-    <>
-      <div ref={basePanel} hidden={showingSearch} inert={showingSearch}>
-        {page === null && (
-          <CannotSavePanel
-            portrait={portrait}
-            onSearch={handleSearch}
-            searchShortcut={searchShortcut}
-          />
-        )}
+    <div className="popup-layout" onKeyDown={handleKeyDown}>
+      <div className="popup-panel" hidden={showingSearch} inert={showingSearch}>
+        {hiddenSiteNotice}
+        {page === null && <CannotSavePanel portrait={portrait} />}
         {screen === 'success' && savedFolder && (
           <div className="popup-saved">
             {portrait}
@@ -399,7 +411,7 @@ function SavePanel({
           </div>
         )}
         {screen === 'manage' && manageUrl && (
-          <div className="popup-manage-scroll" onKeyDown={handleKeyDown}>
+          <div className="popup-manage-scroll">
             <ManagePanel
               ref={manage}
               surface="popup"
@@ -412,8 +424,6 @@ function SavePanel({
               onAnnounce={setAnnouncement}
               onOpenLink={handleOpenLink}
               onClose={() => window.close()}
-              onSearch={handleSearch}
-              searchShortcut={searchShortcut}
               onSignedOut={onSignedOut}
               portrait={portrait}
             />
@@ -424,8 +434,10 @@ function SavePanel({
         )}
         {screen === 'form' && page && draft && lookup && (
           <>
-            {hidden && <div className="popup-notice">{notices.hidden}</div>}
-            <div ref={formScroll} className="popup-save-scroll" onKeyDown={handleKeyDown}>
+            {legacyHidden && !hiddenSiteNotice && (
+              <div className="popup-notice">{notices.hidden}</div>
+            )}
+            <div ref={formScroll} className="popup-save-scroll">
               <SaveForm
                 page={page}
                 draft={draft}
@@ -434,8 +446,6 @@ function SavePanel({
                 saving={pending}
                 failed={failed}
                 portrait={portrait}
-                onSearch={handleSearch}
-                searchShortcut={searchShortcut}
                 onDraftChange={(next) => {
                   setDraft(next);
                   setFailed(false);
@@ -447,7 +457,7 @@ function SavePanel({
         )}
       </div>
       {showingSearch && (
-        <div className="popup-search" onKeyDown={handleKeyDown}>
+        <div className="popup-panel popup-search">
           <SearchPanel
             key={openCount}
             surface="popup"
@@ -459,22 +469,36 @@ function SavePanel({
           />
         </div>
       )}
-    </>
+      <OptionRail
+        ref={rail}
+        variant="popup"
+        searchPressed={showingSearch}
+        searchShortcut={searchShortcut}
+        onSearch={handleToggleSearch}
+        onSettings={onSettings}
+      />
+    </div>
   );
 }
 
 function Popup() {
   const { status, checkFailed, recheck } = useAuthState();
-  const [notice, setNotice] = useState<Notice>();
+  const [mateStatus, setMateStatus] = useState<Awaited<ReturnType<typeof checkMate>>>();
   const [tab, setTab] = useState<Browser.tabs.Tab | null>();
   const [authRevision, setAuthRevision] = useState(0);
   const [startSearch, setStartSearch] = useState<boolean>();
   const [searchShortcut, setSearchShortcut] = useState<string>();
   const popup = useRef<HTMLElement>(null);
+  const openingSettings = useRef(false);
+  const showingSite = useRef(false);
   const [character, setCharacter] = useState(
     () => readMateSettings(undefined, undefined, undefined).character,
   );
   const [assets, setAssets] = useState<MateAssets>();
+  const [hiddenSites, setHiddenSites] = useState<string[]>([]);
+  const notice = mateStatus?.notice;
+  const host = (tab?.url ? siteHost(tab.url) : undefined) ?? mateStatus?.hiddenHost;
+  const siteHidden = !!host && hiddenSites.includes(host);
 
   if (status === 'signed-out' && startSearch) setStartSearch(false);
 
@@ -509,35 +533,55 @@ function Popup() {
 
   useEffect(() => {
     let active = true;
-    let receivedChange = false;
+    const changed = new Set<string>();
+    let display: ReturnType<typeof readDisplaySettings>['display'] = 'always';
     const handleChange: Parameters<typeof browser.storage.sync.onChanged.addListener>[0] = (
       changes,
     ) => {
-      if (!changes[characterKey]) return;
-      receivedChange = true;
-      setCharacter(
-        readMateSettings(changes[characterKey].newValue, undefined, undefined).character,
-      );
+      if (changes[characterKey]) {
+        changed.add(characterKey);
+        setCharacter(
+          readMateSettings(changes[characterKey].newValue, undefined, undefined).character,
+        );
+      }
+      if (changes[hiddenSitesKey]) {
+        changed.add(hiddenSitesKey);
+        setHiddenSites(
+          readDisplaySettings({ [hiddenSitesKey]: changes[hiddenSitesKey].newValue }).hiddenSites,
+        );
+      }
+      if (changes[displayKey]) {
+        changed.add(displayKey);
+        display = readDisplaySettings({ [displayKey]: changes[displayKey].newValue }).display;
+      }
     };
     browser.storage.sync.onChanged.addListener(handleChange);
-    void browser.storage.sync
-      .get(characterKey)
+    const settings = browser.storage.sync
+      .get([characterKey, hiddenSitesKey, displayKey])
       .then((value) => {
-        if (active && !receivedChange) {
+        if (!active) return;
+        if (!changed.has(characterKey)) {
           setCharacter(readMateSettings(value[characterKey], undefined, undefined).character);
         }
+        const next = readDisplaySettings(value);
+        if (!changed.has(hiddenSitesKey)) setHiddenSites(next.hiddenSites);
+        if (!changed.has(displayKey)) display = next.display;
       })
       .catch(() => undefined);
     const unsubscribe = subscribeToAuthView(({ status }) => {
       if (status === 'signed-in') setAuthRevision((revision) => revision + 1);
     });
-    void browser.tabs
-      .query({ active: true, currentWindow: true })
-      .then(async ([tab]) => {
+    void Promise.all([browser.tabs.query({ active: true, currentWindow: true }), settings])
+      .then(async ([[tab]]) => {
         if (!active) return;
         setTab(tab ?? null);
+        if (tab?.id !== undefined && display === 'summoned') {
+          void browser.tabs
+            .sendMessage(tab.id, { type: mateSummon }, { frameId: 0 })
+            .catch(() => undefined);
+        }
         const next = await checkMate(tab);
-        if (active) setNotice(next);
+        if (active) setMateStatus(next);
       })
       .catch(() => {
         if (active) setTab(null);
@@ -562,6 +606,38 @@ function Popup() {
     };
   }, [character]);
 
+  async function handleOpenSettings() {
+    if (openingSettings.current) return;
+    openingSettings.current = true;
+    try {
+      await browser.runtime.sendMessage({ type: 'settings/open' });
+      window.close();
+    } catch {
+      openingSettings.current = false;
+    }
+  }
+
+  async function handleShowSite() {
+    if (!host || !siteHidden || showingSite.current) return;
+    showingSite.current = true;
+    if (await removeHiddenSite(host)) {
+      const target =
+        popup.current?.querySelector<HTMLElement>(
+          '[data-save-title]:not(:disabled), .popup-saved .saved-liner',
+        ) ?? popup.current;
+      target?.focus({ preventScroll: true });
+    }
+    showingSite.current = false;
+  }
+
+  const hiddenSiteNotice = siteHidden ? (
+    <div className="popup-notice popup-hidden-site">
+      <span>이 사이트에서 메이트가 숨겨져 있어요</span>
+      <button type="button" aria-label="다시 보이기" onClick={() => void handleShowSite()}>
+        <X aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
   const portrait = (
     <MatePortrait
       assets={assets?.manifest.id === character ? assets : undefined}
@@ -570,37 +646,40 @@ function Popup() {
   );
   return (
     <ThemeProvider accent={mateAccent(character)}>
-      <main
-        ref={popup}
-        className="toolbar-popup"
-        tabIndex={status === 'signed-in' ? -1 : undefined}
-      >
-        {status === 'signed-in' ? (
-          tab !== undefined &&
-          startSearch !== undefined && (
-            <SavePanel
-              key={authRevision}
-              tab={tab}
-              authRevision={authRevision}
-              hidden={notice === 'hidden'}
-              portrait={portrait}
-              popup={popup}
-              startSearch={startSearch}
-              searchShortcut={searchShortcut}
-              onSearchEntry={() => setStartSearch(false)}
-              onSignedOut={() => void recheck().catch(() => undefined)}
-            />
-          )
+      <main ref={popup} className="toolbar-popup" tabIndex={-1}>
+        {status === 'signed-in' && tab !== undefined && startSearch !== undefined ? (
+          <SavePanel
+            key={authRevision}
+            tab={tab}
+            authRevision={authRevision}
+            legacyHidden={notice === 'hidden'}
+            hiddenSiteNotice={hiddenSiteNotice}
+            portrait={portrait}
+            popup={popup}
+            startSearch={startSearch}
+            searchShortcut={searchShortcut}
+            onSearchEntry={() => setStartSearch(false)}
+            onSettings={() => void handleOpenSettings()}
+            onSignedOut={() => void recheck().catch(() => undefined)}
+          />
         ) : (
-          <>
-            {notice && <div className="popup-notice">{notices[notice]}</div>}
-            <AuthPanel
-              status={status}
-              checkFailed={checkFailed}
-              portrait={portrait}
-              surface="popup"
-            />
-          </>
+          <div className="popup-layout">
+            <div className="popup-panel">
+              {hiddenSiteNotice ??
+                (status !== 'signed-in' && notice && (
+                  <div className="popup-notice">{notices[notice]}</div>
+                ))}
+              {status !== 'signed-in' && (
+                <AuthPanel
+                  status={status}
+                  checkFailed={checkFailed}
+                  portrait={portrait}
+                  surface="popup"
+                />
+              )}
+            </div>
+            <OptionRail variant="popup" onSettings={() => void handleOpenSettings()} />
+          </div>
         )}
       </main>
     </ThemeProvider>

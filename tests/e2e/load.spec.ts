@@ -23,7 +23,7 @@ test('registers the extension service worker and loads popup and options', async
     await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue');
     if (path === 'options.html')
       await expect(page.getByRole('heading', { name: '메이트' })).toBeVisible();
-    else await expect(page.locator('main')).toHaveCSS('width', '320px');
+    else await expect(page.locator('main')).toHaveCSS('width', '368px');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
@@ -100,7 +100,7 @@ test.describe('standalone development build', () => {
     const response = await page.goto(`chrome-extension://${extensionId}/popup.html`);
     expect(response?.ok()).toBe(true);
     await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue');
-    await expect(page.locator('main')).toHaveCSS('width', '320px');
+    await expect(page.locator('main')).toHaveCSS('width', '368px');
     expect(errors).toEqual([]);
   });
 });

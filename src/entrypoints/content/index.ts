@@ -435,8 +435,8 @@ export default defineContentScript({
         const answer: MatePingResponse =
           stored[settingsKeys.visible] === false
             ? { mounted: false, reason: 'hidden' }
-            : isSiteHidden()
-              ? { mounted: false, reason: 'site-hidden' }
+            : host !== undefined && isSiteHidden()
+              ? { mounted: false, reason: 'site-hidden', host }
               : ui.mounted && !exit
                 ? { mounted: true }
                 : {

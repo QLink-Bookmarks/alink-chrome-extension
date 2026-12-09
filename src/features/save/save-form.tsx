@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { FolderSelect } from '@/components/ui/folder-select';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { SearchButton } from '@/features/search/search-button';
 import {
   saveLink,
   type SaveLinkRequest,
@@ -20,6 +19,7 @@ import {
   type SaveProvider,
 } from './messages';
 import { ProviderLogo } from './provider-logo';
+import { useSaveDefaults } from './use-save-defaults';
 import type { useSaveOptionsQuery } from './use-save-options-query';
 
 const linkLabel = '링크,';
@@ -28,7 +28,7 @@ export interface SaveDraft {
   title: string;
   folderId: number | null;
   providerKey: string | null;
-  generateTodo: boolean;
+  generateTodo: boolean | null;
   memo: string;
   actionTitle: string;
   memoOpen: boolean;
@@ -39,7 +39,7 @@ export function createSaveDraft(title: string): SaveDraft {
     title,
     folderId: null,
     providerKey: null,
-    generateTodo: false,
+    generateTodo: null,
     memo: '',
     actionTitle: '',
     memoOpen: false,
@@ -59,8 +59,6 @@ interface SaveFormProps {
   titleId?: string;
   onDraftChange: (draft: SaveDraft) => void;
   onSubmit: (request: SaveLinkRequest) => void;
-  onSearch?: () => void;
-  searchShortcut?: string;
 }
 
 interface ProviderPickerProps {
@@ -237,8 +235,6 @@ export function SaveForm({
   portrait,
   onDraftChange,
   onSubmit,
-  onSearch,
-  searchShortcut,
 }: SaveFormProps) {
   const form = useRef<HTMLDivElement>(null);
   const folderField = useRef<HTMLDivElement>(null);
@@ -248,6 +244,8 @@ export function SaveForm({
   const actionId = useId();
   const fieldsId = useId();
   const { data, isError } = options;
+  const saveDefaults = useSaveDefaults();
+  const generateTodo = draft.generateTodo ?? saveDefaults.generateTodo;
   const loading = !data && !isError;
   const folders = isError ? [] : (data?.folders ?? []);
   const providers = isError ? [] : (data?.providers ?? []);
@@ -331,7 +329,7 @@ export function SaveForm({
         ...fields,
         kind,
         provider: { userProviderId, modelId },
-        generateTodo: draft.generateTodo,
+        generateTodo,
       });
     }
   }
@@ -351,7 +349,6 @@ export function SaveForm({
             {page.hostname}
           </span>
         )}
-        {onSearch && <SearchButton onClick={onSearch} shortcut={searchShortcut} />}
       </div>
       <div className="save-fields">
         <Input
@@ -475,9 +472,9 @@ export function SaveForm({
                   className="save-todo-switch"
                   variant="ghost"
                   role="switch"
-                  aria-checked={draft.generateTodo}
+                  aria-checked={generateTodo}
                   disabled={locked || loading}
-                  onClick={() => onDraftChange({ ...draft, generateTodo: !draft.generateTodo })}
+                  onClick={() => onDraftChange({ ...draft, generateTodo: !generateTodo })}
                 >
                   액션 자동 추가
                   <span className="save-todo-track" aria-hidden />
