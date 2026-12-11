@@ -6,8 +6,8 @@ afterEach(() => {
 });
 
 describe('readPageInfo', () => {
-  it('uses the current URL and hostname and prefers the normalized Open Graph title', () => {
-    document.title = 'Tab title';
+  it('uses the current URL, hostname, and tab title even when the Open Graph title differs', () => {
+    document.title = 'Tab title - Site';
     const meta = document.createElement('meta');
     meta.setAttribute('property', 'og:title');
     meta.content = '  OG\n  title  ';
@@ -16,11 +16,11 @@ describe('readPageInfo', () => {
     expect(readPageInfo()).toEqual({
       url: location.href,
       hostname: location.hostname,
-      title: 'OG title',
+      title: 'Tab title - Site',
     });
   });
 
-  it('uses the tab title when the Open Graph title is missing or blank and caps it at 300', () => {
+  it('normalizes the tab title and caps it at 300 when the Open Graph title is missing or blank', () => {
     document.title = `  Tab   ${'x'.repeat(300)} `;
     const expected = `Tab ${'x'.repeat(296)}`;
     expect(readPageInfo().title).toBe(expected);

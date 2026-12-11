@@ -418,7 +418,7 @@ test('saves below the hidden notice, keeps input through failure and focuses one
   await expect(popup.locator('.popup-notice')).toHaveText('이 사이트에서 메이트가 숨겨져 있어요');
   await expect(popup.getByRole('button', { name: '다시 보이기' })).toBeVisible();
   await expect(popup.locator('.save-form-header .popup-portrait')).toHaveCSS('width', '32px');
-  await expect(input(popup)).toHaveValue('OG popup title');
+  await expect(input(popup)).toHaveValue('Tab title');
   await expectSaveInputFocus(input(popup));
   const button = save(popup);
   await expect(button).toHaveCSS('background-color', await themeColor(button, '--primary'));
