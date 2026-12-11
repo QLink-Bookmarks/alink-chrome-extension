@@ -78,7 +78,7 @@ test('opens with the page title and default folder, and supports the form keyboa
   await mate(page).focus();
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toHaveAccessibleName('localhost');
-  await expect(titleInput(page)).toHaveValue('OG title');
+  await expect(titleInput(page)).toHaveValue('Tab title');
   await expectSaveInputFocus(titleInput(page));
   await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await expect(stage(page)).toHaveAttribute('data-state', 'active');
@@ -435,17 +435,27 @@ test('clears drafts on same-document navigation and switches the open form to lo
   mockApi,
 }) => {
   const auth = await signIn(context, extensionId);
+  await page.route(fixture, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>Link fixture</title><meta property="og:title" content="Link fixture">',
+    }),
+  );
   await openForm(page);
+  await expect(titleInput(page)).toHaveValue('Link fixture');
   await titleInput(page).fill('이 주소에서 바꾼 제목');
   await page.keyboard.press('Escape');
   await mate(page).click();
   await expect(titleInput(page)).toHaveValue('이 주소에서 바꾼 제목');
-  await page.evaluate(() => history.pushState({}, '', '?next=1'));
+  await page.evaluate(() => {
+    history.pushState({}, '', '?next=1');
+    document.title = 'Next tab title - Site';
+  });
   await expect(dialog(page)).toHaveCount(0);
   await page.mouse.move(150, 100);
   await expect(head(page)).toHaveCSS('background-image', /bookmark-plus/);
   await mate(page).click();
-  await expect(titleInput(page)).toHaveValue('Link fixture');
+  await expect(titleInput(page)).toHaveValue('Next tab title - Site');
   mockApi.behavior.refresh = 'expired';
   mockApi.saveBehavior.beforeResponse = async (url) =>
     url.pathname === '/api/links' ? 401 : undefined;
