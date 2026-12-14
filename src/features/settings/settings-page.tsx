@@ -8,6 +8,7 @@ import { MateSection } from './mate-section';
 import { SaveSection } from './save-section';
 import { ShortcutsSection } from './shortcuts-section';
 import { ThemeSection } from './theme-section';
+import { VersionSection } from './version-section';
 
 const sections = [
   { id: 'mate', title: '메이트', icon: Smile },
@@ -75,6 +76,7 @@ export function SettingsPage() {
             />
             <ShortcutsSection />
             <AccountSection status={status} />
+            <VersionSection />
           </>
         )}
       </main>

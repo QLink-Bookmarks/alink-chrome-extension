@@ -201,7 +201,8 @@
   line-height: 18px;
 }
 
-.settings-no-shortcut {
+.settings-no-shortcut,
+.settings-version {
   color: hsl(var(--muted-foreground));
   font-size: 13px;
 }
