@@ -1,0 +1,102 @@
+name: 개발용 zip (PR)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-dev-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  ARTIFACT_RETENTION_DAYS: '14'
+
+jobs:
+  build:
+    name: Build development artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
+      version: ${{ steps.metadata.outputs.version }}
+      short-sha: ${{ steps.metadata.outputs.short-sha }}
+      expires-on: ${{ steps.retention.outputs.expires-on }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build:dev
+      - name: Read version and commit
+        id: metadata
+        run: |
+          version=$(node -p "require('./package.json').version")
+          sha=$(git rev-parse HEAD)
+          printf 'version=%s\nshort-sha=%s\n' "$version" "${sha:0:7}" >> "$GITHUB_OUTPUT"
+      - name: Upload development artifact
+        id: upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: alink-extension-dev-${{ steps.metadata.outputs.version }}-${{ steps.metadata.outputs.short-sha }}
+          path: .output/chrome-mv3-development/
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          if-no-files-found: error
+      - name: Calculate artifact expiration date
+        id: retention
+        run: |
+          expires_on=$(date -u -d "+$ARTIFACT_RETENTION_DAYS days" +%F)
+          printf 'expires-on=%s\n' "$expires_on" >> "$GITHUB_OUTPUT"
+
+  comment:
+    name: Post development artifact link
+    needs: build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update the PR comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ARTIFACT_URL: ${{ needs.build.outputs.artifact-url }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SHORT_SHA: ${{ needs.build.outputs.short-sha }}
+          EXPIRES_ON: ${{ needs.build.outputs.expires-on }}
+        run: |
+          marker='<!-- alink-extension-dev-zip -->'
+          body="$marker
+          ### 개발용 zip
+
+          [개발용 zip 다운로드]($ARTIFACT_URL)
+
+          - 버전 \`$VERSION\`
+          - 커밋 \`$SHORT_SHA\`
+          - 보관 기한 $EXPIRES_ON (UTC, 업로드 후 ${ARTIFACT_RETENTION_DAYS}일)
+
+          압축 해제 → \`chrome://extensions\` → 개발자 모드 → 압축해제된 확장 프로그램 로드
+
+          개발 서버에 연결되는 빌드예요."
+
+          comments_path="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id=$(gh api --paginate --slurp "$comments_path" | jq -r --arg marker "$marker" '
+            first(.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id)
+          ')
+
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments_path" -f body="$body" --silent
+          fi
