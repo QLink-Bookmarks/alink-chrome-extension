@@ -1,0 +1,108 @@
+name: Weekly dependency check
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-dependency-check
+
+jobs:
+  check:
+    name: Bun dependency checks
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Run Bun dependency checks
+        shell: bash
+        env:
+          NO_COLOR: '1'
+        run: |
+          mkdir -p dependency-check
+          for tool in audit outdated; do
+            exit_code=0
+            bun "$tool" > "dependency-check/$tool.log" 2>&1 || exit_code=$?
+            printf '%s\n' "$exit_code" > "dependency-check/$tool.exit"
+          done
+      - name: Upload dependency check results
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: weekly-dependency-check
+          path: dependency-check/
+          if-no-files-found: error
+          overwrite: true
+
+  report:
+    name: Dependency issue report
+    needs: check
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download dependency check results
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: weekly-dependency-check
+          path: dependency-check/
+      - name: Report dependency check results
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: Weekly Doctor
+        run: |
+          audit_exit=$(cat dependency-check/audit.exit)
+          outdated_exit=$(cat dependency-check/outdated.exit)
+
+          {
+            printf '[워크플로 실행](%s/%s/actions/runs/%s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            for tool in audit outdated; do
+              printf '\n### `bun %s` (종료 코드 %s)\n\n' \
+                "$tool" "$(cat "dependency-check/$tool.exit")"
+              sed 's/^/    /' "dependency-check/$tool.log"
+            done
+          } > dependency-check/report.md
+          cat dependency-check/report.md >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$audit_exit" == 0 ]] && grep -q '^No vulnerabilities found' dependency-check/audit.log; then
+            audit_result=clean
+          elif [[ "$audit_exit" == 1 ]] && ! grep -q '^error:' dependency-check/audit.log &&
+            grep -Eq '^[1-9][0-9]* vulnerabilit(y|ies)([[:space:]]|$)' dependency-check/audit.log; then
+            audit_result=vulnerable
+          else
+            printf 'bun audit 실행 결과를 확인할 수 없습니다 (종료 코드 %s).\n' "$audit_exit" >&2
+            exit 1
+          fi
+
+          issues_api="repos/$GITHUB_REPOSITORY/issues"
+          if [[ "$audit_result" == vulnerable || "$outdated_exit" == 0 ]]; then
+            issue_number=$(gh api --paginate --slurp "$issues_api?state=open&per_page=100" |
+              jq -r --arg title "$ISSUE_TITLE" 'first(.[][] | select(.title == $title and .pull_request == null) | .number) // empty')
+
+            if [[ "$audit_result" == vulnerable ]]; then
+              if [[ -n "$issue_number" ]]; then
+                gh api --method PATCH "$issues_api/$issue_number" -F body=@dependency-check/report.md --jq .html_url
+              else
+                gh api "$issues_api" -f title="$ISSUE_TITLE" -F body=@dependency-check/report.md --jq .html_url
+              fi
+            elif [[ -n "$issue_number" ]]; then
+              gh api --method PATCH "$issues_api/$issue_number" -f state=closed -f state_reason=completed --jq .html_url
+            fi
+          fi
+
+          if [[ "$outdated_exit" != 0 ]]; then
+            printf 'bun outdated 실행에 실패했습니다 (종료 코드 %s).\n' "$outdated_exit" >&2
+            exit 1
+          fi

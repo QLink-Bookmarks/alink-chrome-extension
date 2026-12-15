@@ -22,9 +22,9 @@ jobs:
         run: |
           case "$HEAD_REF" in
             main|release|preview) echo "release branch: $HEAD_REF" ;;
-            feat/?*|refactor/?*|fix/?*) echo "ok: $HEAD_REF" ;;
+            feat/?*|refactor/?*|fix/?*|dependabot/?*) echo "ok: $HEAD_REF" ;;
             *)
-              echo "::error::Branch '$HEAD_REF' must start with feat/, refactor/ or fix/. CI runs only on PRs whose base matches those patterns, so a stacked PR on any other branch name gets no checks."
+              echo "::error::Branch '$HEAD_REF' must start with feat/, refactor/, fix/ or dependabot/. For stacked PRs, use a feat/, refactor/ or fix/ base branch so CI runs."
               exit 1
               ;;
           esac
