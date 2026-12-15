@@ -60,7 +60,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_TITLE: 주간 의존성 점검
+          ISSUE_TITLE: Weekly Doctor
         run: |
           audit_exit=$(cat dependency-check/audit.exit)
           outdated_exit=$(cat dependency-check/outdated.exit)
