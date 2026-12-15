@@ -10,6 +10,7 @@ concurrency:
 
 jobs:
   check:
+    name: Bun dependency checks
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -43,6 +44,7 @@ jobs:
           overwrite: true
 
   report:
+    name: Dependency issue report
     needs: check
     permissions:
       issues: write
@@ -84,21 +86,23 @@ jobs:
             exit 1
           fi
 
+          issues_api="repos/$GITHUB_REPOSITORY/issues"
+          if [[ "$audit_result" == vulnerable || "$outdated_exit" == 0 ]]; then
+            issue_number=$(gh api --paginate --slurp "$issues_api?state=open&per_page=100" |
+              jq -r --arg title "$ISSUE_TITLE" 'first(.[][] | select(.title == $title and .pull_request == null) | .number) // empty')
+
+            if [[ "$audit_result" == vulnerable ]]; then
+              if [[ -n "$issue_number" ]]; then
+                gh api --method PATCH "$issues_api/$issue_number" -F body=@dependency-check/report.md --jq .html_url
+              else
+                gh api "$issues_api" -f title="$ISSUE_TITLE" -F body=@dependency-check/report.md --jq .html_url
+              fi
+            elif [[ -n "$issue_number" ]]; then
+              gh api --method PATCH "$issues_api/$issue_number" -f state=closed -f state_reason=completed --jq .html_url
+            fi
+          fi
+
           if [[ "$outdated_exit" != 0 ]]; then
             printf 'bun outdated 실행에 실패했습니다 (종료 코드 %s).\n' "$outdated_exit" >&2
             exit 1
-          fi
-
-          issues_api="repos/$GITHUB_REPOSITORY/issues"
-          issue_number=$(gh api --paginate --slurp "$issues_api?state=open&per_page=100" |
-            jq -r --arg title "$ISSUE_TITLE" 'first(.[][] | select(.title == $title and .pull_request == null) | .number) // empty')
-
-          if [[ "$audit_result" == vulnerable ]]; then
-            if [[ -n "$issue_number" ]]; then
-              gh api --method PATCH "$issues_api/$issue_number" -F body=@dependency-check/report.md --jq .html_url
-            else
-              gh api "$issues_api" -f title="$ISSUE_TITLE" -F body=@dependency-check/report.md --jq .html_url
-            fi
-          elif [[ -n "$issue_number" ]]; then
-            gh api --method PATCH "$issues_api/$issue_number" -f state=closed -f state_reason=completed --jq .html_url
           fi
