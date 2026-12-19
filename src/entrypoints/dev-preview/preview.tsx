@@ -142,15 +142,24 @@ function FolderSample({
   disabled?: boolean;
 }) {
   const [value, setValue] = useState(initial);
+  const [created, setCreated] = useState<FolderOption[]>([]);
   return (
     <div className={defaultOpen ? 'grid content-start gap-2 pb-28' : 'grid content-start gap-2'}>
       <span className="text-muted-foreground">{label}</span>
       <FolderSelect
         aria-label={label}
-        folders={options}
+        folders={[...options, ...created]}
         placeholder="폴더 선택"
         emptyText="폴더가 없습니다"
         value={value}
+        onCreate={async (name) => {
+          if ([...options, ...created].some((folder) => folder.name === name)) {
+            return { status: 'duplicate' };
+          }
+          const folder = { id: `demo-${created.length}`, name };
+          setCreated([...created, folder]);
+          return { status: 'created', folder };
+        }}
         onChange={(folder) => setValue(folder.id)}
         defaultOpen={defaultOpen}
         disabled={disabled}

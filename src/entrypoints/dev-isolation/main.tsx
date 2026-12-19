@@ -7,13 +7,12 @@ import { Input } from '@/components/ui/input';
 import { createAlinkShadowRoot } from '@/lib/shadow-root';
 import './page.css';
 
-const folders = [
-  { id: 'work', name: '업무' },
-  { id: 'reading', name: '읽을거리' },
-];
-
 function IsolationSamples() {
   const [value, setValue] = useState<string | null>(null);
+  const [folders, setFolders] = useState([
+    { id: 'work', name: '업무' },
+    { id: 'reading', name: '읽을거리' },
+  ]);
   return (
     <section className="pointer-events-auto absolute right-0 top-0 grid w-[280px] gap-4 rounded-xl border border-border bg-card p-4">
       <h2 className="text-lg font-semibold">Shadow DOM</h2>
@@ -25,6 +24,11 @@ function IsolationSamples() {
         aria-label="닫힘"
         folders={folders}
         value={value}
+        onCreate={async (name) => {
+          const folder = { id: `demo-${folders.length}`, name };
+          setFolders([...folders, folder]);
+          return { status: 'created', folder };
+        }}
         onChange={(folder) => setValue(folder.id)}
         placeholder="폴더 선택"
         emptyText="폴더가 없습니다"

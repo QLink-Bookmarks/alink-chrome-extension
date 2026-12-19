@@ -461,6 +461,7 @@ function SavePanel({
                   setDraft(next);
                   setFailed(false);
                 }}
+                onSignedOut={onSignedOut}
                 onSubmit={(request) => void handleSave(request)}
               />
             </div>
