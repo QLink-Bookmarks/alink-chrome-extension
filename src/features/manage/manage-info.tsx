@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { FolderSelect } from '@/components/ui/folder-select';
+import { FolderSelect, type FolderCreateResult } from '@/components/ui/folder-select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCreateFolderMutation } from '@/features/save/use-create-folder-mutation';
 import { ManageEditFooter, useManageEdit } from './manage-memo';
 import type { ManageLeafProps } from './manage-panel';
 import { useManageFoldersQuery } from './use-manage-folders-query';
@@ -14,9 +15,11 @@ export function ManageInfo({
   hostname: string;
   folder: string;
 }) {
-  const { link, linkId, readOnly, drafts, onDraftsChange } = props;
+  const { link, linkId, readOnly, drafts, onDraftsChange, onSignedOut } = props;
   const edit = useManageEdit(props, 'info');
   const folders = useManageFoldersQuery(!readOnly, drafts.authRevision);
+  const createFolder = useCreateFolderMutation();
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const titleId = useId();
   const savedOn = new Date(link.createdAt).toLocaleDateString('en-CA').replaceAll('-', '.');
   const baseline = { title: link.title, folderId: link.folderId };
@@ -48,8 +51,16 @@ export function ManageInfo({
     }));
   }
 
+  async function handleCreateFolder(name: string): Promise<FolderCreateResult> {
+    const result = await createFolder.mutateAsync(name);
+    if (result.status === 'signed-out') onSignedOut();
+    if (result.status !== 'created') return result;
+    await folders.applyCreatedFolder(result);
+    return { status: 'created', folder: { id: String(result.folder.id), name } };
+  }
+
   function handleSave() {
-    if (!title || (!titleChanged && !folderChanged)) return;
+    if (creatingFolder || !title || (!titleChanged && !folderChanged)) return;
     const fields = titleChanged
       ? { title, ...(folderChanged ? { folderId: value.folderId } : {}) }
       : { folderId: value.folderId };
@@ -148,6 +159,8 @@ export function ManageInfo({
                 placeholder={folder}
                 emptyText=""
                 disabled={edit.saving}
+                onCreate={handleCreateFolder}
+                onCreatingChange={setCreatingFolder}
                 onChange={({ id }) =>
                   handleChange({ ...value, folderId: id === '' ? null : Number(id) })
                 }
@@ -159,7 +172,8 @@ export function ManageInfo({
       {!readOnly && (
         <ManageEditFooter
           {...edit}
-          disabled={!title || (!titleChanged && !folderChanged)}
+          disabled={creatingFolder || !title || (!titleChanged && !folderChanged)}
+          revertDisabled={creatingFolder}
           onRevert={edit.handleRevert}
           onSave={handleSave}
         />
