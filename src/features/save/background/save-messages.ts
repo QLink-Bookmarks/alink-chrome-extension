@@ -6,18 +6,20 @@ import {
 } from '@/features/auth/background/auth-session';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { refreshLink } from '@/features/url-index/background/url-index';
-import { AuthRequiredError } from '@/lib/api/api-error';
+import { ApiHttpError, AuthRequiredError } from '@/lib/api/api-error';
 import { isHttpUrl } from '@/lib/url/normalize-url';
 import { linkDetailUrl } from '@/lib/web-origin';
 import {
+  saveCreateFolder,
   saveLink,
   saveOpenLink,
   saveOptions,
+  type SaveCreateFolderResult,
   type SaveLinkRequest,
   type SaveLinkResult,
   type SaveOptionsResult,
 } from '../messages';
-import { createSavedLink, getSaveFolders, getSaveProviders } from './save-api';
+import { createSaveFolder, createSavedLink, getSaveFolders, getSaveProviders } from './save-api';
 
 function isSaveLinkRequest(
   input: Record<string, unknown>,
@@ -72,6 +74,36 @@ export function registerSaveMessages(): void {
       assertAuthSession(session);
       return { status: 'ready', folders, providers };
     } catch {
+      return { status: 'failed' };
+    }
+  });
+
+  registerMessageHandler(saveCreateFolder, async (input): Promise<SaveCreateFolderResult> => {
+    const { name } = input;
+    if (typeof name !== 'string' || name.length > 100 || !name.trim()) {
+      return { status: 'failed' };
+    }
+    try {
+      const { session } = await getAuthView();
+      const auth = await getAuthState();
+      if (auth.status !== 'signed-in') {
+        return { status: auth.status === 'signed-out' ? 'signed-out' : 'failed' };
+      }
+      assertAuthSession(session);
+      const folder = await createSaveFolder(name.trim());
+      assertAuthSession(session);
+      const folders = await getSaveFolders(auth.userId).catch(() => undefined);
+      assertAuthSession(session);
+      return folders ? { status: 'created', folder, folders } : { status: 'created', folder };
+    } catch (error) {
+      if (error instanceof AuthRequiredError) return { status: 'signed-out' };
+      if (
+        error instanceof ApiHttpError &&
+        error.status === 409 &&
+        error.code === 'FOLDER_409_0001'
+      ) {
+        return { status: 'duplicate' };
+      }
       return { status: 'failed' };
     }
   });

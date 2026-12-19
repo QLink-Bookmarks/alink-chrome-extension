@@ -1,5 +1,6 @@
 export const saveOptions = 'save/options';
 export const saveLink = 'save/link';
+export const saveCreateFolder = 'save/create-folder';
 export const savePageInfo = 'save/page-info';
 export const saveEntry = 'save/entry';
 export const saveOpenLink = 'save/open-link';
@@ -29,6 +30,15 @@ export interface SaveFolder {
   name: string;
   emoji: string | null;
 }
+
+export interface SaveCreateFolderRequest {
+  type: typeof saveCreateFolder;
+  name: string;
+}
+
+export type SaveCreateFolderResult =
+  | { status: 'created'; folder: SaveFolder; folders?: SaveFolder[] }
+  | { status: 'duplicate' | 'failed' | 'signed-out' };
 
 interface SaveProviderIds {
   userProviderId: number;

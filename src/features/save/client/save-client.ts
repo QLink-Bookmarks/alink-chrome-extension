@@ -1,7 +1,10 @@
 import { browser } from 'wxt/browser';
 import {
+  saveCreateFolder,
   saveOptions,
   savePageInfo,
+  type SaveCreateFolderRequest,
+  type SaveCreateFolderResult,
   type SaveLinkRequest,
   type SaveLinkResult,
   type SaveOptionsRequest,
@@ -16,6 +19,13 @@ export function requestSaveOptions(): Promise<SaveOptionsResult> {
 
 export function requestSaveLink(request: SaveLinkRequest): Promise<SaveLinkResult> {
   return browser.runtime.sendMessage(request);
+}
+
+export function requestCreateFolder(name: string): Promise<SaveCreateFolderResult> {
+  return browser.runtime.sendMessage({
+    type: saveCreateFolder,
+    name,
+  } satisfies SaveCreateFolderRequest);
 }
 
 export async function requestPageInfo(tabId: number): Promise<SavePageInfoResult | undefined> {
