@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiHttpError, ApiNetworkError, AuthRequiredError } from '@/lib/api/api-error';
 import { webOrigin } from '@/lib/web-origin';
-import { saveLink, saveOpenLink, saveOptions } from '../messages';
+import { saveCreateFolder, saveLink, saveOpenLink, saveOptions } from '../messages';
 import { registerSaveMessages } from './save-messages';
 
 const mocks = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   folders: vi.fn(),
   providers: vi.fn(),
   save: vi.fn(),
+  createFolder: vi.fn(),
   createTab: vi.fn(),
 }));
 vi.mock('wxt/browser', () => ({ browser: { tabs: { create: mocks.createTab } } }));
@@ -27,6 +28,7 @@ vi.mock('./save-api', () => ({
   getSaveFolders: mocks.folders,
   getSaveProviders: mocks.providers,
   createSavedLink: mocks.save,
+  createSaveFolder: mocks.createFolder,
 }));
 
 const draft = {
@@ -116,6 +118,63 @@ it('discards options if the auth session changes while loading', async () => {
   });
   expect(await handler(saveOptions)({ type: saveOptions })).toEqual({ status: 'failed' });
   expect(mocks.assertSession).toHaveBeenCalledExactlyOnceWith(2);
+});
+
+const newFolder = { id: 12, name: '작업 노트', emoji: null };
+const createFolderInput = { type: saveCreateFolder, name: ' 작업 노트 ' };
+
+it.each(['', '  ', '가'.repeat(101), 12, undefined])(
+  'rejects an invalid folder name (%s) before using the API',
+  async (name) => {
+    expect(await handler(saveCreateFolder)({ type: saveCreateFolder, name })).toEqual({
+      status: 'failed',
+    });
+    expect(mocks.createFolder).not.toHaveBeenCalled();
+  },
+);
+
+it('reloads owned folders after creating with the trimmed name', async () => {
+  mocks.createFolder.mockResolvedValue(newFolder);
+  mocks.folders.mockResolvedValue([newFolder]);
+  expect(await handler(saveCreateFolder)({ ...createFolderInput, emoji: '📁' })).toEqual({
+    status: 'created',
+    folder: newFolder,
+    folders: [newFolder],
+  });
+  expect(mocks.createFolder).toHaveBeenCalledExactlyOnceWith('작업 노트');
+  expect(mocks.folders).toHaveBeenCalledExactlyOnceWith('12');
+});
+
+it('retains the created folder when reloading the list fails', async () => {
+  mocks.createFolder.mockResolvedValue(newFolder);
+  mocks.folders.mockRejectedValue(new ApiNetworkError());
+  expect(await handler(saveCreateFolder)(createFolderInput)).toEqual({
+    status: 'created',
+    folder: newFolder,
+  });
+});
+
+it('discards the created folder if the session changes during the list refresh', async () => {
+  mocks.createFolder.mockResolvedValue(newFolder);
+  mocks.folders.mockImplementation(async () => {
+    mocks.assertSession.mockImplementation(() => {
+      throw new AuthRequiredError();
+    });
+    return [newFolder];
+  });
+  expect(await handler(saveCreateFolder)(createFolderInput)).toEqual({ status: 'signed-out' });
+});
+
+it.each([
+  [new ApiHttpError(409, 'FOLDER_409_0001'), 'duplicate'],
+  [new AuthRequiredError(), 'signed-out'],
+  [new ApiNetworkError(), 'failed'],
+  [new ApiHttpError(409, 'UNRELATED_CONFLICT'), 'failed'],
+  [new ApiHttpError(500, 'SERVER_ERROR'), 'failed'],
+])('returns only a UI status when creating a folder fails (%s)', async (error, status) => {
+  mocks.createFolder.mockRejectedValue(error);
+  expect(await handler(saveCreateFolder)(createFolderInput)).toEqual({ status });
+  expect(mocks.folders).not.toHaveBeenCalled();
 });
 
 it.each([

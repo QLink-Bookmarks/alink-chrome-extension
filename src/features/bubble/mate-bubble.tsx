@@ -1368,6 +1368,7 @@ function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbl
                   onDraftChange={(draft) =>
                     setForm({ ...form, draft, edited: true, failed: false })
                   }
+                  onSignedOut={() => void recheck().catch(() => undefined)}
                   onSubmit={(request) => void handleSave(request)}
                 />
               ) : confirmPanel && linkConfirmation ? (

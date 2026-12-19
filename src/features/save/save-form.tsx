@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '@/components/ui/button';
-import { FolderSelect } from '@/components/ui/folder-select';
+import { FolderSelect, type FolderCreateResult } from '@/components/ui/folder-select';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -19,6 +19,7 @@ import {
   type SaveProvider,
 } from './messages';
 import { ProviderLogo } from './provider-logo';
+import { useCreateFolderMutation } from './use-create-folder-mutation';
 import { useSaveDefaults } from './use-save-defaults';
 import type { useSaveOptionsQuery } from './use-save-options-query';
 
@@ -58,6 +59,7 @@ interface SaveFormProps {
   portrait?: ReactNode;
   titleId?: string;
   onDraftChange: (draft: SaveDraft) => void;
+  onSignedOut: () => void;
   onSubmit: (request: SaveLinkRequest) => void;
 }
 
@@ -234,6 +236,7 @@ export function SaveForm({
   titleId,
   portrait,
   onDraftChange,
+  onSignedOut,
   onSubmit,
 }: SaveFormProps) {
   const form = useRef<HTMLDivElement>(null);
@@ -244,6 +247,8 @@ export function SaveForm({
   const actionId = useId();
   const fieldsId = useId();
   const { data, isError } = options;
+  const createFolder = useCreateFolderMutation();
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const saveDefaults = useSaveDefaults();
   const generateTodo = draft.generateTodo ?? saveDefaults.generateTodo;
   const loading = !data && !isError;
@@ -255,7 +260,7 @@ export function SaveForm({
   const hasAi = !!provider || loading;
   const locked = saving !== undefined;
   const title = draft.title.trim();
-  const canSubmit = !!title && !!data && !isError && !locked && !submitBlocked;
+  const canSubmit = !!title && !!data && !isError && !locked && !creatingFolder && !submitBlocked;
   const memoSummary = [draft.memo.trim() && '메모', draft.actionTitle.trim() && '액션 1개']
     .filter(Boolean)
     .join(' · ');
@@ -274,7 +279,7 @@ export function SaveForm({
     resize.observe(element);
 
     function fitLists() {
-      const folderList = folder.querySelector('[role="listbox"]');
+      const folderList = folder.querySelector('[data-folder-popover]');
       const expanded = folder.querySelector('button[aria-expanded="true"]');
       const providerList = bottom.querySelector('.save-provider-list');
       const formTop = element.getBoundingClientRect().top;
@@ -311,6 +316,15 @@ export function SaveForm({
       cancelAnimationFrame(frame);
     };
   }, []);
+
+  async function handleCreateFolder(name: string): Promise<FolderCreateResult> {
+    const result = await createFolder.mutateAsync(name);
+    if (result.status === 'signed-out') onSignedOut();
+    if (result.status !== 'created') return result;
+    await options.applyCreatedFolder(result);
+    const { id } = result.folder;
+    return { status: 'created', folder: { id: String(id), name } };
+  }
 
   function handleSubmit(kind: SaveLinkRequest['kind']) {
     if (!canSubmit) return;
@@ -397,6 +411,8 @@ export function SaveForm({
             placeholder=""
             emptyText=""
             disabled={locked}
+            onCreate={handleCreateFolder}
+            onCreatingChange={setCreatingFolder}
             onChange={({ id }) => {
               const folderId = id === '' ? null : Number(id);
               if (folderId !== draft.folderId) onDraftChange({ ...draft, folderId });

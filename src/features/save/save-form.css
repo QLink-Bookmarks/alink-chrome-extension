@@ -91,10 +91,7 @@
 
 .save-folder > div:has(> [aria-haspopup='listbox']) {
   width: 100%;
-}
-
-.save-folder [role='listbox'] {
-  max-height: 224px;
+  min-width: 0;
 }
 
 .save-folder-skeleton {

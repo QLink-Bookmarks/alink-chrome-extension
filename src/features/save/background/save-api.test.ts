@@ -1,11 +1,26 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { saveLink, type SaveLinkRequest } from '../messages';
-import { createSavedLink, getAiDefault, getSaveFolders, getSaveProviders } from './save-api';
+import {
+  createSaveFolder,
+  createSavedLink,
+  getAiDefault,
+  getSaveFolders,
+  getSaveProviders,
+} from './save-api';
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/api-client', () => ({ apiRequest: request }));
 
 beforeEach(() => vi.resetAllMocks());
+
+it('creates a folder by sending only its name', async () => {
+  request.mockResolvedValue({ id: 12 });
+  expect(await createSaveFolder('작업 노트')).toEqual({ id: 12, name: '작업 노트', emoji: null });
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/folders', {
+    method: 'POST',
+    body: { name: '작업 노트' },
+  });
+});
 
 it('reads every folder page and returns only owned folders in server order', async () => {
   request
