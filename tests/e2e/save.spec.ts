@@ -86,13 +86,22 @@ test('keeps the create control above the scrolling list at the existing height',
   await expect(add).toHaveAttribute('title', '새 폴더');
   await expect(list.getByRole('option')).toHaveText(['미분류', ...folders.map(({ name }) => name)]);
   await expect(popover).toHaveCSS('height', '224px');
-  const initial = await add.boundingBox();
-  await list.evaluate((element) => {
+  const scroll = await list.evaluate((element) => {
+    const popover = element.closest('[data-folder-popover]')!;
+    const add = popover.querySelector('button')!;
+    const initial = add.getBoundingClientRect().top;
     element.scrollTop = element.scrollHeight;
+    const button = add.getBoundingClientRect();
+    return {
+      moved: button.top !== initial,
+      gap: element.getBoundingClientRect().top - button.bottom,
+      atEnd:
+        element.scrollTop > 0 && element.scrollTop + element.clientHeight === element.scrollHeight,
+    };
   });
-  expect(await add.boundingBox()).toEqual(initial);
-  const listBox = (await list.boundingBox())!;
-  expect(listBox.y).toBeGreaterThan(initial!.y + initial!.height);
+  expect(scroll.moved).toBe(false);
+  expect(scroll.gap).toBeGreaterThan(0);
+  expect(scroll.atEnd).toBe(true);
   await add.click();
   const input = folderNameInput(page);
   await expect(input).toHaveAttribute('placeholder', '예: 디자인 레퍼런스');

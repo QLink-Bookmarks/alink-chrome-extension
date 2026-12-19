@@ -233,9 +233,9 @@ function FolderSelect({
       aria-disabled={creating || undefined}
       aria-activedescendant={activeFolder ? `${listId}-${activeIndex}` : undefined}
       className={cn(
-        'overflow-y-auto overscroll-contain p-1 outline-none',
+        'max-h-56 overflow-y-auto overscroll-contain p-1 outline-none',
         !onCreate &&
-          'absolute inset-x-0 top-full z-10 mt-1 max-h-56 rounded-md border border-border bg-popover text-popover-foreground',
+          'absolute inset-x-0 top-full z-10 mt-1 rounded-md border border-border bg-popover text-popover-foreground',
       )}
     >
       {folders.length === 0 && (
