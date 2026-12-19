@@ -1,5 +1,7 @@
+import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
+import { readThemeSetting, settingsKeys } from '@/features/settings/settings-keys';
 import shadowCss from '@/styles/shadow.css?inline';
 import { applyTheme, systemTheme } from './theme/theme';
 
@@ -34,14 +36,48 @@ export async function createAlinkShadowRoot<T = void>(
       style.textContent = shadowCss;
       shadow.prepend(style);
 
-      const syncTheme = () => applyTheme(container, preference.matches ? 'dark' : 'light', 'gray');
+      let theme: ReturnType<typeof readThemeSetting> = 'system';
+      let active = true;
+      let changed = false;
+      const syncTheme = () =>
+        applyTheme(
+          container,
+          theme === 'system' ? (preference.matches ? 'dark' : 'light') : theme,
+          'gray',
+        );
+      const handleThemeChange: Parameters<typeof browser.storage.sync.onChanged.addListener>[0] = (
+        changes,
+      ) => {
+        const change = changes[settingsKeys.theme];
+        if (!change) return;
+        changed = true;
+        theme = readThemeSetting({ [settingsKeys.theme]: change.newValue });
+        syncTheme();
+      };
       syncTheme();
       preference.addEventListener('change', syncTheme);
-      return { value: onMount?.(container), syncTheme };
+      browser.storage.sync.onChanged.addListener(handleThemeChange);
+      void browser.storage.sync
+        .get(settingsKeys.theme)
+        .catch(() => ({}))
+        .then((values) => {
+          if (!active || changed) return;
+          theme = readThemeSetting(values);
+          syncTheme();
+        });
+
+      return {
+        value: onMount?.(container),
+        dispose() {
+          active = false;
+          browser.storage.sync.onChanged.removeListener(handleThemeChange);
+          preference.removeEventListener('change', syncTheme);
+        },
+      };
     },
     onRemove(mounted) {
       if (mounted) {
-        preference.removeEventListener('change', mounted.syncTheme);
+        mounted.dispose();
         onRemove?.(mounted.value);
       }
     },
