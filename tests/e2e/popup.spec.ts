@@ -28,6 +28,9 @@ const fixture = `${mockOrigin}/fixture/page/popup-save`;
 const folder = { id: 2, name: '레시피', emoji: '🍳', isShared: true, ownerId: 'A' };
 const input = (popup: Page) => popup.getByRole('textbox', { name: '제목' });
 const save = (popup: Page) => popup.getByRole('button', { name: '저장', exact: true });
+const folderButton = (popup: Page) => popup.getByRole('button', { name: /^폴더,/ });
+const newFolderButton = (popup: Page) => popup.getByRole('button', { name: '새 폴더' });
+const folderNameInput = (popup: Page) => popup.getByRole('textbox', { name: '폴더 이름' });
 const line = (popup: Page) => popup.locator('.saved-liner[data-surface="popup"]');
 const manage = (popup: Page) => popup.locator('.manage-panel[data-surface="popup"]');
 
@@ -534,6 +537,117 @@ test('fits the provider picker in the 320px popup in both themes', async ({
   await expect(trigger).toHaveText('OpenAI기본');
   await expect(trigger).toBeFocused();
   await expect(trigger.locator('[data-provider-logo="openai"] > svg').last()).toBeVisible();
+});
+
+test('shares a newly created folder across the same bubble, a second tab and the toolbar popup', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  const pageUrl = `${mockOrigin}/fixture/links/entries`;
+  const link = { ...savedLink(1), url: pageUrl };
+  mockApi.indexDatasets.set('A', {
+    folders: [folder],
+    links: [{ ...link, detail: { ...link, title: '저장한 링크', isOwner: true, todos: [] } }],
+  });
+  await signIn(context, extensionId);
+  await page.goto(pageUrl);
+  await page.bringToFront();
+  await expect(mate(page)).toHaveAccessibleDescription(`저장됨, 공유 폴더 ${folder.name}`);
+  const service = await worker(context);
+  const otherUrl = new URL('/fixture/links/article', mockOrigin);
+  otherUrl.hostname = '127.0.0.1';
+  await page.locator('#article').hover();
+  await service.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.tabs.sendMessage(tab!.id!, { type: 'save/entry', entry: 'cursor-link' });
+  });
+  const bubble = dialog(page);
+  await folderButton(page).click();
+  await newFolderButton(page).click();
+  const name = '화면 간 반영';
+  await folderNameInput(page).fill(name);
+  await folderNameInput(page).press('Enter');
+  await expect(folderButton(page)).toHaveAccessibleName(`폴더, ${name}`);
+
+  await page.locator('#same').hover();
+  await service.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.tabs.sendMessage(tab!.id!, { type: 'save/entry', entry: 'cursor-link' });
+  });
+  await bubble.getByRole('button', { name: /^저장된 링크 정보/ }).click();
+  await folderButton(page).click();
+  await expect(bubble.getByRole('option', { name })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(otherUrl.href);
+  await other.bringToFront();
+  await mate(other).click();
+  await folderButton(other).click();
+  await expect(dialog(other).getByRole('option', { name, exact: true })).toBeVisible();
+  const popup = await openPopup(context, extensionId);
+  await folderButton(popup).click();
+  await expect(popup.getByRole('option', { name, exact: true })).toBeVisible();
+});
+
+test('creates a folder by keyboard in the popup, saves into it and moves the saved link to another new folder', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  await signIn(context, extensionId);
+  await page.goto(fixture);
+  await page.bringToFront();
+  const popup = await openPopup(context, extensionId);
+  const trigger = folderButton(popup);
+  const add = newFolderButton(popup);
+  const nameInput = folderNameInput(popup);
+  const firstName = '팝업에서 저장할 폴더';
+  await trigger.press('ArrowDown');
+  await popup.keyboard.press('ArrowUp');
+  await expect(add).toBeFocused();
+  const ring = await themeColor(add, '--ring');
+  await expect
+    .poll(() => add.evaluate((element) => getComputedStyle(element).boxShadow))
+    .toContain(`${ring} 0px 0px 0px 3px`);
+  await popup.keyboard.press('Space');
+  await expectSaveInputFocus(nameInput);
+  await nameInput.fill('취소할 이름');
+  await nameInput.press('Escape');
+  await expect(add).toBeFocused();
+  await expect(popup.getByRole('listbox')).toBeVisible();
+  await expect(nameInput).toHaveCount(0);
+  await add.press('Enter');
+  await expect(nameInput).toHaveValue('');
+  await nameInput.press('Tab');
+  await expect(popup.getByRole('listbox')).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: /^메모·액션/ })).toBeFocused();
+  await trigger.click();
+  await add.click();
+  await nameInput.fill(firstName);
+  await nameInput.press('Enter');
+  await expect(trigger).toHaveAccessibleName(`폴더, ${firstName}`);
+  await expect(trigger).toBeFocused();
+  await save(popup).click();
+  await expect(line(popup)).toContainText(firstName);
+  await expect.poll(() => mockApi.indexDatasets.get('A')?.links[0]?.folderName).toBe(firstName);
+  await popup.close();
+
+  const reopened = await openPopup(context, extensionId);
+  await reopened.getByRole('button', { name: /^저장된 링크 정보/ }).click();
+  await folderButton(reopened).click();
+  await newFolderButton(reopened).click();
+  const secondName = '팝업에서 옮길 폴더';
+  await folderNameInput(reopened).fill(secondName);
+  await folderNameInput(reopened).press('Enter');
+  await expect(folderButton(reopened)).toContainText(secondName);
+  expect(mockApi.indexDatasets.get('A')?.links[0]?.folderName).toBe(firstName);
+  await save(reopened).click();
+  await expect(manage(reopened).locator('.manage-heading')).toContainText(secondName);
+  await expect(mate(page)).toHaveAccessibleDescription(`저장됨, ${secondName}`);
+  expect(mockApi.indexDatasets.get('A')?.links[0]?.folderName).toBe(secondName);
 });
 
 test('applies the live action default to both save forms and submits a form override', async ({

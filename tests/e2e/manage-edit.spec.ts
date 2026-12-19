@@ -3,6 +3,7 @@ import {
   dialog,
   expect,
   expectSaveInputFocus,
+  login,
   mate,
   mockOrigin,
   stage,
@@ -28,6 +29,8 @@ const memoRow = (page: Page) => dialog(page).getByRole('button', { name: /^메�
 const titleInput = (page: Page) => dialog(page).getByRole('textbox', { name: '제목' });
 const memoInput = (page: Page) => dialog(page).getByRole('textbox', { name: '메모' });
 const folderButton = (page: Page) => dialog(page).getByRole('button', { name: /^폴더,/ });
+const createFolderButton = (page: Page) => dialog(page).getByRole('button', { name: '새 폴더' });
+const folderNameInput = (page: Page) => dialog(page).getByRole('textbox', { name: '폴더 이름' });
 const saveButton = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
 const revertButton = (page: Page) => dialog(page).getByRole('button', { name: '되돌리기' });
 const back = (page: Page) => dialog(page).getByRole('button', { name: '뒤로' });
@@ -96,6 +99,14 @@ async function selectFolder(page: Page, name: string) {
   await dialog(page).getByRole('option', { name, exact: true }).click();
 }
 
+async function startFolderCreation(page: Page, name: string) {
+  await folderButton(page).click();
+  await createFolderButton(page).click();
+  const input = folderNameInput(page);
+  await input.fill(name);
+  return input;
+}
+
 function linkWrites(mockApi: MockApi) {
   return mockApi.manageRequests.filter(({ method, path }) => path === linkPath && method !== 'GET');
 }
@@ -141,24 +152,173 @@ test('loads folders on information entry, focuses the title and keeps the folder
   await expect(title).toHaveCSS('height', '94px');
   await title.fill('제목');
   await expect(title).toHaveCSS('height', '34px');
-  await revertButton(page).click();
-
   await folderButton(page).press('ArrowDown');
   const list = dialog(page).getByRole('listbox');
-  await expect(list).toHaveCSS('max-height', '156px');
+  const popover = dialog(page).locator('[data-folder-popover]');
+  await expect(popover).toHaveCSS('max-height', '156px');
+  await expect(popover).toHaveCSS('height', '156px');
+  await expect(createFolderButton(page)).toBeVisible();
+  expect((await createFolderButton(page).boundingBox())!.y).toBeLessThan(
+    (await list.boundingBox())!.y,
+  );
   await expect(list.getByRole('option', { selected: true })).toHaveText('🍳 레시피');
   await expect(list.getByRole('option').first()).toHaveText('🗂️ 미분류');
   await expect(list.getByRole('option', { name: '📚 읽을거리' })).toBeVisible();
   await expect(list.getByRole('option', { name: /가족 요리/ })).toHaveCount(0);
-  await expect(list).toBeInViewport({ ratio: 1 });
-  expect((await list.boundingBox())!.y + (await list.boundingBox())!.height).toBeLessThan(
-    (await saveButton(page).boundingBox())!.y,
-  );
+  await createFolderButton(page).click();
+  for (const showError of [false, true]) {
+    if (showError) {
+      await folderNameInput(page).press('Enter');
+      await expect(dialog(page).getByRole('alert')).toHaveText('폴더 이름을 입력해주세요.');
+    }
+    await expect(popover).toBeInViewport({ ratio: 1 });
+    const { y, height } = (await popover.boundingBox())!;
+    for (const button of [saveButton(page), revertButton(page)]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(y + height).toBeLessThan((await button.boundingBox())!.y);
+    }
+  }
+  await folderNameInput(page).press('Escape');
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
   await expect(folderButton(page)).toBeFocused();
   await expect(dialog(page)).toHaveAccessibleName('저장된 링크 정보');
   expect(mockApi.manageRequests.map(({ path }) => path)).toEqual([linkPath, '/api/folders']);
+});
+
+test('creates a folder as an editable selection, reverts it and keeps it available for saving', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const data = seed(mockApi);
+  await signIn(context, extensionId, page, mockApi);
+  await mate(page).click();
+  await infoRow(page).click();
+
+  const name = '새 레시피';
+  await (await startFolderCreation(page, name)).press('Enter');
+  await expect(folderButton(page)).toContainText(name);
+  await expect(folderButton(page)).toBeFocused();
+  await expect(saveButton(page)).toBeEnabled();
+  expect(data.links[0]?.folderId).toBe(owned.id);
+  expect(linkWrites(mockApi)).toEqual([]);
+
+  await revertButton(page).click();
+  await expect(folderButton(page)).toHaveText('🍳 레시피');
+  await expect(saveButton(page)).toBeDisabled();
+  await folderButton(page).click();
+  await dialog(page).getByRole('option', { name }).click();
+  await saveButton(page).click();
+  await expect(dialog(page)).toContainText(`${name} · ${initialTitle}`);
+  await expect(liner(page)).toContainText(name);
+  expect(data.links[0]?.folderName).toBe(name);
+});
+
+test('retains a created folder and uses its name on save when the folder refresh fails', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  seed(mockApi);
+  await signIn(context, extensionId, page, mockApi);
+  await mate(page).click();
+  await infoRow(page).click();
+  const name = '재조회 실패 뒤 선택';
+  const input = await startFolderCreation(page, name);
+  mockApi.indexBehavior.beforeResponse = async ({ pathname }) =>
+    pathname === '/api/folders' ? 500 : undefined;
+  await input.press('Enter');
+  await expect(folderButton(page)).toHaveAccessibleName(`폴더, ${name}`);
+  await folderButton(page).click();
+  await expect(
+    dialog(page).getByRole('option', { name, exact: true, selected: true }),
+  ).toBeVisible();
+  await expect(dialog(page)).not.toContainText('폴더를 불러오지 못했어요');
+  await page.keyboard.press('Escape');
+  await saveButton(page).click();
+  await expect(dialog(page)).toContainText(`${name} · ${initialTitle}`);
+  await expect(liner(page)).toContainText(name);
+});
+
+test('locks editing actions during creation and preserves the draft and name on failure', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  seed(mockApi);
+  await signIn(context, extensionId, page, mockApi);
+  await mate(page).click();
+  await infoRow(page).click();
+  await selectFolder(page, '📚 읽을거리');
+  const input = await startFolderCreation(page, owned.name);
+  const response = Promise.withResolvers<void>();
+  mockApi.folderCreateBehavior.beforeResponse = () => response.promise;
+  try {
+    await input.press('Enter');
+    await expect(input).toHaveAttribute('readonly', '');
+    for (const button of [folderButton(page), saveButton(page), revertButton(page)]) {
+      await expect(button).toBeDisabled();
+    }
+    await page.keyboard.press('Enter');
+    expect(mockApi.folderCreateRequests).toHaveLength(1);
+  } finally {
+    response.resolve();
+  }
+  await expect(dialog(page).getByRole('alert')).toHaveText('같은 이름의 폴더가 이미 있어요.');
+  await expect(input).toHaveValue(owned.name);
+  await expect(input).toBeFocused();
+  for (const button of [folderButton(page), saveButton(page), revertButton(page)]) {
+    await expect(button).toBeEnabled();
+  }
+  const name = '재시도 폴더';
+  await input.fill(name);
+  mockApi.folderCreateBehavior.beforeResponse = async () => 500;
+  await input.press('Enter');
+  await expect(dialog(page).getByRole('alert')).toHaveText(
+    '폴더 생성에 실패했어요. 잠시 후 다시 시도해주세요.',
+  );
+  await expect(input).toHaveValue(name);
+  await expect(folderButton(page)).toHaveText('📚 읽을거리');
+  expect(linkWrites(mockApi)).toEqual([]);
+});
+
+test('shows the login screen when the session expires during folder creation', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const data = seed(mockApi);
+  await signIn(context, extensionId, page, mockApi);
+  await mate(page).click();
+  await infoRow(page).click();
+  const input = await startFolderCreation(page, '로그인이 필요한 폴더');
+  mockApi.behavior.refresh = 'expired';
+  mockApi.folderCreateBehavior.beforeResponse = async () => 401;
+  await input.press('Enter');
+  await expect(login(page)).toBeVisible();
+  expect(data.folders).toEqual([owned, shared, foreign]);
+});
+
+test('keeps folder creation unavailable for a saved link owned by another member', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const data = seed(mockApi, foreign);
+  data.links[0]!.detail!.isOwner = false;
+  await signIn(context, extensionId, page, mockApi);
+  await mate(page).click();
+  await infoRow(page).click();
+  await expect(dialog(page).getByText('🍝 가족 요리', { exact: true })).toBeVisible();
+  await expect(folderButton(page)).toHaveCount(0);
+  await expect(createFolderButton(page)).toHaveCount(0);
+  expect(mockApi.manageRequests.some(({ path }) => path === '/api/folders')).toBe(false);
 });
 
 test('saves only a trimmed title with GET then PUT using the latest complete detail', async ({
