@@ -148,10 +148,8 @@ function FolderSelect({
       }
     } finally {
       creatingRef.current = false;
-      if (rootRef.current) {
-        setCreating(false);
-        onCreatingChange?.(false);
-      }
+      if (rootRef.current) setCreating(false);
+      onCreatingChange?.(false);
     }
   }
 
