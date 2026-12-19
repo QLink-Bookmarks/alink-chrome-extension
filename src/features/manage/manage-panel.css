@@ -310,7 +310,7 @@
   width: 100%;
 }
 
-.manage-folder-select > [role='listbox'] {
+.manage-folder-select > [data-folder-popover] {
   position: static;
   max-height: 156px;
 }

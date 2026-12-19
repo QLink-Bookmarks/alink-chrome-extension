@@ -87,6 +87,7 @@ export function ManageEditFooter({
   saving,
   changed,
   disabled,
+  revertDisabled,
   feedback,
   onRevert,
   onSave,
@@ -94,6 +95,7 @@ export function ManageEditFooter({
   saving: boolean;
   changed: boolean;
   disabled?: boolean;
+  revertDisabled?: boolean;
   feedback: Feedback;
   onRevert: () => void;
   onSave: () => void;
@@ -116,7 +118,12 @@ export function ManageEditFooter({
         {changed && feedback !== 'saved' && (
           <div className="manage-save-note">
             <span>저장 전</span>
-            <Button size="xs" variant="ghost" onClick={onRevert} disabled={saving}>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={onRevert}
+              disabled={saving || revertDisabled}
+            >
               되돌리기
             </Button>
           </div>
