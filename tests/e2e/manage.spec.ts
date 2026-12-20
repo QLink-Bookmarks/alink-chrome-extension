@@ -25,7 +25,7 @@ const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .
 const back = (page: Page) => dialog(page).getByRole('button', { name: '뒤로', exact: true });
 const row = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });
-const alink = (page: Page) => dialog(page).getByRole('button', { name: 'ALink에서 열기' });
+const akalinki = (page: Page) => dialog(page).getByRole('button', { name: 'AkaLinki에서 열기' });
 
 async function expectManageHeader(page: Page) {
   await expect
@@ -135,17 +135,17 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
   await expect(row(page, '링크 삭제')).toHaveText('링크 삭제');
 
   await expectManageHeader(page);
-  await expect(alink(page)).toHaveCSS('font-size', '12px');
-  await expect(alink(page)).toHaveCSS('column-gap', '3px');
-  await expect(alink(page).locator('svg')).toHaveCSS('width', '11px');
-  await expect(alink(page).locator('svg')).toHaveCSS('height', '11px');
-  const openPosition = (await alink(page).boundingBox())!.x;
+  await expect(akalinki(page)).toHaveCSS('font-size', '12px');
+  await expect(akalinki(page)).toHaveCSS('column-gap', '3px');
+  await expect(akalinki(page).locator('svg')).toHaveCSS('width', '11px');
+  await expect(akalinki(page).locator('svg')).toHaveCSS('height', '11px');
+  const openPosition = (await akalinki(page).boundingBox())!.x;
   for (const name of ['저장된 링크 정보', '액션', '메모']) {
     await row(page, name).click();
     await expect(dialog(page)).toHaveAccessibleName(name);
     await expect(dialog(page)).toContainText('🍳 레시피 · 파스타 레시피');
     await expectManageHeader(page);
-    expect((await alink(page).boundingBox())!.x).toBe(openPosition);
+    expect((await akalinki(page).boundingBox())!.x).toBe(openPosition);
     await back(page).click();
     await expect(row(page, name)).toBeFocused();
   }
@@ -159,7 +159,7 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
   await expect(dialog(page)).toHaveAccessibleName('링크를 삭제할까요?');
   await expectManageHeader(page);
   await expect(dialog(page)).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
-  await expect(alink(page)).toHaveCount(0);
+  await expect(akalinki(page)).toHaveCount(0);
   await expect(dialog(page).getByRole('button', { name: '삭제', exact: true })).toBeEnabled();
   const cancel = dialog(page).getByRole('button', { name: '취소', exact: true });
   await expect(cancel).toBeFocused();
@@ -212,7 +212,7 @@ test('keeps every matching link in index order and restores keyboard focus throu
   await expect(dialog(page)).toHaveAccessibleName('유사한 링크가 3개 있어요.');
   await expectManageHeader(page);
   await expect(back(page)).toHaveCount(0);
-  await expect(alink(page)).toHaveCount(0);
+  await expect(akalinki(page)).toHaveCount(0);
   const buttons = dialog(page).locator('.manage-list').getByRole('button');
   const search = dialog(page).getByRole('button', { name: '링크 검색' });
   const settings = dialog(page).getByRole('button', { name: '메이트 설정' });
@@ -277,7 +277,7 @@ test('opens the selected link beside the source tab and leaves the bubble open',
     return { id: active?.id, index: active?.index, windowId: active?.windowId };
   });
   await mate(page).click();
-  for (const activate of [() => alink(page).click(), () => alink(page).press('Enter')]) {
+  for (const activate of [() => akalinki(page).click(), () => akalinki(page).press('Enter')]) {
     const opened = context.waitForEvent('page');
     await activate();
     const next = await opened;
@@ -314,13 +314,13 @@ test('shows loading and failures and retries detail without a folder request', a
     const failure = '링크 상세를 불러오지 못했어요';
     await expect(dialog(page)).toContainText(failure);
     await expectManageHeader(page);
-    await expect(alink(page)).toBeVisible();
+    await expect(akalinki(page)).toBeVisible();
     await expect(row(page, '저장된 링크 정보')).toContainText('🍳 레시피');
     await expect(row(page, '액션')).toHaveText('액션');
     await expect(row(page, '메모')).toHaveText('메모');
     await row(page, '메모').click();
     await expect(dialog(page)).toContainText(failure);
-    await expect(alink(page)).toBeVisible();
+    await expect(akalinki(page)).toBeVisible();
     await expect(back(page)).toBeFocused();
     await back(page).click();
     mockApi.manageBehavior.beforeResponse = undefined;
@@ -352,7 +352,7 @@ for (const unavailable of ['missing', 'public'] as const) {
     await mate(page).click();
     await expect(dialog(page)).toContainText('찾으시는 링크가 없어요');
     await expectManageHeader(page);
-    await expect(alink(page)).toHaveCount(0);
+    await expect(akalinki(page)).toHaveCount(0);
     await expect
       .poll(() =>
         auth.evaluate((url) => chrome.runtime.sendMessage({ type: 'manage/links', url }), url),

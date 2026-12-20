@@ -814,7 +814,7 @@ test('opens the saved link picker and shared management screens in the popup', a
   await remove.click();
   await expect(heading).toHaveText('링크를 삭제할까요?');
   await expect(panel).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
-  await expect(panel.getByRole('button', { name: 'ALink에서 열기' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'AkaLinki에서 열기' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: '취소' })).toBeFocused();
   await popup.keyboard.press('Escape');
   await expect(remove).toBeFocused();
@@ -854,7 +854,7 @@ test('opens the selected popup link in a new tab beside the original tab', async
   await expect(panel.getByRole('button', { name: '뒤로' })).toHaveCount(0);
 
   const opened = context.waitForEvent('page');
-  await panel.getByRole('button', { name: 'ALink에서 열기' }).click();
+  await panel.getByRole('button', { name: 'AkaLinki에서 열기' }).click();
   await expect(await opened).toHaveURL(`${webOrigin}/links/1`);
   const target = await service.evaluate(async (windowId) => {
     const [tab] = await chrome.tabs.query({ active: true, windowId });
@@ -1024,7 +1024,7 @@ test.describe('slow or failed refresh', () => {
     await expect(popup.getByRole('alert')).toHaveText(
       `${failedTitle}잠시 뒤 다시 열어 확인해주세요`,
     );
-    await expect(popup.getByRole('button', { name: 'ALink 열기' })).toHaveClass(/bg-secondary/);
+    await expect(popup.getByRole('button', { name: 'AkaLinki 열기' })).toHaveClass(/bg-secondary/);
   });
 });
 

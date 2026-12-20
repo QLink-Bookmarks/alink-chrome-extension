@@ -1,4 +1,4 @@
-# ALINK 메이트 스프라이트 패키지 · v3
+# AkaLinki 메이트 스프라이트 패키지 · v3
 
 **캐릭터 14종, 캐릭터당 13개 상태·36개 프레임, 몸 크기 32/64 px** 구성이다. 공용 상태 아이콘 PNG 16종과 아이콘을 붙인 48/96 px 합성본을 함께 사용한다. 알림 종과 reminder 상태는 제외한다.
 
@@ -16,7 +16,7 @@
 2. `comparison_a_gray_v3.png`: A 회색의 이전·이후 모습과 A 3색 구성을 비교한다.
 3. `overview.png`: 전체 캐릭터 구성을 한눈에 확인한다.
 4. `preview_all.gif`: 14종의 상태 동작을 애니메이션으로 확인한다.
-5. `ALINK_Mate_Sprite_Spec.md`: 상태별 시작·종료 조건, 프레임 시간, 공용 아이콘, 조합 규칙과 배치 좌표.
+5. `AKALINKI_Mate_Sprite_Spec.md`: 상태별 시작·종료 조건, 프레임 시간, 공용 아이콘, 조합 규칙과 배치 좌표.
 6. `icons/manifest.json`, `icons/overlay_manifest.json`: 아이콘 파일 경로, 크기, 실제 여백, 몸·배지 좌표와 대표 조합.
 7. `characters/<id>/composed/48/manifest.json` 또는 `96/manifest.json`: 아이콘 합성본의 좌표·시간·대표 문맥.
 

@@ -1318,7 +1318,7 @@ function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbl
           data-phase={phase}
           role={!search && confirmPanel ? 'alertdialog' : 'dialog'}
           aria-modal="true"
-          aria-label={search ? '링크 검색' : checking ? 'ALink 메이트' : undefined}
+          aria-label={search ? '링크 검색' : checking ? 'AkaLinki 메이트' : undefined}
           aria-labelledby={
             search || checking
               ? undefined

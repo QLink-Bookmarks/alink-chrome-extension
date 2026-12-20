@@ -93,7 +93,7 @@ test('shows one silent preview while saved, hovering and asleep', async ({
       x: x + width / 2,
       y: y + height / 2,
     }),
-  ).toBe('alink-mate');
+  ).toBe('akalinki-mate');
   await line.hover();
 
   const cdp = await context.newCDPSession(page);

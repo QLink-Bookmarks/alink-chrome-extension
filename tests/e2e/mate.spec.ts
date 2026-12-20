@@ -18,9 +18,9 @@ declare const chrome: typeof import('wxt/browser').browser;
 
 const fixture = 'http://127.0.0.1:41732';
 const alternate = 'http://localhost:41732';
-const host = (page: Page) => page.locator('alink-mate');
+const host = (page: Page) => page.locator('akalinki-mate');
 const stage = (page: Page) => host(page).locator('[data-mate-stage]');
-const mate = (page: Page) => host(page).getByRole('button', { name: '에이링크 메이트' });
+const mate = (page: Page) => host(page).getByRole('button', { name: '아카링키 메이트' });
 const rays = (page: Page) => host(page).locator('[data-mate-rays]');
 const head = (page: Page) => host(page).locator('[data-mate-head]');
 const presses = (page: Page) => host(page).locator('[data-mate-presses]');
@@ -468,7 +468,7 @@ test('keeps the previous sprite after a failed switch and leaves a new page unto
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     const waitingForWarning = () =>
       page.waitForEvent('console', {
-        predicate: (message) => message.text() === 'ALink Mate: could not load sprite assets.',
+        predicate: (message) => message.text() === 'AkaLinki Mate: could not load sprite assets.',
       });
     const switchWarning = waitingForWarning();
     await writeSetting(worker, 'sync', { 'settings.mate.character': 'linky-blue' });

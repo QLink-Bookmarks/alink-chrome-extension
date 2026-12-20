@@ -210,7 +210,7 @@ test('turns the mate and page entries off while keeping toolbar save and search 
     await expect(options.getByRole('radiogroup', { name })).toHaveCount(0);
   }
   await expect(options.getByRole('region', { name: '숨긴 사이트' })).toHaveCount(0);
-  await expect(page.locator('alink-mate')).toHaveCount(0);
+  await expect(page.locator('akalinki-mate')).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
   await expect.poll(hasMenu).toBe(false);
 
@@ -242,7 +242,7 @@ test('turns the mate and page entries off while keeping toolbar save and search 
     lookups: 0,
     popupCalls: 0,
   });
-  await expect(page.locator('alink-mate')).toHaveCount(0);
+  await expect(page.locator('akalinki-mate')).toHaveCount(0);
 
   const opened = context.waitForEvent('page');
   await service.evaluate(
@@ -261,7 +261,7 @@ test('turns the mate and page entries off while keeping toolbar save and search 
     title: 'Entry fixture',
     url: `${fixture}?disabled=1`,
   });
-  await expect(page.locator('alink-mate')).toHaveCount(0);
+  await expect(page.locator('akalinki-mate')).toHaveCount(0);
 
   await toolbar.close();
   await writeSettings(context, { [settingsKeys.hiddenSites]: [] });

@@ -156,7 +156,7 @@ test('shows the search opener in the capsule and returns to the same management 
   const menu = popup.locator('.manage-panel');
   await expect(menu.getByRole('heading')).toHaveText('저장한 링크');
   await expect(menu.locator('.manage-header').getByRole('button')).toHaveAccessibleName(
-    'ALink에서 열기',
+    'AkaLinki에서 열기',
   );
   await expect(popup.locator('.option-rail').getByRole('button').first()).toHaveAccessibleName(
     '링크 검색',

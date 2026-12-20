@@ -205,14 +205,14 @@ test('opens search on manage roots, preserves picker scroll, and returns to mana
   await visit(page, single);
   await expect(page.locator('.saved-liner, .saved-preview')).toBeVisible();
   await mate(page).click();
-  const launchAlink = dialog(page).getByRole('button', { name: 'ALink에서 열기' });
-  await expect(launchAlink).toBeVisible();
+  const launchAkalinki = dialog(page).getByRole('button', { name: 'AkaLinki에서 열기' });
+  await expect(launchAkalinki).toBeVisible();
   const header = dialog(page).locator('.manage-header');
   await expect(header.getByRole('button', { name: '링크 검색' })).toHaveCount(0);
-  await expect(header.getByRole('button', { name: 'ALink에서 열기' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'AkaLinki에서 열기' })).toBeVisible();
   await opener(page).click();
   await back(page).click();
-  await expect(launchAlink).toBeVisible();
+  await expect(launchAkalinki).toBeVisible();
   await expect(opener(page)).toBeFocused();
   for (const name of ['저장된 링크 정보', '액션', '메모', '링크 삭제']) {
     const row = dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });

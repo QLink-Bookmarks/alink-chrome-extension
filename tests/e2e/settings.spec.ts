@@ -29,7 +29,7 @@ test('opens the settings tab and navigates the two sections by hash at both layo
   await page.goto(optionsUrl(extensionId));
   await expect(page).toHaveTitle('메이트 설정');
   const sidebar = page.getByRole('complementary');
-  await expect(sidebar.getByText('ALINK', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('AkaLinki', { exact: true })).toBeVisible();
   const navigation = page.getByRole('navigation', { name: '메이트 설정' });
   await expect(navigation.getByRole('link')).toHaveText(['메이트', '일반']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('메이트');
@@ -299,7 +299,7 @@ test('shows the registered keycaps, supports unassigned commands and opens Chrom
   await expect(shortcuts).toHaveURL('chrome://extensions/shortcuts');
 });
 
-test('shows only account status and opens the appropriate ALink tab', async ({
+test('shows only account status and opens the appropriate AkaLinki tab', async ({
   page,
   context,
   extensionId,
@@ -308,20 +308,20 @@ test('shows only account status and opens the appropriate ALink tab', async ({
   await page.goto(`${optionsUrl(extensionId)}#general`);
   const account = page.getByRole('region', { name: '계정' });
   await expect(account.getByRole('status')).toHaveText('로그인되어 있지 않아요');
-  await expect(account.getByRole('button')).toHaveText('ALink 로그인');
+  await expect(account.getByRole('button')).toHaveText('AkaLinki 로그인');
   const [loginPage] = await Promise.all([
     context.waitForEvent('page'),
-    account.getByRole('button', { name: 'ALink 로그인' }).click(),
+    account.getByRole('button', { name: 'AkaLinki 로그인' }).click(),
   ]);
   await expect(loginPage).toHaveURL(`${webOrigin}/login`);
   await loginPage.goto(`${mockOrigin}/fixture/login`);
   await loginPage.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await loginPage.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(account.getByRole('status')).toHaveText('로그인되어 있어요');
-  await expect(account).toHaveText('계정로그인되어 있어요ALink 열기로그아웃로그아웃');
+  await expect(account).toHaveText('계정로그인되어 있어요AkaLinki 열기로그아웃로그아웃');
   const [web] = await Promise.all([
     context.waitForEvent('page'),
-    account.getByRole('button', { name: 'ALink 열기' }).click(),
+    account.getByRole('button', { name: 'AkaLinki 열기' }).click(),
   ]);
   await expect(web).toHaveURL(`${webOrigin}/`);
 });
@@ -373,7 +373,7 @@ test('navigates the general settings by keyboard and draws outline focus only fo
   await expect(shortcutButton).toBeFocused();
   await expect(shortcutButton).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'ALink 로그인' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'AkaLinki 로그인' })).toBeFocused();
   await page.getByRole('link', { name: '메이트' }).click();
   await general.click();
   await actionSwitch(page).click();

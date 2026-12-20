@@ -10,13 +10,13 @@ import { devKey } from '../wxt.config';
 const run = promisify(execFile);
 const script = resolve('scripts/store-verify-copy.ts');
 const bundlePath = '.output/chrome-mv3-production';
-const zipPath = '.output/alink-chrome-extension-test-chrome.zip';
+const zipPath = '.output/akalinki-chrome-extension-test-chrome.zip';
 const manifest = JSON.stringify({ manifest_version: 3 });
 const archive = Buffer.from('existing ZIP bytes');
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'alink-store-copy-test-'));
+  root = await mkdtemp(join(tmpdir(), 'akalinki-store-copy-test-'));
   await mkdir(join(root, bundlePath), { recursive: true });
   await writeFile(join(root, bundlePath, 'manifest.json'), manifest);
   await writeFile(join(root, bundlePath, 'background.js'), 'background');

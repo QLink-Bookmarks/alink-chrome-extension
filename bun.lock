@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "alink-chrome-extension",
+      "name": "akalinki-chrome-extension",
       "dependencies": {
         "@tanstack/react-query": "5.108.4",
         "class-variance-authority": "0.7.1",

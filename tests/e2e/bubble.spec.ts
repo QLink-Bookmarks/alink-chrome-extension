@@ -337,7 +337,7 @@ test.describe('initial check', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openPage(page);
     await mate(page).click();
-    await expect(dialog(page)).toHaveAccessibleName('ALink 메이트');
+    await expect(dialog(page)).toHaveAccessibleName('AkaLinki 메이트');
     await expect(dialog(page).locator('.animate-pulse')).toHaveCSS('animation-name', 'none');
     const initial = (await dialog(page).boundingBox())!;
     await expect(dialog(page).getByRole('status')).toHaveText(checking);
@@ -364,7 +364,7 @@ test.describe('initial check', () => {
       .toBeGreaterThanOrEqual(8);
     await expect(dialog(page).getByRole('button', { name: '닫기' })).toBeVisible();
     const opened = context.waitForEvent('page');
-    await dialog(page).getByRole('button', { name: 'ALink 열기' }).click();
+    await dialog(page).getByRole('button', { name: 'AkaLinki 열기' }).click();
     const web = await opened;
     await expect(web).toHaveURL(`${webOrigin}/`);
     await web.close();
@@ -415,7 +415,7 @@ test.describe('initial check', () => {
       Date.now = () => now() + 5_001;
     });
     await mate(page).click();
-    await expect(dialog(page)).toHaveAccessibleName('ALink 메이트');
+    await expect(dialog(page)).toHaveAccessibleName('AkaLinki 메이트');
     await expect(dialog(page)).toHaveCount(0);
     await expect(mate(page)).toHaveAttribute('aria-haspopup', 'dialog');
   });

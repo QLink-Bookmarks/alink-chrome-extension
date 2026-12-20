@@ -6,7 +6,7 @@
 @source '../components';
 
 @layer base {
-  html[data-alink-root] {
+  html[data-akalinki-root] {
     @apply font-sans;
     color: hsl(var(--foreground));
     background-color: hsl(var(--background));
