@@ -179,7 +179,7 @@ it('sends AI provider, action generation and user input together when creating a
       ...draft,
       kind: 'ai',
       provider: { userProviderId: 20, modelId: 30 },
-      generateTodo: true,
+      generateAction: true,
     }),
   ).toEqual({ id: 10 });
   expect(request).toHaveBeenCalledExactlyOnceWith('/api/links/ai', {

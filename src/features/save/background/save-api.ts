@@ -155,7 +155,7 @@ export async function updateAiDefault(providerId: number, modelId: number): Prom
 
 export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: number }> {
   const actionTitle = request.actionTitle.trim();
-  const todos = actionTitle ? [{ title: actionTitle }] : [];
+  const actions = actionTitle ? [{ title: actionTitle }] : [];
   const body = {
     url: request.url,
     title: request.title.trim(),
@@ -173,13 +173,13 @@ export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: n
         ...body,
         userProviderId,
         modelId,
-        generateTodo: request.generateTodo ?? false,
-        todos: todos.length ? todos : null,
+        generateTodo: request.generateAction ?? false,
+        todos: actions.length ? actions : null,
       },
     });
   }
   return apiRequest('/api/links', {
     method: 'POST',
-    body: { ...body, todos, tags: [], sourceType: 'INPUT' },
+    body: { ...body, todos: actions, tags: [], sourceType: 'INPUT' },
   });
 }

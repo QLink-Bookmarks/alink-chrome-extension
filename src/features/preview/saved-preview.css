@@ -257,7 +257,7 @@
   mask-image: linear-gradient(to bottom, transparent, #000 6px, #000 calc(100% - 6px), transparent);
 }
 
-.saved-preview-todo {
+.saved-preview-action {
   display: flex;
   min-height: 24px;
 }
@@ -306,7 +306,7 @@
   opacity: 0.45;
 }
 
-.saved-preview-todo-text {
+.saved-preview-action-text {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -315,7 +315,7 @@
   padding-inline-start: 3px;
 }
 
-.saved-preview-todo-title {
+.saved-preview-action-title {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -325,7 +325,7 @@
   font-weight: 500;
 }
 
-.saved-preview-todo[data-completed='true'] .saved-preview-todo-title {
+.saved-preview-action[data-completed='true'] .saved-preview-action-title {
   color: hsl(var(--muted-foreground));
   text-decoration: line-through;
 }

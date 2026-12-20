@@ -4,8 +4,8 @@ export const manageLinks = 'manage/links';
 export const manageDetail = 'manage/detail';
 export const manageFolders = 'manage/folders';
 export const manageUpdateLink = 'manage/update-link';
-export const manageCompleteTodo = 'manage/complete-todo';
-export const manageSaveTodos = 'manage/save-todos';
+export const manageCompleteAction = 'manage/complete-action';
+export const manageSaveActions = 'manage/save-actions';
 export const manageDeleteLink = 'manage/delete-link';
 
 export interface ManageLinkEntry {
@@ -17,7 +17,7 @@ export interface ManageLinkEntry {
   savedAt: string;
 }
 
-export interface ManageTodo {
+export interface ManageAction {
   id: number;
   title: string;
   completedAt: string | null;
@@ -37,12 +37,12 @@ export interface ManageLink {
   folderEmoji: string | null;
   createdAt: string;
   isOwner: boolean;
-  todos: ManageTodo[];
+  actions: ManageAction[];
 }
 
-export type TodoStep =
-  | { kind: 'delete'; todoId: number }
-  | { kind: 'update'; todoId: number; title: string; reminderAt: string | null }
+export type ActionStep =
+  | { kind: 'delete'; actionId: number }
+  | { kind: 'update'; actionId: number; title: string; reminderAt: string | null }
   | { kind: 'create'; draftId: string; title: string; reminderAt: string | null };
 
 type ManageFailure = { status: 'forbidden' | 'signed-out' | 'failed' };
@@ -79,21 +79,21 @@ export type ManageUpdateLinkResult =
   | ManageFailure
   | MissingLink;
 
-export interface ManageCompleteTodoRequest {
-  type: typeof manageCompleteTodo;
+export interface ManageCompleteActionRequest {
+  type: typeof manageCompleteAction;
   linkId: number;
-  todoId: number;
+  actionId: number;
   isCompleted: boolean;
 }
-export type ManageCompleteTodoResult =
+export type ManageCompleteActionResult =
   { status: 'saved'; completedAt: string | null } | ManageFailure | MissingLink;
 
-export interface ManageSaveTodosRequest {
-  type: typeof manageSaveTodos;
+export interface ManageSaveActionsRequest {
+  type: typeof manageSaveActions;
   linkId: number;
-  steps: TodoStep[];
+  steps: ActionStep[];
 }
-export interface ManageSaveTodosResult {
+export interface ManageSaveActionsResult {
   status: 'saved' | 'past-time' | ManageFailure['status'] | MissingLink['status'];
   done: number;
   created: { draftId: string; id: number }[];

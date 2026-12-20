@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   clearDraft,
   hasDraft,
-  rebaseTodoDraft,
+  rebaseActionDraft,
   reconcileDrafts,
-  todoDraftRow,
+  actionDraftRow,
   type ManageDrafts,
 } from './manage-drafts';
-import type { ManageLink, ManageTodo } from './messages';
+import type { ManageLink, ManageAction } from './messages';
 
-const todo: ManageTodo = {
+const action: ManageAction = {
   id: 5,
   title: 'Original action',
   reminderAt: null,
@@ -28,9 +28,9 @@ const link: ManageLink = {
   folderName: null,
   folderEmoji: null,
   isOwner: true,
-  todos: [todo],
+  actions: [action],
 };
-const row = todoDraftRow(todo);
+const row = actionDraftRow(action);
 const drafts: ManageDrafts = {
   revision: 2,
   authRevision: 3,
@@ -41,14 +41,14 @@ const drafts: ManageDrafts = {
         value: { title: 'New title', folderId: 2 },
       },
       memo: { baseline: '', value: 'New memo' },
-      todos: { baseline: [row], rows: [{ ...row, title: 'New action' }] },
+      actions: { baseline: [row], rows: [{ ...row, title: 'New action' }] },
     },
   },
 };
 
 describe('management drafts', () => {
   it('keeps drafts when the baseline matches, including null memo and completion updates', () => {
-    const updated = { ...link, todos: [{ ...todo, completedAt: '2026-12-07T00:00:00Z' }] };
+    const updated = { ...link, actions: [{ ...action, completedAt: '2026-12-07T00:00:00Z' }] };
     expect(reconcileDrafts(drafts, updated)).toBe(drafts);
     expect(hasDraft(drafts, link.id, 'info')).toBe(true);
     expect(hasDraft(drafts, link.id, 'memo')).toBe(true);
@@ -63,57 +63,57 @@ describe('management drafts', () => {
       const updated = reconcileDrafts(drafts, { ...link, ...changed });
       expect(updated.links[1]?.info).toBeUndefined();
       expect(updated.links[1]?.memo).toBe(drafts.links[1]?.memo);
-      expect(updated.links[1]?.todos).toBe(drafts.links[1]?.todos);
+      expect(updated.links[1]?.actions).toBe(drafts.links[1]?.actions);
     },
   );
 
   it.each(
     [
       [],
-      [{ ...todo, id: 6 }],
-      [{ ...todo, title: 'Action from app' }],
-      [{ ...todo, reminderAt: '2026-12-08T00:00:00Z' }],
-    ].map((todos) => ({ todos })),
-  )('drops the action draft when the saved rows differ: %j', ({ todos }) => {
-    const updated = reconcileDrafts(drafts, { ...link, todos, memo: 'Memo from app' });
-    expect(updated.links[1]?.todos).toBeUndefined();
+      [{ ...action, id: 6 }],
+      [{ ...action, title: 'Action from app' }],
+      [{ ...action, reminderAt: '2026-12-08T00:00:00Z' }],
+    ].map((actions) => ({ actions })),
+  )('drops the action draft when the saved rows differ: %j', ({ actions }) => {
+    const updated = reconcileDrafts(drafts, { ...link, actions, memo: 'Memo from app' });
+    expect(updated.links[1]?.actions).toBeUndefined();
     expect(updated.links[1]?.memo).toBeUndefined();
     expect(updated.links[1]?.info).toBe(drafts.links[1]?.info);
   });
 
   it('rebases successful deletes, updates and creates before reconciling a partial save', () => {
-    const deleted = { ...row, key: '4', todoId: 4 };
-    const failed = { ...row, key: '6', todoId: 6 };
+    const deleted = { ...row, key: '4', actionId: 4 };
+    const failed = { ...row, key: '6', actionId: 6 };
     const newRow = { key: 'new', title: 'Created', date: '', time: '' };
     const draft = {
       baseline: [deleted, row, failed],
       rows: [{ ...row, title: ' Updated ' }, { ...failed, title: 'Pending' }, newRow],
     };
     const result = { created: [{ draftId: 'new', id: 7 }] };
-    const afterDelete = rebaseTodoDraft(draft, { kind: 'delete', todoId: 4 }, result);
-    const afterUpdate = rebaseTodoDraft(
+    const afterDelete = rebaseActionDraft(draft, { kind: 'delete', actionId: 4 }, result);
+    const afterUpdate = rebaseActionDraft(
       afterDelete,
-      { kind: 'update', todoId: 5, title: 'Updated', reminderAt: null },
+      { kind: 'update', actionId: 5, title: 'Updated', reminderAt: null },
       result,
     );
-    const afterCreate = rebaseTodoDraft(
+    const afterCreate = rebaseActionDraft(
       afterUpdate,
       { kind: 'create', draftId: 'new', title: 'Created', reminderAt: null },
       result,
     );
-    const pending = { ...drafts, links: { 1: { todos: afterCreate } } };
+    const pending = { ...drafts, links: { 1: { actions: afterCreate } } };
     expect(afterCreate.rows).toEqual([
       { ...row, title: 'Updated' },
       { ...failed, title: 'Pending' },
-      { ...newRow, key: '7', todoId: 7 },
+      { ...newRow, key: '7', actionId: 7 },
     ]);
     expect(
       reconcileDrafts(pending, {
         ...link,
-        todos: [
-          { ...todo, title: 'Updated' },
-          { ...todo, id: 6 },
-          { ...todo, id: 7, title: 'Created' },
+        actions: [
+          { ...action, title: 'Updated' },
+          { ...action, id: 6 },
+          { ...action, id: 7, title: 'Created' },
         ],
       }),
     ).toBe(pending);

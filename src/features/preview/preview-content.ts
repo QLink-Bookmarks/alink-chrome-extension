@@ -1,23 +1,23 @@
-import type { ManageTodo } from '@/features/manage/messages';
+import type { ManageAction } from '@/features/manage/messages';
 
 export { shortenLinkTitle as previewTitle } from '@/features/save/saved-liner';
 
 const dayMs = 24 * 60 * 60_000;
 
-export function orderTodos(todos: readonly ManageTodo[]): ManageTodo[] {
+export function orderActions(actions: readonly ManageAction[]): ManageAction[] {
   return [
-    ...todos.filter(({ completedAt }) => completedAt == null),
-    ...todos.filter(({ completedAt }) => completedAt != null),
+    ...actions.filter(({ completedAt }) => completedAt == null),
+    ...actions.filter(({ completedAt }) => completedAt != null),
   ];
 }
 
-export function summarizeTodos(todos: readonly ManageTodo[], now: number) {
-  if (todos.length === 0) return null;
+export function summarizeActions(actions: readonly ManageAction[], now: number) {
+  if (actions.length === 0) return null;
 
   let normal = 0;
   let dueSoon = 0;
   let overdue = 0;
-  for (const { completedAt, reminderAt } of todos) {
+  for (const { completedAt, reminderAt } of actions) {
     if (completedAt != null) continue;
     const reminder = reminderAt == null ? NaN : Date.parse(reminderAt);
     if (reminder < now) overdue += 1;

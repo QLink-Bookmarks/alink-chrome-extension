@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { readSaveDefaults, settingsKeys } from '@/features/settings/settings-keys';
 
-const key = settingsKeys.generateTodo;
+const key = settingsKeys.generateAction;
 
 export function useSaveDefaults() {
   const [defaults, setDefaults] = useState(() => readSaveDefaults({}));

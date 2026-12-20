@@ -75,7 +75,7 @@ test('loads saved values after the skeletons without writing settings or renewin
   await page.goto(options);
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
   const background = await worker(context);
-  const values = { [settingsKeys.theme]: 'dark', [settingsKeys.generateTodo]: true };
+  const values = { [settingsKeys.theme]: 'dark', [settingsKeys.generateAction]: true };
   await background.evaluate(async (values) => {
     await chrome.storage.sync.set(values);
     const now = Date.now.bind(Date);
@@ -93,7 +93,7 @@ test('loads saved values after the skeletons without writing settings or renewin
         return Reflect.apply(target, receiver, args);
       },
     });
-  }, settingsKeys.generateTodo);
+  }, settingsKeys.generateAction);
   const priorRequests = mockApi.requests.length;
   await readPage.goto(options);
   await expect(radio(readPage, '다크')).toBeChecked();
@@ -195,9 +195,9 @@ test('defaults an invalid theme and updates the action default live across open 
   await expect(actionSwitch(other)).toBeChecked();
   await expect
     .poll(() =>
-      background.evaluate((key) => chrome.storage.sync.get(key), settingsKeys.generateTodo),
+      background.evaluate((key) => chrome.storage.sync.get(key), settingsKeys.generateAction),
     )
-    .toEqual({ [settingsKeys.generateTodo]: true });
+    .toEqual({ [settingsKeys.generateAction]: true });
   await actionSwitch(other).click();
   await expect(actionSwitch(page)).not.toBeChecked();
 });

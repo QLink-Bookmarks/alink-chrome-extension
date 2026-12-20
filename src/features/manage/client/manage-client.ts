@@ -1,14 +1,14 @@
 import { browser } from 'wxt/browser';
 import {
-  manageCompleteTodo,
+  manageCompleteAction,
   manageDeleteLink,
   manageDetail,
   manageFolders,
   manageLinks,
-  manageSaveTodos,
+  manageSaveActions,
   manageUpdateLink,
-  type ManageCompleteTodoRequest,
-  type ManageCompleteTodoResult,
+  type ManageCompleteActionRequest,
+  type ManageCompleteActionResult,
   type ManageDeleteLinkRequest,
   type ManageDeleteLinkResult,
   type ManageDetailRequest,
@@ -17,8 +17,8 @@ import {
   type ManageFoldersResult,
   type ManageLinksRequest,
   type ManageLinksResult,
-  type ManageSaveTodosRequest,
-  type ManageSaveTodosResult,
+  type ManageSaveActionsRequest,
+  type ManageSaveActionsResult,
   type ManageUpdateLinkInput,
   type ManageUpdateLinkRequest,
   type ManageUpdateLinkResult,
@@ -45,22 +45,22 @@ export function requestUpdateManageLink(
   } satisfies ManageUpdateLinkRequest);
 }
 
-export function requestCompleteTodo(
-  request: Omit<ManageCompleteTodoRequest, 'type'>,
-): Promise<ManageCompleteTodoResult> {
+export function requestCompleteAction(
+  request: Omit<ManageCompleteActionRequest, 'type'>,
+): Promise<ManageCompleteActionResult> {
   return browser.runtime.sendMessage({
     ...request,
-    type: manageCompleteTodo,
-  } satisfies ManageCompleteTodoRequest);
+    type: manageCompleteAction,
+  } satisfies ManageCompleteActionRequest);
 }
 
-export function requestSaveTodos(
-  request: Omit<ManageSaveTodosRequest, 'type'>,
-): Promise<ManageSaveTodosResult> {
+export function requestSaveActions(
+  request: Omit<ManageSaveActionsRequest, 'type'>,
+): Promise<ManageSaveActionsResult> {
   return browser.runtime.sendMessage({
     ...request,
-    type: manageSaveTodos,
-  } satisfies ManageSaveTodosRequest);
+    type: manageSaveActions,
+  } satisfies ManageSaveActionsRequest);
 }
 
 export function requestDeleteLink(linkId: number): Promise<ManageDeleteLinkResult> {

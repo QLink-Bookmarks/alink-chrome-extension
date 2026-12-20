@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { parseEnv } from 'node:util';
-import type { ManageLink, ManageTodo } from '../../../src/features/manage/messages';
+import type { ManageLink, ManageAction } from '../../../src/features/manage/messages';
 import type { SearchLink } from '../../../src/features/search/messages';
 import type {
   LinkDetail,
@@ -38,7 +38,7 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
   );
 }
 
-type MockTodo = Partial<ManageTodo>;
+type MockAction = Partial<ManageAction>;
 type MockLinkDetail = Omit<LinkDetail, 'todos' | 'title'> &
   Partial<Pick<ManageLink, 'title' | 'memo'>> & {
     summary?: string | null;
@@ -47,7 +47,7 @@ type MockLinkDetail = Omit<LinkDetail, 'todos' | 'title'> &
     faviconUrl?: string | null;
     isVideo?: boolean;
     sourceType?: string;
-    todos: MockTodo[];
+    todos: MockAction[];
   };
 type MockLink = Omit<ListedLink, 'title'> & { detail?: MockLinkDetail; publicOnly?: boolean };
 
@@ -193,13 +193,13 @@ export async function startMockApi() {
   let account = 'A';
   let currentCookie: string | undefined;
   let revision = 0;
-  let lastTodoId = 0;
+  let lastActionId = 0;
 
-  function nextTodoId(dataset: IndexDataset) {
+  function nextActionId(dataset: IndexDataset) {
     for (const { detail } of dataset.links) {
-      for (const { id } of detail?.todos ?? []) lastTodoId = Math.max(lastTodoId, id ?? 0);
+      for (const { id } of detail?.todos ?? []) lastActionId = Math.max(lastActionId, id ?? 0);
     }
-    return ++lastTodoId;
+    return ++lastActionId;
   }
 
   const server = createServer(async (req, res) => {
@@ -313,14 +313,14 @@ export async function startMockApi() {
     const succeed = (data: object | null, status = 200) =>
       respond(res, status, { success: true, data });
     const linkPath = path.match(/^\/api\/links\/(\d+)$/);
-    const todoPath = path.match(/^\/api\/todos\/(\d+)(\/completed)?$/);
+    const actionPath = path.match(/^\/api\/actions\/(\d+)(\/completed)?$/);
     const writeLink = linkPath && ['PATCH', 'PUT', 'DELETE'].includes(req.method ?? '');
-    const writeTodo =
-      (path === '/api/todos' && req.method === 'POST') ||
-      (todoPath && (req.method === 'PUT' || req.method === 'DELETE'));
+    const writeAction =
+      (path === '/api/actions' && req.method === 'POST') ||
+      (actionPath && (req.method === 'PUT' || req.method === 'DELETE'));
     const readManage = req.method === 'GET' && (linkPath || path === '/api/folders');
     let manageBody: MockManageBody | undefined;
-    if (writeLink || writeTodo || readManage) {
+    if (writeLink || writeAction || readManage) {
       if (['PATCH', 'PUT', 'POST'].includes(req.method ?? '')) {
         try {
           manageBody = JSON.parse(Buffer.concat(await Array.fromAsync<Buffer>(req)).toString());
@@ -337,8 +337,8 @@ export async function startMockApi() {
     function rejectManage(status: number | 'past-time') {
       if (status === 'past-time') return fail(400, 'TODO_400_0009');
       if (status === 401) return fail(status, 'AUTH_401_0001');
-      if (status === 403) return fail(status, writeTodo ? 'TODO_403_0001' : 'LINK_403_0001');
-      if (status === 404) return fail(status, writeTodo ? 'TODO_404_0003' : 'LINK_404_0001');
+      if (status === 403) return fail(status, writeAction ? 'TODO_403_0001' : 'LINK_403_0001');
+      if (status === 404) return fail(status, writeAction ? 'TODO_404_0003' : 'LINK_404_0001');
       return fail(status, 'SERVER_ERROR');
     }
 
@@ -519,7 +519,7 @@ export async function startMockApi() {
       if (!body) return succeed(providerModels.get(viewer) ?? []);
 
       const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
-      const { url: savedUrl, folderId, todos } = body;
+      const { url: savedUrl, folderId, todos: actions } = body;
       const folder = dataset.folders.find(({ id }) => id === folderId);
       const id = dataset.links.reduce((latest, { id }) => Math.max(latest, id), 0) + 1;
       const link = {
@@ -529,7 +529,7 @@ export async function startMockApi() {
         folderName: folder?.name ?? null,
         folderEmoji: folder?.emoji ?? null,
         createdAt: new Date().toISOString(),
-        todoCounts: { open: todos?.length ?? 0 },
+        todoCounts: { open: actions?.length ?? 0 },
       };
       dataset.links.unshift({
         ...link,
@@ -538,8 +538,8 @@ export async function startMockApi() {
           title: body.title,
           memo: body.memo,
           todos:
-            todos?.map(({ title }) => ({
-              id: nextTodoId(dataset),
+            actions?.map(({ title }) => ({
+              id: nextActionId(dataset),
               title,
               completedAt: null,
               reminderAt: null,
@@ -553,7 +553,7 @@ export async function startMockApi() {
       return succeed({ id }, createLink ? 201 : 200);
     }
 
-    if (writeLink || writeTodo) {
+    if (writeLink || writeAction) {
       const viewer = authorization && accessTokens.get(authorization);
       if (!viewer) return fail(401, 'AUTH_401_0001');
       const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
@@ -603,11 +603,11 @@ export async function startMockApi() {
         return succeed(req.method === 'PUT' ? { ...saved, title: detail.title } : saved);
       }
 
-      const todoId = Number(todoPath?.[1]);
+      const actionId = Number(actionPath?.[1]);
       const link =
         req.method === 'POST'
           ? dataset.links.find(({ id }) => id === manageBody?.linkId)
-          : dataset.links.find(({ detail }) => detail?.todos.some(({ id }) => id === todoId));
+          : dataset.links.find(({ detail }) => detail?.todos.some(({ id }) => id === actionId));
       if (!link) {
         if (req.method === 'DELETE') return succeed(null);
         return fail(404, req.method === 'POST' ? 'TODO_404_0002' : 'TODO_404_0003');
@@ -618,13 +618,13 @@ export async function startMockApi() {
       }
       let data: object | null = null;
       if (req.method === 'DELETE') {
-        detail.todos = detail.todos.filter(({ id }) => id !== todoId);
-      } else if (todoPath?.[2]) {
-        const todo = detail.todos.find(({ id }) => id === todoId)!;
-        todo.completedAt = manageBody?.isCompleted ? new Date().toISOString() : null;
-        data = { completeAt: todo.completedAt };
+        detail.todos = detail.todos.filter(({ id }) => id !== actionId);
+      } else if (actionPath?.[2]) {
+        const action = detail.todos.find(({ id }) => id === actionId)!;
+        action.completedAt = manageBody?.isCompleted ? new Date().toISOString() : null;
+        data = { completeAt: action.completedAt };
       } else {
-        const todo = {
+        const action = {
           title: manageBody?.title,
           reminderAt: manageBody?.reminderAt ?? null,
           repeatUntil: null,
@@ -632,15 +632,15 @@ export async function startMockApi() {
           repeatTime: null,
         };
         if (req.method === 'POST') {
-          const id = nextTodoId(dataset);
-          detail.todos.push({ id, completedAt: null, ...todo });
+          const id = nextActionId(dataset);
+          detail.todos.push({ id, completedAt: null, ...action });
           data = { id };
         } else {
           Object.assign(
-            detail.todos.find(({ id }) => id === todoId)!,
-            todo,
+            detail.todos.find(({ id }) => id === actionId)!,
+            action,
           );
-          data = todo;
+          data = action;
         }
       }
       link.detail = detail;
