@@ -44,6 +44,17 @@ export async function getSaveFolders(userId: string): Promise<SaveFolder[]> {
   }
 }
 
+export async function createSaveFolder(name: string): Promise<SaveFolder> {
+  const response = await apiRequest<{ id: number }>('/api/folders', {
+    method: 'POST',
+    body: { name },
+  });
+  if (!Number.isSafeInteger(response?.id) || response.id <= 0) {
+    throw new Error('Invalid folder response');
+  }
+  return { id: response.id, name, emoji: null };
+}
+
 function getAiProviderSettings({ ignoreSettingsError = false } = {}) {
   const providers = apiRequest<ProviderModels[]>('/api/ai/providers/models', {
     query: { isMine: true },

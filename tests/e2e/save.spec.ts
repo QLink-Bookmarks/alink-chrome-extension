@@ -23,6 +23,9 @@ const titleInput = (page: Page) => dialog(page).getByRole('textbox', { name: '�
 const saveButton = (page: Page) => dialog(page).getByRole('button', { name: '저장', exact: true });
 const aiButton = (page: Page) => dialog(page).getByRole('button', { name: 'AI 정리', exact: true });
 const folderButton = (page: Page) => dialog(page).getByRole('button', { name: /^폴더,/ });
+const createFolderButton = (page: Page) => dialog(page).getByRole('button', { name: '새 폴더' });
+const folderNameInput = (page: Page) => dialog(page).getByRole('textbox', { name: '폴더 이름' });
+const folderListbox = (page: Page) => dialog(page).getByRole('listbox', { name: /^폴더,/ });
 const providerButton = (page: Page) => dialog(page).getByRole('button', { name: /^AI 제공자,/ });
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
 const memoButton = (page: Page) => dialog(page).getByRole('button', { name: /^메모·액션/ });
@@ -55,6 +58,397 @@ async function openForm(page: Page, url = fixture) {
   await mate(page).click();
   await expect(saveButton(page)).toBeEnabled();
 }
+
+async function openFolderInput(page: Page) {
+  await folderButton(page).click();
+  await createFolderButton(page).click();
+  return folderNameInput(page);
+}
+
+test('keeps the create control above the scrolling list at the existing height', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  const folders = Array.from({ length: 12 }, (_, i) => ({
+    ...owned[0]!,
+    id: i + 1,
+    name: `폴더 ${i + 1}`,
+  }));
+  mockApi.indexDatasets.set('A', { links: [], folders });
+  await signIn(context, extensionId);
+  await openForm(page);
+  await folderButton(page).click();
+  const add = createFolderButton(page);
+  const list = folderListbox(page);
+  const popover = dialog(page).locator('[data-folder-popover]');
+  await expect(add).toHaveAttribute('title', '새 폴더');
+  await expect(list.getByRole('option')).toHaveText(['미분류', ...folders.map(({ name }) => name)]);
+  await expect(popover).toHaveCSS('height', '224px');
+  const scroll = await list.evaluate((element) => {
+    const popover = element.closest('[data-folder-popover]')!;
+    const add = popover.querySelector('button')!;
+    const initial = add.getBoundingClientRect().top;
+    element.scrollTop = element.scrollHeight;
+    const button = add.getBoundingClientRect();
+    return {
+      moved: button.top !== initial,
+      gap: element.getBoundingClientRect().top - button.bottom,
+      atEnd:
+        element.scrollTop > 0 && element.scrollTop + element.clientHeight === element.scrollHeight,
+    };
+  });
+  expect(scroll.moved).toBe(false);
+  expect(scroll.gap).toBeGreaterThan(0);
+  expect(scroll.atEnd).toBe(true);
+  await add.click();
+  const input = folderNameInput(page);
+  await expect(input).toHaveAttribute('placeholder', '예: 디자인 레퍼런스');
+  await expect(input).toBeFocused();
+  await expect(list).toBeVisible();
+});
+
+for (const folders of [[], owned.slice(0, 1)]) {
+  test(`offers creation with ${folders.length} owned folders`, async ({
+    context,
+    extensionId,
+    page,
+    mockApi,
+  }) => {
+    mockApi.indexDatasets.set('A', { links: [], folders });
+    await signIn(context, extensionId);
+    await openForm(page);
+    await folderButton(page).click();
+    await expect(createFolderButton(page)).toBeVisible();
+    await expect(folderListbox(page).getByRole('option')).toHaveText([
+      '미분류',
+      ...folders.map(({ name }) => name),
+    ]);
+  });
+}
+
+for (const kind of ['save', 'ai', 'close'] as const) {
+  test(`selects a created folder before ${kind}`, async ({
+    context,
+    extensionId,
+    page,
+    mockApi,
+  }) => {
+    mockApi.providerModels.set('A', mockSaveProviders);
+    const response = Promise.withResolvers<void>();
+    mockApi.folderCreateBehavior.beforeResponse = () => response.promise;
+    await signIn(context, extensionId);
+    await openForm(page);
+    const input = await openFolderInput(page);
+    await input.fill('  새 자료  ');
+    await input.press('Enter');
+    await expect(input).toHaveAttribute('readonly', '');
+    await expect(input).toBeFocused();
+    await expect(
+      dialog(page).locator('[data-folder-popover] .motion-safe\\:animate-spin'),
+    ).toBeVisible();
+    await expect(folderButton(page)).toBeDisabled();
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(aiButton(page)).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    expect(mockApi.folderCreateRequests).toHaveLength(1);
+    expect(mockApi.folderCreateRequests[0]).toMatchObject({
+      body: { name: '새 자료' },
+      requester: 'extension',
+      authorization: true,
+    });
+    expect(mockApi.folderCreateRequests[0]?.body).toEqual({ name: '새 자료' });
+    response.resolve();
+    await expect(folderListbox(page)).toHaveCount(0);
+    await expect(folderButton(page)).toHaveAccessibleName('폴더, 새 자료');
+    await expect(folderButton(page)).toBeFocused();
+    expect(mockApi.indexDatasets.get('A')?.links).toEqual([]);
+    await folderButton(page).click();
+    await expect(createFolderButton(page)).toBeVisible();
+    await expect(folderListbox(page).getByRole('option', { name: '새 자료' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    if (kind === 'close') {
+      await page.keyboard.press('Escape');
+      await expect(dialog(page)).toHaveCount(0);
+      await mate(page).click();
+      await folderButton(page).click();
+      await expect(folderListbox(page).getByRole('option', { name: '새 자료' })).toBeVisible();
+      expect(mockApi.indexDatasets.get('A')?.links).toEqual([]);
+    } else {
+      await (kind === 'save' ? saveButton(page) : aiButton(page)).click();
+      await expect.poll(() => mockApi.indexDatasets.get('A')?.links[0]?.folderName).toBe('새 자료');
+      await expect(head(page)).toHaveCSS('background-image', /folder-check/);
+      await expect(mate(page)).toHaveAccessibleDescription('저장됨, 새 자료');
+    }
+  });
+}
+
+test('validates blank and long names and waits for Hangul composition to finish', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  await signIn(context, extensionId);
+  await openForm(page);
+  const input = await openFolderInput(page);
+  for (const blank of ['', '   ']) {
+    await input.fill(blank);
+    await input.press('Enter');
+    await expect(input).toHaveAccessibleDescription('폴더 이름을 입력해주세요.');
+    await expect(input).toBeFocused();
+  }
+  expect(mockApi.folderCreateRequests).toHaveLength(0);
+  await input.fill('');
+  await input.pressSequentially('a'.repeat(101));
+  await expect(input).toHaveValue('a'.repeat(100));
+  await input.fill('');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: mockOrigin });
+  await page.evaluate((name) => navigator.clipboard.writeText(name), '가'.repeat(101));
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(input).toHaveValue('가'.repeat(100));
+  await input.fill('');
+
+  const prefix = 'W'.repeat(99);
+  const ime = await context.newCDPSession(page);
+  await ime.send('Input.insertText', { text: prefix });
+  for (const text of ['ㅎ', '하', '한']) {
+    await ime.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 });
+  }
+  for (const key of ['Enter', 'Escape']) {
+    await input.dispatchEvent('keydown', { key, isComposing: true, bubbles: true, composed: true });
+    await expect(input).toHaveValue(`${prefix}한`);
+    expect(mockApi.folderCreateRequests).toHaveLength(0);
+  }
+  await ime.send('Input.insertText', { text: '한' });
+  await ime.detach();
+  const name = `${prefix}한`;
+  await input.press('Enter');
+  await expect(folderButton(page)).toHaveAccessibleName(`폴더, ${name}`);
+  expect(mockApi.folderCreateRequests.map(({ body }) => body)).toEqual([{ name }]);
+  const label = folderButton(page).getByText(name, { exact: true });
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  await folderButton(page).click();
+  const optionLabel = folderListbox(page).getByText(name, { exact: true });
+  await expect(optionLabel).toHaveCSS('text-overflow', 'ellipsis');
+  for (const text of [label, optionLabel]) {
+    await expect(text).toHaveCSS('white-space', 'nowrap');
+    const widths = await text.evaluate((element) => ({
+      scroll: element.scrollWidth,
+      content: element.clientWidth,
+      parent: element.parentElement?.clientWidth,
+      className: element.className,
+    }));
+    expect(widths.scroll, JSON.stringify(widths)).toBeGreaterThan(widths.content);
+  }
+});
+
+test('retries duplicate, server and connection failures without losing the typed name', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [], folders: owned.slice(0, 1) });
+  mockApi.providerModels.set('A', mockSaveProviders);
+  await signIn(context, extensionId);
+  await openForm(page);
+  const input = await openFolderInput(page);
+  await input.fill('레시피');
+  await input.press('Enter');
+  await expect(input).toHaveAccessibleDescription('같은 이름의 폴더가 이미 있어요.');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveValue('레시피');
+  await expect(input).toBeFocused();
+  expect(mockApi.indexDatasets.get('A')?.folders).toHaveLength(1);
+  await input.fill('다른 이름');
+  await expect(input).not.toHaveAttribute('aria-invalid');
+  for (const status of [500, 'disconnect'] as const) {
+    mockApi.folderCreateBehavior.beforeResponse = async () => status;
+    await input.press('Enter');
+    await expect(input).toHaveAccessibleDescription(
+      '폴더 생성에 실패했어요. 잠시 후 다시 시도해주세요.',
+    );
+    await expect(input).toHaveValue('다른 이름');
+    await expect(saveButton(page)).toBeEnabled();
+    await expect(aiButton(page)).toBeEnabled();
+    await expect(folderButton(page)).toBeEnabled();
+  }
+  mockApi.folderCreateBehavior.beforeResponse = undefined;
+  await input.press('Enter');
+  await expect(folderButton(page)).toHaveAccessibleName('폴더, 다른 이름');
+  await expect(folderListbox(page)).toHaveCount(0);
+});
+
+for (const dismiss of ['outside', 'Escape'] as const) {
+  test(`finishes a pending create after ${dismiss} closes the list`, async ({
+    context,
+    extensionId,
+    page,
+    mockApi,
+  }) => {
+    await signIn(context, extensionId);
+    await openForm(page);
+    for (const status of [500, undefined]) {
+      const response = Promise.withResolvers<number | undefined>();
+      mockApi.folderCreateBehavior.beforeResponse = () => response.promise;
+      const input = await openFolderInput(page);
+      await input.fill('새 서랍');
+      await input.press('Enter');
+      await expect(input).toHaveAttribute('readonly', '');
+      if (dismiss === 'outside') await titleInput(page).click();
+      else await page.keyboard.press('Escape');
+      await expect(folderListbox(page)).toHaveCount(0);
+      await expect(folderButton(page)).toBeDisabled();
+      await folderButton(page).dispatchEvent('click');
+      await expect(folderListbox(page)).toHaveCount(0);
+      response.resolve(status);
+      await expect(folderButton(page)).toHaveAccessibleName(
+        `폴더, ${status ? '미분류' : '새 서랍'}`,
+      );
+      await expect(folderButton(page)).toBeEnabled();
+      await folderButton(page).click();
+      await expect(createFolderButton(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('selects the new folder even when the list refresh fails', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  await signIn(context, extensionId);
+  await openForm(page);
+  const input = await openFolderInput(page);
+  mockApi.indexBehavior.beforeResponse = async (url) =>
+    url.pathname === '/api/folders' ? 500 : undefined;
+  await input.fill('다시 읽기 실패');
+  await input.press('Enter');
+  await expect(folderButton(page)).toHaveAccessibleName('폴더, 다시 읽기 실패');
+  await folderButton(page).click();
+  await expect(folderListbox(page).getByRole('option', { name: '다시 읽기 실패' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(dialog(page)).not.toContainText('폴더를 불러오지 못했어요');
+});
+
+test('switches to login when the session expires during create', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  await signIn(context, extensionId);
+  await openForm(page);
+  const input = await openFolderInput(page);
+  mockApi.behavior.refresh = 'expired';
+  mockApi.folderCreateBehavior.beforeResponse = async () => 401;
+  await input.fill('로그인 필요');
+  await input.press('Enter');
+  await expect(login(page)).toBeVisible();
+  expect(mockApi.indexDatasets.get('A')?.folders ?? []).toEqual([]);
+});
+
+test('navigates, dismisses and edits the create row without leaking keys to the page', async ({
+  context,
+  extensionId,
+  page,
+  mockApi,
+}) => {
+  mockApi.indexDatasets.set('A', { links: [], folders: owned });
+  await signIn(context, extensionId);
+  await openForm(page);
+  await page.evaluate(() =>
+    document.addEventListener('keydown', (event) => {
+      document.body.dataset.pageKey = event.key;
+    }),
+  );
+  const trigger = folderButton(page);
+  const list = folderListbox(page);
+  const add = createFolderButton(page);
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(list).toBeFocused();
+  const first = await list.getAttribute('aria-activedescendant');
+  await page.keyboard.press('ArrowDown');
+  await expect(list).not.toHaveAttribute('aria-activedescendant', first!);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(add).toBeFocused();
+  await expect(add).toHaveCSS('box-shadow', /0px 0px 0px 3px/);
+  await page.keyboard.press('ArrowUp');
+  await expect(add).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(list).toBeFocused();
+  await expect(list).toHaveAttribute('aria-activedescendant', first!);
+
+  for (const [target, start] of [
+    ['list', null],
+    ['button', null],
+    ['input', 'Space'],
+  ] as const) {
+    for (const [key, next] of [
+      ['Tab', memoButton(page)],
+      ['Shift+Tab', titleInput(page)],
+    ] as const) {
+      await expect(list).toBeFocused();
+      if (target !== 'list') await page.keyboard.press('ArrowUp');
+      if (start) {
+        await page.keyboard.press(start);
+        await folderNameInput(page).fill('버릴 이름');
+      }
+      await page.keyboard.press(key);
+      await expect(list).toHaveCount(0);
+      await expect(next).toBeFocused();
+      await trigger.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(add).toBeVisible();
+    }
+  }
+
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  const input = folderNameInput(page);
+  await expect(input).toBeFocused();
+  await input.press('Enter');
+  await input.pressSequentially('kjf /');
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'ArrowUp', 'ArrowDown']) {
+    await input.press(key);
+  }
+  await expect(input).toHaveValue('kjf /');
+  await expect(list).toHaveAttribute('aria-activedescendant', first!);
+  await expect(page.locator('body')).not.toHaveAttribute('data-page-key');
+  await page.keyboard.press('Escape');
+  await expect(add).toBeFocused();
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(input).toHaveValue('');
+  await input.fill('버릴 폴더');
+  await list.getByRole('option', { name: '레시피', exact: true }).click();
+  await expect(trigger).toHaveAccessibleName('폴더, 레시피');
+  await expect(list).toHaveCount(0);
+  await trigger.click();
+  await expect(add).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  expect(mockApi.folderCreateRequests).toHaveLength(0);
+  expect(mockApi.indexDatasets.get('A')?.links).toEqual([]);
+});
 
 test('opens with the page title and default folder, and supports the form keyboard order', async ({
   context,
@@ -742,10 +1136,33 @@ test('uses all three accents in both themes and keeps save feedback still with r
         await expect(filled).toHaveCSS('background-color', await themeColor(filled, '--primary'));
         await expect(filled).toHaveCSS('color', await themeColor(filled, '--primary-foreground'));
         await expect(folderButton(page)).toHaveCSS('border-top-width', '1px');
+        await folderButton(page).click();
+        const add = createFolderButton(page);
+        const popover = dialog(page).locator('[data-folder-popover]');
+        await expect(add).toHaveCSS('color', await themeColor(add, '--muted-foreground'));
+        await expect(add.locator('..')).toHaveCSS(
+          'border-bottom-color',
+          await themeColor(add, '--border'),
+        );
+        await expect(popover).toHaveCSS('box-shadow', 'none');
+        await add.click();
+        const input = folderNameInput(page);
+        await expectSaveInputFocus(input);
+        await input.press('Enter');
+        const error = popover.getByRole('alert');
+        await expect(error).toHaveCSS('color', await themeColor(error, '--destructive-text'));
+        await titleInput(page).focus();
+        await expect(input).toHaveCSS('box-shadow', 'none');
+        await input.focus();
+        await input.press('Escape');
+        await page.keyboard.press('Escape');
       }
     }
     await saveButton(page).click();
     const busy = dialog(page).getByRole('button', { name: '저장하는 중' });
+    await expect(folderButton(page)).toBeDisabled();
+    await folderButton(page).dispatchEvent('click');
+    await expect(createFolderButton(page)).toHaveCount(0);
     await expect(busy.locator('svg')).toHaveCSS('animation-name', 'none');
     await expect(stage(page)).toHaveAttribute('data-state', 'saving');
     await expect(head(page)).toHaveCSS('background-image', /saving-chain/);
@@ -806,12 +1223,14 @@ test('keeps long lists and the sticky footer inside both sizes and all four edge
       await expect(dialog(page)).toHaveAttribute('data-side', edge);
       await folderButton(page).click();
       const list = dialog(page).getByRole('listbox');
+      const folderPopover = dialog(page).locator('[data-folder-popover]');
       await expect(list).toBeVisible();
-      await expect(list).toHaveCSS('max-height', '224px');
+      await expect(folderPopover).toHaveCSS('max-height', '224px');
       await expect
         .poll(
           async () =>
-            (await bounds(footer)).y - ((await bounds(list)).y + (await bounds(list)).height),
+            (await bounds(footer)).y -
+            ((await bounds(folderPopover)).y + (await bounds(folderPopover)).height),
         )
         .toBeGreaterThanOrEqual(7);
       await list.evaluate((element) => {

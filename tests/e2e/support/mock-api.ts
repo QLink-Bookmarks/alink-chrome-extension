@@ -178,6 +178,8 @@ export async function startMockApi() {
   })[] = [];
   const saveBehavior: { beforeResponse?: (url: URL, method?: string) => Promise<number | void> } =
     {};
+  const folderCreateRequests: (RecordedRequest & { body: { name: string } })[] = [];
+  const folderCreateBehavior: { beforeResponse?: () => Promise<number | 'disconnect' | void> } = {};
   const grace = new Map<string, number>();
   const accessTokens = new Map<string, string>();
   const behavior = {
@@ -430,6 +432,39 @@ export async function startMockApi() {
       });
       if (body.defaultProviderId != null) defaultProviderIds.set(viewer, body.defaultProviderId);
       return succeed({});
+    }
+    if (path === '/api/folders' && req.method === 'POST') {
+      let body: { name: string };
+      try {
+        body = JSON.parse(Buffer.concat(await Array.fromAsync<Buffer>(req)).toString());
+      } catch {
+        return fail(400, 'INVALID_BODY');
+      }
+      if (!body || typeof body.name !== 'string' || !body.name.trim() || body.name.length > 100) {
+        return fail(400, 'INVALID_BODY');
+      }
+      folderCreateRequests.push({ ...recordedRequest, body });
+      const status = await folderCreateBehavior.beforeResponse?.();
+      if (res.destroyed) return;
+      if (status === 'disconnect') return req.socket.destroy();
+      const viewer = authorization && accessTokens.get(authorization);
+      if (!viewer || status === 401) return fail(401, 'AUTH_401_0001');
+      if (status) return fail(status, 'SERVER_ERROR');
+      const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
+      const duplicate = dataset.folders.some(
+        ({ ownerId, name }) => String(ownerId ?? viewer) === viewer && name === body.name,
+      );
+      if (duplicate) return fail(409, 'FOLDER_409_0001');
+      const id = dataset.folders.reduce((latest, folder) => Math.max(latest, folder.id), 0) + 1;
+      dataset.folders.unshift({
+        id,
+        name: body.name,
+        ownerId: viewer,
+        emoji: '📁',
+        isShared: false,
+      });
+      indexDatasets.set(viewer, dataset);
+      return succeed({ id }, 201);
     }
     if (createLink || organizeLink || listProviders || getSettings) {
       let body: MockSaveBody | undefined;
@@ -736,6 +771,8 @@ export async function startMockApi() {
     settingsWrites,
     saveRequests,
     saveBehavior,
+    folderCreateRequests,
+    folderCreateBehavior,
     behavior,
     get revision() {
       return revision;
