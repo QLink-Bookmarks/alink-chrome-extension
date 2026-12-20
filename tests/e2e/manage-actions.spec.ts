@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { ManageTodo } from '../../src/features/manage/messages';
+import { settingsKeys } from '../../src/features/settings/settings-keys';
 import {
   dialog,
   expect,
@@ -7,6 +8,7 @@ import {
   login,
   mate,
   mockOrigin,
+  popupUrl,
   stage,
   test,
   themeColor,
@@ -591,6 +593,106 @@ for (const timezone of ['Asia/Seoul', 'America/Los_Angeles']) {
     await expect(time).toHaveValue('09:30');
   });
 }
+
+test('keeps native action fields on the selected theme while the bubble stays open', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  const service = await worker(context);
+  await service.evaluate((key) => chrome.storage.sync.set({ [key]: 'light' }), settingsKeys.theme);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await start(page, context, extensionId, mockApi, []);
+  const add = button(page, '액션 추가');
+  await add.click();
+  const fields = [
+    dialog(page).getByLabel('날짜', { exact: true }),
+    dialog(page).getByLabel('시간', { exact: true }),
+    titleInput(page),
+  ];
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html#general`);
+  const themeRoot = dialog(page).locator('..');
+
+  async function expectFields(theme: 'light' | 'dark') {
+    await expect(themeRoot).toHaveAttribute('data-theme', theme);
+    for (const field of fields) {
+      await expect(field).toHaveCSS('color-scheme', theme);
+      await expect(field).toHaveCSS(
+        'background-color',
+        theme === 'light'
+          ? await themeColor(field, '--card')
+          : await themeColor(field, '--input', 30),
+      );
+    }
+  }
+
+  await expectFields('light');
+  await page.bringToFront();
+  await add.hover();
+  await expect(add).toHaveCSS('background-color', await themeColor(add, '--accent'));
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await options.getByText('다크', { exact: true }).click();
+  await expectFields('dark');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await options.getByText('라이트', { exact: true }).click();
+  await expectFields('light');
+
+  await options.getByText('시스템', { exact: true }).click();
+  await expectFields('dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expectFields('light');
+});
+
+test('applies the explicit theme to the popup action fields and settings with the opposite system theme', async ({
+  page,
+  context,
+  extensionId,
+  mockApi,
+}) => {
+  await start(page, context, extensionId, mockApi, []);
+  const service = await worker(context);
+  const opened = context.waitForEvent('page');
+  await service.evaluate(
+    (url) => chrome.tabs.create({ url, active: false }),
+    popupUrl(extensionId),
+  );
+  const popup = await opened;
+  const panel = popup.locator('.manage-panel');
+  await panel.getByRole('button', { name: /^액션/ }).click();
+  await panel.getByRole('button', { name: '액션 추가' }).click();
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html#general`);
+
+  for (const [theme, system, label] of [
+    ['light', 'dark', '라이트'],
+    ['dark', 'light', '다크'],
+  ] as const) {
+    await popup.emulateMedia({ colorScheme: system });
+    await options.emulateMedia({ colorScheme: system });
+    await options.getByText(label, { exact: true }).click();
+    await expect(popup.locator('html')).toHaveAttribute('data-theme', theme);
+    for (const name of ['날짜', '시간']) {
+      const field = panel.getByLabel(name, { exact: true });
+      await expect(field).toHaveCSS('color-scheme', theme);
+      await expect(field).toHaveCSS(
+        'background-color',
+        theme === 'light'
+          ? await themeColor(field, '--card')
+          : await themeColor(field, '--input', 30),
+      );
+    }
+    const settingsRoot = options.locator('html');
+    await expect(settingsRoot).toHaveAttribute('data-theme', theme);
+    await expect(settingsRoot).toHaveCSS(
+      'background-color',
+      await themeColor(options.getByRole('heading', { level: 1 }), '--background'),
+    );
+  }
+});
 
 test('replaces an action draft with an external change on reopening', async ({
   page,

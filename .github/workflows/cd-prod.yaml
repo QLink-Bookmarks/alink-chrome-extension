@@ -1,0 +1,49 @@
+name: 운영 스토어 제출 (release)
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-prod
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit production ZIP for review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: Production
+    steps:
+      - name: Check Chrome Web Store credentials
+        env: &chrome-credentials
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+        run: |
+          missing=0
+          for key in CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL CHROME_SERVICE_ACCOUNT_PRIVATE_KEY CHROME_PUBLISHER_ID CHROME_EXTENSION_ID; do
+            if [[ -z "${!key}" ]]; then
+              printf '::error::Missing %s\n' "$key"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run zip
+      - name: Submit to Chrome Web Store
+        env: *chrome-credentials
+        run: |
+          zip_name=$(node -p "const { name, version } = require('./package.json'); name + '-' + version + '-chrome.zip'")
+          bun run wxt submit --chrome-api-version v2 --chrome-zip ".output/$zip_name"
