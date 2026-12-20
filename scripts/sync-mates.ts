@@ -5,7 +5,7 @@ import { mateNames, normalizeMateId } from '../src/features/mate/mate-names';
 import { readCatalog } from '../src/lib/mates/manifest';
 import { readIconFiles } from '../src/lib/mates/overlays';
 
-const referenceFiles = ['README.md', 'AKALINKI_Mate_Sprite_Spec.md', 'animation_contract.json'];
+const referenceFiles = ['README.md', 'ARCALINKI_Mate_Sprite_Spec.md', 'animation_contract.json'];
 const sourceManifestNames = { sprite: 'manifest.json', icons: 'manifest.json' };
 const bundleManifestNames = { sprite: 'sprite.json', icons: 'icons.json' };
 const renamedMates: Readonly<Record<string, string>> = {

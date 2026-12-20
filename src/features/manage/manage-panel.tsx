@@ -283,10 +283,10 @@ export function ManagePanel({
             size="xs"
             variant="ghost"
             className="manage-open"
-            aria-label="AkaLinki에서 열기"
+            aria-label="ArcaLinki에서 열기"
             onClick={() => onOpenLink(linkId)}
           >
-            AkaLinki <ExternalLink aria-hidden="true" />
+            ArcaLinki <ExternalLink aria-hidden="true" />
           </Button>
         )}
       </header>

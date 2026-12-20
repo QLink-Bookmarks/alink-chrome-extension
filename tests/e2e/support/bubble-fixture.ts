@@ -6,7 +6,7 @@ export const webOrigin = 'https://dev.archivelink.app';
 export const mate = (page: Page) => page.locator('[data-mate-body]');
 export const stage = (page: Page) => page.locator('[data-mate-stage]');
 export const dialog = (page: Page) => page.getByRole('dialog');
-export const login = (page: Page) => page.getByRole('button', { name: 'AkaLinki 로그인' });
+export const login = (page: Page) => page.getByRole('button', { name: 'ArcaLinki 로그인' });
 export const title = '메이트가 기다리고 있어요';
 export const failedTitle = '로그인 상태를 확인하지 못했어요';
 export const checking = '로그인 상태를 확인하고 있어요';
@@ -43,7 +43,7 @@ export async function worker(context: BrowserContext) {
 
 export async function mockWeb(context: BrowserContext) {
   await context.route(`${webOrigin}/**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>AkaLinki</title>' }),
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>ArcaLinki</title>' }),
   );
 }
 

@@ -1,6 +1,6 @@
-# AkaLinki Mate
+# ArcaLinki Mate
 
-AkaLinki의 데스크톱 크롬 익스텐션이다. 개발에는 Bun과 Node.js 24가 필요하다. Bun 버전은 `package.json`의 `packageManager`를 따른다.
+ArcaLinki의 데스크톱 크롬 익스텐션이다. 개발에는 Bun과 Node.js 24가 필요하다. Bun 버전은 `package.json`의 `packageManager`를 따른다.
 
 ## 시작
 
@@ -43,7 +43,7 @@ Playwright는 Chromium에 개발, e2e 및 스토어 빌드를 각각 실어 확�
 ## 스토어 배포
 
 1. 업데이트할 때는 `package.json`의 `version`을 게시된 버전보다 올린다.
-2. `bun run zip`으로 운영 빌드를 만들고 `.output/akalinki-chrome-extension-<version>-chrome.zip`을 검사한다.
+2. `bun run zip`으로 운영 빌드를 만들고 `.output/arcalinki-chrome-extension-<version>-chrome.zip`을 검사한다.
 3. Chrome 웹 스토어 대시보드의 같은 항목에 검사한 ZIP을 업로드한다.
 4. 대시보드에서 심사를 제출한다.
 

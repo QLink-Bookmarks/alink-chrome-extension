@@ -7,7 +7,7 @@ export function systemTheme() {
 }
 
 export function applyTheme(root: HTMLElement, mode: ThemeMode, accent: AccentName) {
-  root.dataset.akalinkiRoot = '';
+  root.dataset.arcalinkiRoot = '';
   root.dataset.theme = mode;
   root.dataset.accent = accent;
 }

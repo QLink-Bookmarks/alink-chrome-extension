@@ -74,7 +74,7 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   await expect(dialog(page)).toBeVisible();
   await expect(
     page
-      .locator('[data-akalinki-root]')
+      .locator('[data-arcalinki-root]')
       .filter({ has: dialog(page) })
       .last(),
   ).toHaveAttribute('data-accent', 'gray');
@@ -179,10 +179,9 @@ for (const theme of ['light', 'dark'] as const) {
     await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.character': 'circle' }));
     await page.emulateMedia({ colorScheme: theme });
     await page.goto(fixture);
-    await expect(page.locator('[data-akalinki-root]').filter({ has: stage(page) })).toHaveAttribute(
-      'data-theme',
-      theme,
-    );
+    await expect(
+      page.locator('[data-arcalinki-root]').filter({ has: stage(page) }),
+    ).toHaveAttribute('data-theme', theme);
     const ratios = await circle(page).evaluate(async (element) => {
       const sphere = getComputedStyle(element);
       const canvas = document.createElement('canvas');

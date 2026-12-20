@@ -10,7 +10,7 @@
 
 - Send save and management requests from content and popup to the background. Validate message inputs there. Keep server error bodies, tokens, and account IDs out of responses and logs. Keep server error codes out of save responses and logs too.
 - Send `save/page-info` from the popup to the active tab. Respond only from content in HTTP(S) documents and never from PDFs. Send `save/entry` from the background to top-frame content and `save/archived` from the popup that saved the link to top-frame content in the relevant tab. Handle these messages in content only when they come from the same extension and have no sender tab. Check that the `save/archived` URL matches the current page.
-- Send `save/open-link` from content to the background. Open AkaLinki link details next to the sender tab only when a sender tab and a positive safe-integer link ID are present. Build the destination URL in the extension. Let the popup open the tab directly when opening details from the popup.
+- Send `save/open-link` from content to the background. Open ArcaLinki link details next to the sender tab only when a sender tab and a positive safe-integer link ID are present. Build the destination URL in the extension. Let the popup open the tab directly when opening details from the popup.
 - Open the saved URL next to the sender tab for `search/open-link`. Have the background read the member detail by link ID and use its URL exclusively.
 
 ## Management

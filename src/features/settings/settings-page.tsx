@@ -47,7 +47,7 @@ export function SettingsPage() {
     <div className="settings-page">
       <aside className="settings-sidebar">
         <div className="settings-brand">
-          <span>AkaLinki</span>
+          <span>ArcaLinki</span>
         </div>
         <nav aria-label="메이트 설정">
           {sections.map(({ id, title, icon: Icon }) => (

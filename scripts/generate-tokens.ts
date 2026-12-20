@@ -65,7 +65,7 @@ function generateTokenCss(css: string, accents: string[], keys: string[]) {
       }
 
       const themeSelector = dark ? '[data-theme="dark"]' : '';
-      const selector = `[data-akalinki-root]${themeSelector}${accentSelector}`;
+      const selector = `[data-arcalinki-root]${themeSelector}${accentSelector}`;
       const declarations = [...variables].map(([key, value]) => `  ${key}: ${value};`);
       const nextAccent = accents[(index + 1) % accents.length]!;
       const nextSource = sourceSelector(nextAccent, dark);
@@ -203,7 +203,7 @@ export async function writeTokens(root: string, files: Map<string, string>) {
 }
 
 export async function checkTokens(root: string, files: Map<string, string>) {
-  const temporary = await mkdtemp(join(tmpdir(), 'akalinki-tokens-'));
+  const temporary = await mkdtemp(join(tmpdir(), 'arcalinki-tokens-'));
   try {
     await writeTokens(temporary, files);
     const differences: string[] = [];

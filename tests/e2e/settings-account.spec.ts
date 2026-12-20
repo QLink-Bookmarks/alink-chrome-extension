@@ -290,7 +290,7 @@ test('signs out the shared web session and updates the mate in every open tab', 
   await signOut(page).dblclick();
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
   await expect(page.getByRole('region', { name: '계정' }).getByRole('button')).toHaveText([
-    'AkaLinki 로그인',
+    'ArcaLinki 로그인',
   ]);
   expect(mockApi.requests.filter(({ path }) => path === logoutPath)).toHaveLength(1);
 

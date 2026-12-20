@@ -45,7 +45,7 @@ export function registerSaveEntries(): void {
           browser.contextMenus.create(
             {
               id: saveLinkMenuId,
-              title: 'AkaLinki에 저장',
+              title: 'ArcaLinki에 저장',
               contexts: ['link'],
               targetUrlPatterns: ['http://*/*', 'https://*/*'],
             },

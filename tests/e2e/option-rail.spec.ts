@@ -157,7 +157,7 @@ test('shows hover and focus labels without sending rail input to the site', asyn
       'keydown',
     ]) {
       document.addEventListener(type, (event) => {
-        if (event.target instanceof HTMLElement && event.target.localName === 'akalinki-mate')
+        if (event.target instanceof HTMLElement && event.target.localName === 'arcalinki-mate')
           document.body.dataset.railEvents += type;
       });
     }

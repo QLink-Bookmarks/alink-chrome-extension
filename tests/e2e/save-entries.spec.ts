@@ -280,7 +280,7 @@ test.describe('auth check failure', () => {
   test('opens the checking or failed login panel for both shortcuts', async ({ page }) => {
     await openFixture(page);
     await openCursorLink(page);
-    await expect(dialog(page)).toHaveAccessibleName('AkaLinki 메이트');
+    await expect(dialog(page)).toHaveAccessibleName('ArcaLinki 메이트');
     await expect(dialog(page)).toHaveAccessibleName('로그인 상태를 확인하지 못했어요');
     await pageShortcut(page);
     await expect(dialog(page)).toHaveCount(0);

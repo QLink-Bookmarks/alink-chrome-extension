@@ -49,7 +49,7 @@
   box-shadow: 0 0 0 2px hsl(var(--mate-focus-inner));
 }
 
-[data-akalinki-root] {
+[data-arcalinki-root] {
   --mate-dot-idle: 220 9% 46%;
   --mate-dot-saving: 38 92% 36%;
   --mate-dot-saved: 142 72% 29%;
@@ -57,7 +57,7 @@
   --mate-circle-sheen: 0.55;
 }
 
-[data-akalinki-root][data-theme='dark'] {
+[data-arcalinki-root][data-theme='dark'] {
   --mate-dot-idle: 220 9% 62%;
   --mate-dot-saving: 45 96% 56%;
   --mate-dot-saved: 142 62% 50%;

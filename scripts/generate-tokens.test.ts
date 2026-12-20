@@ -23,7 +23,7 @@ const style = selectors
   .join('\n');
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'akalinki-token-test-'));
+  root = await mkdtemp(join(tmpdir(), 'arcalinki-token-test-'));
   channel = join(root, 'channel');
   await mkdir(join(channel, 'lib'), { recursive: true });
   await Promise.all([
