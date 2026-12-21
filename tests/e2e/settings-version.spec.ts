@@ -106,7 +106,7 @@ test('keeps the version below both account rows when signed in and scrolled to t
   await page.goto(`${optionsUrl(extensionId)}#general`);
   const account = page.getByRole('region', { name: '계정' });
   await expect(account.getByRole('status')).toHaveText('로그인되어 있어요');
-  await expect(account.getByRole('button')).toHaveText(['ALink 열기', '로그아웃']);
+  await expect(account.getByRole('button')).toHaveText(['ArcaLinki 열기', '로그아웃']);
   await expectLastVersionCard(page);
   await expect(versionValue(page)).not.toBeInViewport();
   await page.mouse.wheel(0, 2000);

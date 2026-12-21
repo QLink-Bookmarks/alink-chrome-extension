@@ -176,7 +176,7 @@ export function Preview() {
     <ThemeProvider mode={mode} accent={accent}>
       <header className="sticky top-0 z-20 border-b border-border bg-background">
         <div className="mx-auto flex max-w-[1184px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
-          <h1 className="mr-auto text-lg font-semibold">ALink Mate 미리보기</h1>
+          <h1 className="mr-auto text-lg font-semibold">ArcaLinki Mate 미리보기</h1>
           <label className="flex items-center gap-2">
             모드
             <select

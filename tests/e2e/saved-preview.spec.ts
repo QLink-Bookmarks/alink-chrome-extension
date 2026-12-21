@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import type { ManageTodo } from '../../src/features/manage/messages';
+import type { ManageAction } from '../../src/features/manage/messages';
 import { previewKeys, type PreviewSettings } from '../../src/features/preview/preview-settings';
 import type { UrlIndex } from '../../src/features/url-index/background/index-data';
 import {
@@ -32,7 +32,7 @@ const checks = (page: Page) => preview(page).getByRole('checkbox');
 const longMemo = Array.from({ length: 10 }, (_, index) => `메모 ${index + 1}번째 줄`).join('\n');
 const yesterday = '2020-12-09T18:00:00';
 const daily = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const checklist = Array.from({ length: 9 }, (_, index): Partial<ManageTodo> => ({
+const checklist = Array.from({ length: 9 }, (_, index): Partial<ManageAction> => ({
   id: index + 1,
   title:
     index === 1
@@ -59,17 +59,23 @@ async function setPreview(context: BrowserContext, values: Partial<PreviewSettin
 
 function withDetail(
   id: number,
-  todos: Partial<ManageTodo>[],
+  actions: Partial<ManageAction>[],
   memo: string | null = null,
   isOwner = true,
 ) {
   const base = {
     ...savedLink(id, id === 1 ? null : folder.id),
-    todoCounts: { open: todos.filter((todo) => !todo.completedAt).length },
+    actionCounts: { open: actions.filter((action) => !action.completedAt).length },
   };
   return {
     ...base,
-    detail: { ...base, title: id === 1 ? savedTitle : `Link ${id}`, todos, memo, isOwner },
+    detail: {
+      ...base,
+      title: id === 1 ? savedTitle : `Link ${id}`,
+      actions: actions,
+      memo,
+      isOwner,
+    },
   };
 }
 
@@ -223,11 +229,11 @@ test('keeps every action in the list, wraps titles, and uses the schedule line o
   page,
   mockApi,
 }) => {
-  const todos = checklist.map((todo) => ({ ...todo }));
-  todos[1]!.title = '가'.repeat(48);
-  todos[2]!.title = `https://example.com/${'a'.repeat(70)}`;
-  Object.assign(todos[3]!, { repeatDays: daily, repeatTime: '09:00', repeatUntil: '2099-12-12' });
-  const link = withDetail(1, todos);
+  const actions = checklist.map((action) => ({ ...action }));
+  actions[1]!.title = '가'.repeat(48);
+  actions[2]!.title = `https://example.com/${'a'.repeat(70)}`;
+  Object.assign(actions[3]!, { repeatDays: daily, repeatTime: '09:00', repeatUntil: '2099-12-12' });
+  const link = withDetail(1, actions);
   link.detail.title = savedTitle.repeat(3);
   mockApi.indexDatasets.set('A', { links: [link], folders: [] });
   await signIn(context, extensionId);
@@ -239,15 +245,15 @@ test('keeps every action in the list, wraps titles, and uses the schedule line o
   expect(await linkTitle.evaluate((title) => title.scrollWidth > title.clientWidth)).toBe(true);
   await expect(checks(page)).toHaveCount(9);
   await expect(actionList(page).getByRole('listitem')).toHaveCount(9);
-  const ordered = [...todos.slice(1, 8), todos[0]!, todos[8]!];
-  for (const [index, todo] of ordered.entries()) {
-    await expect(checks(page).nth(index)).toHaveAccessibleName(todo.title!);
+  const ordered = [...actions.slice(1, 8), actions[0]!, actions[8]!];
+  for (const [index, action] of ordered.entries()) {
+    await expect(checks(page).nth(index)).toHaveAccessibleName(action.title!);
   }
   await expect(actionList(page)).toMatchAriaSnapshot(
     '- list:\n  - listitem:\n    - checkbox "할 일 9" [checked]\n    - text: 할 일 9',
   );
   await expect(actionList(page)).not.toContainText(/(외|아래) \d+개/);
-  const titles = actionList(page).locator('.saved-preview-todo-title');
+  const titles = actionList(page).locator('.saved-preview-action-title');
   for (const title of [titles.nth(0), titles.nth(1)]) {
     await expect(title).toHaveCSS('height', '32px');
     await expect(title).toHaveCSS('-webkit-line-clamp', '2');
@@ -301,7 +307,9 @@ test('shows all completed actions and the two memo styles, then hides empty sect
 
   await setPreview(context, { actionsStyle: 'titles', memoStyle: 'full' });
   await expect(checks(page)).toHaveCount(2);
-  await expect(preview(page).locator('.saved-preview-todo[data-completed="true"]')).toHaveCount(2);
+  await expect(preview(page).locator('.saved-preview-action[data-completed="true"]')).toHaveCount(
+    2,
+  );
   await expect(memo).toHaveJSProperty('textContent', longMemo);
   await expect(memo).toHaveCSS('white-space', 'pre-wrap');
   await expect(memoScroll(page)).toHaveCSS('height', '108px');
@@ -316,7 +324,7 @@ test('shows all completed actions and the two memo styles, then hides empty sect
   await expect(memo).toHaveText('짧은 메모');
 
   link.detail.memo = null;
-  link.detail.todos = [];
+  link.detail.actions = [];
   await page.reload();
   await expect.poll(() => details(mockApi).length).toBe(3);
   await expect(preview(page)).toHaveAttribute('data-shape', 'line');
@@ -409,7 +417,7 @@ test('checks a repeating action in its full click column and deduplicates pendin
     await check.click();
     await expect(dialog(page)).toHaveCount(0);
     expect(completions(mockApi)).toMatchObject([
-      { path: '/api/todos/1/completed', body: { isCompleted: true } },
+      { path: '/api/actions/1/completed', body: { isCompleted: true } },
     ]);
   } finally {
     response.resolve();
@@ -464,7 +472,7 @@ test('restores a failed check, holds the schedule height, and removes a remotely
 
   mockApi.manageBehavior.beforeResponse = undefined;
   const removed = preview(page).getByRole('checkbox', { name: '남은 액션' });
-  link.detail.todos = link.detail.todos.filter(({ id }) => id !== 2);
+  link.detail.actions = link.detail.actions.filter(({ id }) => id !== 2);
   await removed.click();
   await expect(removed).toHaveCount(0);
   await expect(checks(page)).toHaveCount(1);
@@ -997,9 +1005,9 @@ function savedLink(id: number, folderId: number | null = null, title?: string) {
     folderId,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
-  return title ? { ...link, detail: { ...link, title, todos: [] } } : link;
+  return title ? { ...link, detail: { ...link, title, actions: [] } } : link;
 }
 
 test('updates the one-line options and accessible name in both open tabs without a detail request', async ({
@@ -1069,7 +1077,7 @@ test('updates the one-line options and accessible name in both open tabs without
   await page.evaluate((path) => history.pushState(null, '', path), fixture);
   await expect(head(page)).toHaveText(`${titlePreview}🍳레시피외 1개`);
   expect(
-    mockApi.manageRequests.filter(({ path }) => /^\/api\/(links\/\d+|todos)/.test(path)),
+    mockApi.manageRequests.filter(({ path }) => /^\/api\/(links\/\d+|actions)/.test(path)),
   ).toEqual([]);
 });
 
@@ -1125,7 +1133,7 @@ test('rebuilds the previous index once and shows no saved preview or pose while 
     await expect(head(page)).toHaveText(`${titlePreview}🗂️미분류`);
     expect(listRequests()).toHaveLength(beforeUpgrade + 1);
     expect(
-      mockApi.manageRequests.filter(({ path }) => /^\/api\/(links\/\d+|todos)/.test(path)),
+      mockApi.manageRequests.filter(({ path }) => /^\/api\/(links\/\d+|actions)/.test(path)),
     ).toEqual([]);
   } finally {
     pending.resolve();
@@ -1307,7 +1315,9 @@ test('preserves text contrast and a shadow-free surface across themes and accent
         await expect(themed).toHaveAttribute('data-shape', 'card');
         await expect(
           themed
-            .locator(actionsStyle === 'summary' ? '.saved-preview-summary' : '.saved-preview-todo')
+            .locator(
+              actionsStyle === 'summary' ? '.saved-preview-summary' : '.saved-preview-action',
+            )
             .first(),
         ).toBeVisible();
         expect(
@@ -1324,7 +1334,7 @@ test('preserves text contrast and a shadow-free surface across themes and accent
           const background = luminance(getComputedStyle(element).backgroundColor);
           return Array.from(
             element.querySelectorAll(
-              '.saved-preview-title, .saved-preview-name, .saved-preview-more, .saved-preview-summary > span, .saved-preview-todo-title, .saved-preview-schedule',
+              '.saved-preview-title, .saved-preview-name, .saved-preview-more, .saved-preview-summary > span, .saved-preview-action-title, .saved-preview-schedule',
             ),
             (text) => {
               const foreground = luminance(getComputedStyle(text).color);

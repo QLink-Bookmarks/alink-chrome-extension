@@ -71,7 +71,7 @@ it('replaces the menu with one HTTP(S) link item on installation or update', asy
   expect(browser.contextMenus.create).toHaveBeenCalledExactlyOnceWith(
     {
       id: 'save-link',
-      title: 'ALink에 저장',
+      title: 'ArcaLinki에 저장',
       contexts: ['link'],
       targetUrlPatterns: ['http://*/*', 'https://*/*'],
     },

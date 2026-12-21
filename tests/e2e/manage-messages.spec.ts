@@ -17,7 +17,7 @@ function indexedLink(id: number, folderId: number | null = null) {
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
     createdAt,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -67,7 +67,7 @@ test('lists saved links locally and fetches detail and owned folders only on req
   expect(mockApi.manageRequests).toEqual([]);
   expect(await send(auth, { type: 'manage/detail', linkId: 2 })).toMatchObject({
     status: 'ready',
-    link: { id: 2, title: 'Link 2', isOwner: true, todos: [] },
+    link: { id: 2, title: 'Link 2', isOwner: true, actions: [] },
   });
   expect(mockApi.manageRequests.map(({ method, path, body }) => [method, path, body])).toEqual([
     ['GET', '/api/links/2', undefined],
@@ -100,7 +100,7 @@ test('patches only changed fields and reads current server detail for a title PU
     faviconUrl: null,
     isVideo: true,
     sourceType: 'INPUT',
-    todos: [],
+    actions: [],
   };
   mockApi.indexDatasets.set('A', { links: [{ ...link, detail }], folders: [folder] });
   const auth = await signIn(context, extensionId);
@@ -173,12 +173,12 @@ test('projects action saves, handles partial failures, and refreshes after a mis
     });
   let creates = 0;
   mockApi.manageBehavior.beforeResponse = async (url, method) => {
-    if (url.pathname === '/api/todos' && method === 'POST' && ++creates === 2) return 'past-time';
+    if (url.pathname === '/api/actions' && method === 'POST' && ++creates === 2) return 'past-time';
   };
   const reminderAt = '2099-01-01T00:00:00.000Z';
   expect(
     await send(auth, {
-      type: 'manage/save-todos',
+      type: 'manage/save-actions',
       linkId: 1,
       steps: [
         { kind: 'create', draftId: 'new', title: ' New action ', reminderAt },
@@ -187,7 +187,7 @@ test('projects action saves, handles partial failures, and refreshes after a mis
       ],
     }),
   ).toEqual({ status: 'past-time', done: 1, created: [{ draftId: 'new', id: 1 }], failedStep: 1 });
-  const actionRequests = mockApi.manageRequests.filter(({ path }) => path === '/api/todos');
+  const actionRequests = mockApi.manageRequests.filter(({ path }) => path === '/api/actions');
   expect(actionRequests.map(({ body }) => body)).toEqual(
     ['New action', 'Late action'].map((title) => ({
       linkId: 1,
@@ -200,7 +200,7 @@ test('projects action saves, handles partial failures, and refreshes after a mis
     })),
   );
   expect(
-    await send(auth, { type: 'manage/complete-todo', linkId: 1, todoId: 1, isCompleted: true }),
+    await send(auth, { type: 'manage/complete-action', linkId: 1, actionId: 1, isCompleted: true }),
   ).toEqual({ status: 'saved', completedAt: expect.any(String) });
   await expect
     .poll(() => send(auth, { type: 'url-index/lookup', url: savedUrl }))

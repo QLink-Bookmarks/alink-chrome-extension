@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiHttpError, AuthRequiredError } from '@/lib/api/api-error';
 import {
-  manageCompleteTodo,
+  manageCompleteAction,
   manageDeleteLink,
   manageDetail,
   manageFolders,
   manageLinks,
-  manageSaveTodos,
+  manageSaveActions,
   manageUpdateLink,
 } from '../messages';
 import { registerManageMessages } from './manage-messages';
@@ -56,14 +56,18 @@ it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
     expect(await send(manageDetail, { linkId: id })).toEqual({ status: 'failed' });
     expect(await send(manageDeleteLink, { linkId: id })).toEqual({ status: 'failed' });
     expect(await send(manageUpdateLink, { linkId: 7, folderId: id })).toEqual({ status: 'failed' });
-    expect(await send(manageCompleteTodo, { linkId: id, todoId: 2, isCompleted: true })).toEqual({
-      status: 'failed',
-    });
-    expect(await send(manageCompleteTodo, { linkId: 7, todoId: id, isCompleted: true })).toEqual({
+    expect(
+      await send(manageCompleteAction, { linkId: id, actionId: 2, isCompleted: true }),
+    ).toEqual({
       status: 'failed',
     });
     expect(
-      await send(manageSaveTodos, { linkId: 7, steps: [{ kind: 'delete', todoId: id }] }),
+      await send(manageCompleteAction, { linkId: 7, actionId: id, isCompleted: true }),
+    ).toEqual({
+      status: 'failed',
+    });
+    expect(
+      await send(manageSaveActions, { linkId: 7, steps: [{ kind: 'delete', actionId: id }] }),
     ).toEqual({
       status: 'failed',
       done: 0,
@@ -98,7 +102,7 @@ it.each(
     [{ ...createStep, reminderAt: '2026-01-01' }],
   ].map((steps) => ({ steps })),
 )('rejects invalid action steps before writing any of them', async ({ steps }) => {
-  expect(await send(manageSaveTodos, { linkId: 7, steps })).toEqual({
+  expect(await send(manageSaveActions, { linkId: 7, steps })).toEqual({
     status: 'failed',
     done: 0,
     created: [],
@@ -130,7 +134,7 @@ it.each([
 });
 
 it('treats public detail as missing and refreshes the index', async () => {
-  mocks.api.mockResolvedValueOnce({ id: 7, todos: null });
+  mocks.api.mockResolvedValueOnce({ id: 7, actions: null });
   expect(await send(manageDetail, { linkId: 7 })).toEqual({ status: 'not-found' });
   expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(7);
 });
@@ -155,12 +159,12 @@ it('refreshes after a folder change, completion, any saved action step, or delet
     folderId: null,
     memo: null,
   });
-  expect(await send(manageCompleteTodo, { linkId: 8, todoId: 1, isCompleted: false })).toEqual({
+  expect(await send(manageCompleteAction, { linkId: 8, actionId: 1, isCompleted: false })).toEqual({
     status: 'saved',
     completedAt: null,
   });
   mocks.api.mockResolvedValueOnce({ id: 5 }).mockRejectedValueOnce(new ApiHttpError(500));
-  expect(await send(manageSaveTodos, { linkId: 9, steps: [createStep, createStep] })).toEqual({
+  expect(await send(manageSaveActions, { linkId: 9, steps: [createStep, createStep] })).toEqual({
     status: 'failed',
     done: 1,
     created: [{ draftId: 'new', id: 5 }],

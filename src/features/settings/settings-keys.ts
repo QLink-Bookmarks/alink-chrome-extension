@@ -5,7 +5,7 @@ export const settingsKeys = {
   visible: 'settings.mate.visible',
   display: 'settings.mate.display',
   hiddenSites: 'settings.mate.hiddenSites',
-  generateTodo: 'settings.save.generateTodo',
+  generateAction: 'settings.save.generateTodo',
   theme: 'settings.appearance.theme',
   accent: 'settings.appearance.accent',
   folderStyle: 'settings.preview.folderStyle',
@@ -45,7 +45,7 @@ export function readDisplaySettings(values: Record<string, unknown>) {
 }
 
 export function readSaveDefaults(values: Record<string, unknown>) {
-  return { generateTodo: values[settingsKeys.generateTodo] === true };
+  return { generateAction: values[settingsKeys.generateAction] === true };
 }
 
 export function readThemeSetting(values: Record<string, unknown>) {

@@ -21,7 +21,7 @@ import { ManagePanel, manageTitleId, type ManagePanelHandle } from '@/features/m
 import type { ManageEntry } from '@/features/manage/manage-route';
 import type { ManageDetailResult } from '@/features/manage/messages';
 import type { mountMate } from '@/features/mate/mount-mate';
-import { orderTodos } from '@/features/preview/preview-content';
+import { orderActions } from '@/features/preview/preview-content';
 import { previewMaxHeight } from '@/features/preview/preview-layout';
 import previewCss from '@/features/preview/saved-preview.css?inline';
 import { fitSavedPreview, SavedPreview } from '@/features/preview/saved-preview';
@@ -546,7 +546,7 @@ function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbl
     if (detail?.status === 'ready') {
       queryClient.setQueryData(previewLinkKey(previewLinkId, page.authRevision), {
         ...detail,
-        link: { ...detail.link, todos: orderTodos(detail.link.todos) },
+        link: { ...detail.link, actions: orderActions(detail.link.actions) },
       });
     }
   }, [
@@ -1318,7 +1318,7 @@ function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbl
           data-phase={phase}
           role={!search && confirmPanel ? 'alertdialog' : 'dialog'}
           aria-modal="true"
-          aria-label={search ? '링크 검색' : checking ? 'ALink 메이트' : undefined}
+          aria-label={search ? '링크 검색' : checking ? 'ArcaLinki 메이트' : undefined}
           aria-labelledby={
             search || checking
               ? undefined

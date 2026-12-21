@@ -21,7 +21,7 @@ function savedLink(id: number, inFolder = true) {
     folderId: inFolder ? folder.id : null,
     folderName: inFolder ? folder.name : null,
     folderEmoji: inFolder ? folder.emoji : null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -60,7 +60,7 @@ test('names the selected link and returns to its menu through cancel, back or Es
     await openDelete(page);
     await expect(dialog(page)).toContainText('삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.');
     await expect(dialog(page).getByText('🍳 레시피 · Link 1', { exact: true })).toHaveCount(1);
-    await expect(button(page, 'ALink에서 열기')).toHaveCount(0);
+    await expect(button(page, 'ArcaLinki에서 열기')).toHaveCount(0);
     await expect(button(page, '취소')).toBeFocused();
     await returnToMenu();
     await expect(dialog(page)).toHaveAccessibleName('Link 1');

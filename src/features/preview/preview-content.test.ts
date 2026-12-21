@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ManageTodo } from '@/features/manage/messages';
-import { orderTodos, previewTitle, shortenMemo, summarizeTodos } from './preview-content';
+import type { ManageAction } from '@/features/manage/messages';
+import { orderActions, previewTitle, shortenMemo, summarizeActions } from './preview-content';
 
 const now = Date.parse('2026-12-08T00:00:00Z');
 const instant = (offset: number) => new Date(now + offset).toISOString();
 const dayMs = 24 * 60 * 60_000;
 
-function todo(id: number, fields: Partial<ManageTodo> = {}): ManageTodo {
+function action(id: number, fields: Partial<ManageAction> = {}): ManageAction {
   return {
     id,
-    title: `Todo ${id}`,
+    title: `Action ${id}`,
     completedAt: null,
     reminderAt: null,
     repeatUntil: null,
@@ -19,28 +19,28 @@ function todo(id: number, fields: Partial<ManageTodo> = {}): ManageTodo {
   };
 }
 
-it('orders unfinished todos first and preserves server order within both groups', () => {
-  const todos = [
-    todo(5, { completedAt: instant(-2) }),
-    todo(4),
-    todo(3, { completedAt: instant(-1) }),
-    todo(2),
+it('orders unfinished actions first and preserves server order within both groups', () => {
+  const actions = [
+    action(5, { completedAt: instant(-2) }),
+    action(4),
+    action(3, { completedAt: instant(-1) }),
+    action(2),
   ];
-  expect(orderTodos(todos).map(({ id }) => id)).toEqual([4, 2, 5, 3]);
-  expect(todos.map(({ id }) => id)).toEqual([5, 4, 3, 2]);
+  expect(orderActions(actions).map(({ id }) => id)).toEqual([4, 2, 5, 3]);
+  expect(actions.map(({ id }) => id)).toEqual([5, 4, 3, 2]);
 });
 
-describe('summarizeTodos', () => {
+describe('summarizeActions', () => {
   it('counts unfinished reminders at the boundaries and uses the reminder for a repeat', () => {
-    const todos = [
-      todo(1, { reminderAt: instant(-1) }),
-      todo(2, { reminderAt: instant(0) }),
-      todo(3, { reminderAt: instant(dayMs - 1), repeatDays: ['TUE'], repeatTime: '23:59' }),
-      todo(4, { reminderAt: instant(dayMs) }),
-      todo(5),
-      todo(6, { reminderAt: instant(-10), completedAt: instant(-5) }),
+    const actions = [
+      action(1, { reminderAt: instant(-1) }),
+      action(2, { reminderAt: instant(0) }),
+      action(3, { reminderAt: instant(dayMs - 1), repeatDays: ['TUE'], repeatTime: '23:59' }),
+      action(4, { reminderAt: instant(dayMs) }),
+      action(5),
+      action(6, { reminderAt: instant(-10), completedAt: instant(-5) }),
     ];
-    expect(summarizeTodos(todos, now)).toEqual({
+    expect(summarizeActions(actions, now)).toEqual({
       normal: 2,
       dueSoon: 2,
       overdue: 1,
@@ -50,14 +50,14 @@ describe('summarizeTodos', () => {
   });
 
   it('omits zero counts from the accessible name', () => {
-    expect(summarizeTodos([todo(1, { reminderAt: instant(-1) })], now)).toMatchObject({
+    expect(summarizeActions([action(1, { reminderAt: instant(-1) })], now)).toMatchObject({
       label: '기한 지남 1개',
     });
   });
 
-  it('distinguishes no todos from all completed', () => {
-    expect(summarizeTodos([], now)).toBeNull();
-    expect(summarizeTodos([todo(1, { completedAt: instant(-1) })], now)).toEqual({
+  it('distinguishes no actions from all completed', () => {
+    expect(summarizeActions([], now)).toBeNull();
+    expect(summarizeActions([action(1, { completedAt: instant(-1) })], now)).toEqual({
       normal: 0,
       dueSoon: 0,
       overdue: 0,

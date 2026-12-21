@@ -47,7 +47,7 @@ function seed(mockApi: MockApi, folder = owned, memo: string | null = null) {
     folderId: folder.id,
     folderName: folder.name,
     folderEmoji: folder.emoji,
-    todoCounts: { open: 1 },
+    actionCounts: { open: 1 },
   };
   const detail = {
     ...link,
@@ -60,7 +60,7 @@ function seed(mockApi: MockApi, folder = owned, memo: string | null = null) {
     faviconUrl: null,
     isVideo: true,
     sourceType: 'INPUT',
-    todos: [{ id: 1, title: '재료 사기' }],
+    actions: [{ id: 1, title: '재료 사기' }],
   };
   mockApi.indexDatasets.set('A', {
     links: [{ ...link, detail }],
@@ -358,7 +358,7 @@ test('saves only a trimmed title with GET then PUT using the latest complete det
       folderId: owned.id,
     },
   ]);
-  expect(data.links[0]?.detail?.todos).toEqual(detail.todos);
+  expect(data.links[0]?.detail?.actions).toEqual(detail.actions);
   await titleInput(page).fill('다음 변경');
   await expect(dialog(page).getByText('저장했어요', { exact: true })).toHaveCount(0);
   await back(page).click();

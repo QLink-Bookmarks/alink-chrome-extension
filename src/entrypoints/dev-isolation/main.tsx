@@ -4,7 +4,7 @@ import { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { Button } from '@/components/ui/button';
 import { FolderSelect } from '@/components/ui/folder-select';
 import { Input } from '@/components/ui/input';
-import { createAlinkShadowRoot } from '@/lib/shadow-root';
+import { createArcalinkiShadowRoot } from '@/lib/shadow-root';
 import './page.css';
 
 function IsolationSamples() {
@@ -52,7 +52,7 @@ function countKeyDowns(id: string, capture: boolean) {
 countKeyDowns('capture-count', true);
 countKeyDowns('bubble-count', false);
 const context = new ContentScriptContext('dev-isolation');
-const ui = await createAlinkShadowRoot(context, {
+const ui = await createArcalinkiShadowRoot(context, {
   mode: 'open',
   onMount(container) {
     const root = createRoot(container);

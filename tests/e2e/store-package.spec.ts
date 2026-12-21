@@ -7,7 +7,7 @@ test('packages only the Korean locale', async () => {
   expect(await readdir('.output/chrome-mv3-production/_locales')).toEqual(['ko']);
 });
 
-const name = '링크 메이트 – ALink';
+const name = '링크 메이트 – ArcaLinki';
 const description = '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브';
 
 for (const locale of ['en-US', 'ko'] as const) {

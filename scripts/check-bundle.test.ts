@@ -70,7 +70,7 @@ const manifest = {
 const fallback = ':host, * { --tw-ring-shadow: 0 0 #0000; }';
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'alink-bundle-test-'));
+  workspace = await mkdtemp(join(tmpdir(), 'arcalinki-bundle-test-'));
   root = join(workspace, 'bundle');
   zipPath = join(workspace, 'store.zip');
   await mkdir(join(root, 'icons'), { recursive: true });
@@ -84,7 +84,7 @@ beforeEach(async () => {
   await writeFile(
     join(directory, 'messages.json'),
     JSON.stringify({
-      extensionName: { message: '링크 메이트 – ALink' },
+      extensionName: { message: '링크 메이트 – ArcaLinki' },
       extensionDescription: { message: '제목 까먹어도 찾기 쉬운, AI가 정리해주는 북마크 아카이브' },
     }),
   );
@@ -194,7 +194,7 @@ test('reports inline CSS properties without a fallback', async () => {
 test.each([
   [{ key: 'fixed-key' }, 'Unexpected manifest key key.'],
   [{ version: '9.0.0' }, 'Manifest version must match package.json'],
-  [{ name: '링크 메이트 – ALink' }, 'Manifest name must be __MSG_extensionName__'],
+  [{ name: '링크 메이트 – ArcaLinki' }, 'Manifest name must be __MSG_extensionName__'],
   [
     { description: 'Short description' },
     'Manifest description must be __MSG_extensionDescription__',

@@ -202,7 +202,7 @@ export function ManagePanel({
           (indexed === optimisticLink ? optimisticLink?.title : undefined) ??
           hostname);
   const subtitle = leaf && link ? `${folder} · ${link.title}` : hostname;
-  const incomplete = link?.todos.filter(({ completedAt }) => !completedAt).length ?? 0;
+  const incomplete = link?.actions.filter(({ completedAt }) => !completedAt).length ?? 0;
   const memo = Array.from(link?.memo?.split(/\r?\n/, 1)[0] ?? '');
   const summaries: Record<ManageEntry, string> = {
     info: folder,
@@ -283,10 +283,10 @@ export function ManagePanel({
             size="xs"
             variant="ghost"
             className="manage-open"
-            aria-label="ALink에서 열기"
+            aria-label="ArcaLinki에서 열기"
             onClick={() => onOpenLink(linkId)}
           >
-            ALink <ExternalLink aria-hidden="true" />
+            ArcaLinki <ExternalLink aria-hidden="true" />
           </Button>
         )}
       </header>

@@ -54,7 +54,7 @@ test('preserves computed component styles and focus rings in the open Shadow DOM
   await isolation.setViewportSize({ width: 1280, height: 800 });
   await isolation.emulateMedia({ colorScheme: 'light' });
   await isolation.goto(`${root}/dev-isolation.html`);
-  const host = isolation.locator('alink-mate');
+  const host = isolation.locator('arcalinki-mate');
   const button = host.getByRole('button', { name: '버튼', exact: true });
   const input = host.getByRole('textbox', { name: 'md 빈 값' });
   const folder = host.getByRole('button', { name: '닫힘' });
@@ -88,7 +88,7 @@ test('keeps Shadow key events out of document bubbling and handles clicks across
   extensionId,
 }) => {
   await page.goto(`chrome-extension://${extensionId}/dev-isolation.html`);
-  const shadow = page.locator('alink-mate');
+  const shadow = page.locator('arcalinki-mate');
   const input = shadow.getByRole('textbox', { name: 'md 빈 값' });
   await input.click();
   await page.keyboard.type('keys');

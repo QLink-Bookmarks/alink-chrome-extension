@@ -1,4 +1,4 @@
-import type { ManageLink, ManageTodo } from '@/features/manage/messages';
+import type { ManageLink, ManageAction } from '@/features/manage/messages';
 import type { SavedFolder } from '@/features/url-index/messages';
 
 export const sampleFolder: SavedFolder = {
@@ -12,7 +12,7 @@ export const sampleFolder: SavedFolder = {
 
 export const sampleDate = '2026-01-01T00:00:00.000Z';
 
-const sampleTodo: ManageTodo = {
+const sampleAction: ManageAction = {
   id: 1,
   title: '면은 1분 덜 삶기',
   completedAt: null,
@@ -32,5 +32,5 @@ export const sampleLink: ManageLink = {
   folderEmoji: sampleFolder.emoji,
   createdAt: sampleDate,
   isOwner: false,
-  todos: [sampleTodo, { ...sampleTodo, id: 2, completedAt: sampleDate }],
+  actions: [sampleAction, { ...sampleAction, id: 2, completedAt: sampleDate }],
 };

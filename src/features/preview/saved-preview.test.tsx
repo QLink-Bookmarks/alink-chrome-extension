@@ -24,7 +24,7 @@ const detail: ManageLink = {
   folderEmoji: folder.emoji,
   createdAt: '2026-01-01T00:00:00Z',
   isOwner: true,
-  todos: [
+  actions: [
     {
       id: 1,
       title: '끝난 액션',
@@ -101,7 +101,7 @@ describe('SavedPreview', () => {
     expect(screen.getByText('모두 완료').parentElement?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('button', { name: '메모 보기' })).toBeTruthy();
 
-    rerender(<SavedPreview {...props} detail={{ ...detail, todos: [], memo: null }} />);
+    rerender(<SavedPreview {...props} detail={{ ...detail, actions: [], memo: null }} />);
     expect(screen.queryByRole('button', { name: /액션 보기|메모 보기/ })).toBeNull();
     expect(container.firstElementChild?.getAttribute('data-shape')).toBe('line');
   });

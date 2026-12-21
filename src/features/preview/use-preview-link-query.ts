@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { requestManageDetail } from '@/features/manage/client/manage-client';
 import type { ManageDetailResult } from '@/features/manage/messages';
-import { orderTodos } from './preview-content';
+import { orderActions } from './preview-content';
 
 export function previewLinkKey(linkId: number | null, authRevision: number) {
   return ['manage', 'link', linkId, authRevision, 'preview'] as const;
@@ -20,7 +20,7 @@ export function usePreviewLinkQuery(linkId: number | null, enabled: boolean, aut
         : async (): Promise<ManageDetailResult> => {
             const result = await requestManageDetail(linkId);
             return result.status === 'ready'
-              ? { ...result, link: { ...result.link, todos: orderTodos(result.link.todos) } }
+              ? { ...result, link: { ...result.link, actions: orderActions(result.link.actions) } }
               : result;
           },
   });

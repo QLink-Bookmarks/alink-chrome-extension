@@ -157,7 +157,7 @@ test('shows hover and focus labels without sending rail input to the site', asyn
       'keydown',
     ]) {
       document.addEventListener(type, (event) => {
-        if (event.target instanceof HTMLElement && event.target.localName === 'alink-mate')
+        if (event.target instanceof HTMLElement && event.target.localName === 'arcalinki-mate')
           document.body.dataset.railEvents += type;
       });
     }
@@ -417,7 +417,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
           folderName: null,
           folderEmoji: null,
           createdAt: '2026-12-01T00:00:00Z',
-          todoCounts: { open: 0 },
+          actionCounts: { open: 0 },
         },
       ],
     });

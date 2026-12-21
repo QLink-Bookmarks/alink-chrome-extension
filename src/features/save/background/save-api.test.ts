@@ -155,7 +155,7 @@ const savedFields = {
   title: '페이지 제목',
   folderId: 42,
   memo: '메모',
-  todos: [{ title: '액션' }],
+  actions: [{ title: '액션' }],
   thumbnailUrl: null,
   faviconUrl: null,
   isVideo: false,
@@ -179,12 +179,12 @@ it('sends AI provider, action generation and user input together when creating a
       ...draft,
       kind: 'ai',
       provider: { userProviderId: 20, modelId: 30 },
-      generateTodo: true,
+      generateAction: true,
     }),
   ).toEqual({ id: 10 });
   expect(request).toHaveBeenCalledExactlyOnceWith('/api/links/ai', {
     method: 'PUT',
-    body: { ...savedFields, userProviderId: 20, modelId: 30, generateTodo: true },
+    body: { ...savedFields, userProviderId: 20, modelId: 30, generateAction: true },
   });
 });
 
@@ -203,7 +203,7 @@ it('sends null for a blank memo and the endpoint-specific empty action value', a
           ...savedFields,
           folderId: null,
           memo: null,
-          todos: [],
+          actions: [],
           tags: [],
           sourceType: 'INPUT',
         },
@@ -217,10 +217,10 @@ it('sends null for a blank memo and the endpoint-specific empty action value', a
           ...savedFields,
           folderId: null,
           memo: null,
-          todos: null,
+          actions: null,
           userProviderId: 2,
           modelId: 5,
-          generateTodo: false,
+          generateAction: false,
         },
       },
     ],

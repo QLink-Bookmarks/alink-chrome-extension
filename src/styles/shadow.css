@@ -11,7 +11,7 @@
     all: initial;
   }
 
-  [data-alink-root] {
+  [data-arcalinki-root] {
     all: initial;
     display: block;
     direction: ltr;
@@ -23,8 +23,8 @@
     overflow-wrap: anywhere;
   }
 
-  [data-alink-root] [dir='auto'],
-  [data-alink-root] [dir='auto'] * {
+  [data-arcalinki-root] [dir='auto'],
+  [data-arcalinki-root] [dir='auto'] * {
     overflow-wrap: anywhere;
   }
 }

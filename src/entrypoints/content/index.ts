@@ -38,7 +38,7 @@ import {
   type UrlIndexResult,
 } from '@/features/url-index/messages';
 import { isRecord } from '@/lib/mates/manifest';
-import { createAlinkShadowRoot } from '@/lib/shadow-root';
+import { createArcalinkiShadowRoot } from '@/lib/shadow-root';
 import { isHttpUrl, normalizeUrl } from '@/lib/url/normalize-url';
 
 const settingKeys = [
@@ -111,7 +111,7 @@ export default defineContentScript({
         mate?.dispose();
       },
     };
-    const createMateUi = () => createAlinkShadowRoot(ctx, mateUiOptions);
+    const createMateUi = () => createArcalinkiShadowRoot(ctx, mateUiOptions);
     const stored: Record<string, unknown> = {};
     let uiPromise: ReturnType<typeof createMateUi> | undefined;
     let ui: Awaited<ReturnType<typeof createMateUi>> | undefined;
@@ -353,7 +353,7 @@ export default defineContentScript({
         })
         .catch(() => {
           if (!ctx.isInvalid && loading?.task === task) {
-            console.warn('ALink Mate: could not load sprite assets.');
+            console.warn('ArcaLinki Mate: could not load sprite assets.');
           }
         })
         .finally(() => {
@@ -435,7 +435,7 @@ export default defineContentScript({
         .set({ [matePositionKey]: next })
         .catch(() => {
           positionChangedDuringMove = true;
-          if (!ctx.isInvalid) console.warn('ALink Mate: could not save the position.');
+          if (!ctx.isInvalid) console.warn('ArcaLinki Mate: could not save the position.');
         })
         .finally(() => {
           pendingMoves--;

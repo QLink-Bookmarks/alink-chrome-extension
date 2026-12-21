@@ -11,13 +11,13 @@ interface ShadowRootOptions<T> {
   onRemove?: (mounted: T | undefined) => void;
 }
 
-export async function createAlinkShadowRoot<T = void>(
+export async function createArcalinkiShadowRoot<T = void>(
   ctx: ContentScriptContext,
   { mode = 'closed', onMount, onRemove }: ShadowRootOptions<T> = {},
 ) {
   const preference = systemTheme();
   return createShadowRootUi(ctx, {
-    name: 'alink-mate',
+    name: 'arcalinki-mate',
     anchor: document.documentElement,
     position: 'inline',
     append: 'last',

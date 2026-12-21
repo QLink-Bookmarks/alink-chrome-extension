@@ -81,7 +81,7 @@ export function AuthPanel({
             void openAuthPage(failed ? 'auth/open-web' : 'auth/open-login').catch(() => undefined)
           }
         >
-          {failed ? 'ALink 열기' : 'ALink 로그인'}
+          {failed ? 'ArcaLinki 열기' : 'ArcaLinki 로그인'}
         </Button>
       )}
     </section>

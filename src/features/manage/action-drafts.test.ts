@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rebaseTodoDraft, todoDraftRow } from './manage-drafts';
-import type { ManageTodo } from './messages';
-import { formatTodoSchedule, planTodoSave, todoReminderAt } from './todo-drafts';
+import { rebaseActionDraft, actionDraftRow } from './manage-drafts';
+import type { ManageAction } from './messages';
+import { formatActionSchedule, planActionSave, actionReminderAt } from './action-drafts';
 
-function todo(id: number, fields: Partial<ManageTodo> = {}): ManageTodo {
+function action(id: number, fields: Partial<ManageAction> = {}): ManageAction {
   return {
     id,
     title: `액션 ${id}`,
@@ -27,26 +27,26 @@ describe('action reminders', () => {
   ])('round-trips a local reminder in %s', (timezone, expected) => {
     vi.stubEnv('TZ', timezone);
     const wallTime = { date: '2026-12-08', time: '09:30' };
-    const reminderAt = todoReminderAt(wallTime);
+    const reminderAt = actionReminderAt(wallTime);
     expect(reminderAt).toBe(expected);
-    expect(todoDraftRow(todo(1, { reminderAt }))).toMatchObject(wallTime);
+    expect(actionDraftRow(action(1, { reminderAt }))).toMatchObject(wallTime);
   });
 
   it('uses the app labels for one-time and repeating actions', () => {
     vi.stubEnv('TZ', 'Asia/Seoul');
     const reminderAt = '2026-12-08T09:00:00Z';
     const now = Date.parse('2026-12-08T09:01:00Z');
-    expect(formatTodoSchedule(todo(1, { reminderAt }), now)).toEqual({
+    expect(formatActionSchedule(action(1, { reminderAt }), now)).toEqual({
       label: '12/08 18:00',
       overdue: true,
       repeat: false,
     });
-    expect(formatTodoSchedule(todo(1, { reminderAt, completedAt: reminderAt }), now)?.overdue).toBe(
-      false,
-    );
     expect(
-      formatTodoSchedule(
-        todo(2, {
+      formatActionSchedule(action(1, { reminderAt, completedAt: reminderAt }), now)?.overdue,
+    ).toBe(false);
+    expect(
+      formatActionSchedule(
+        action(2, {
           repeatDays: ['THU', 'MON'],
           repeatTime: '08:00:00',
           repeatUntil: '2026-12-31T14:59:59Z',
@@ -59,13 +59,13 @@ describe('action reminders', () => {
 
 describe('action save plan', () => {
   it('sends deletions, updates and creations in app order and retries only unapplied steps', () => {
-    const todos = [
-      todo(1),
-      todo(2),
-      todo(3),
-      todo(4, { repeatDays: ['MON'], repeatTime: '09:00' }),
+    const actions = [
+      action(1),
+      action(2),
+      action(3),
+      action(4, { repeatDays: ['MON'], repeatTime: '09:00' }),
     ];
-    const baseline = todos.map(todoDraftRow);
+    const baseline = actions.map(actionDraftRow);
     const draft = {
       baseline,
       rows: [
@@ -75,25 +75,25 @@ describe('action save plan', () => {
         { ...emptyRow, title: '추가 액션' },
       ],
     };
-    const plan = planTodoSave(draft, todos);
+    const plan = planActionSave(draft, actions);
     expect(plan.steps).toEqual([
-      { kind: 'delete', todoId: 1 },
-      { kind: 'update', todoId: 2, title: '바꾼 액션', reminderAt: null },
+      { kind: 'delete', actionId: 1 },
+      { kind: 'update', actionId: 2, title: '바꾼 액션', reminderAt: null },
       { kind: 'create', draftId: 'new', title: '추가 액션', reminderAt: null },
     ]);
     const rebased = plan.steps
       .slice(0, 2)
-      .reduce((current, step) => rebaseTodoDraft(current, step, { created: [] }), draft);
-    expect(planTodoSave(rebased, todos.slice(1)).steps).toEqual(plan.steps.slice(2));
+      .reduce((current, step) => rebaseActionDraft(current, step, { created: [] }), draft);
+    expect(planActionSave(rebased, actions.slice(1)).steps).toEqual(plan.steps.slice(2));
   });
 
   it('discards only blank new rows and locates the fields that must be corrected', () => {
-    const todos = [
-      todo(1),
-      todo(2, { reminderAt: '2020-01-01T00:00:00Z' }),
-      todo(3, { reminderAt: '2020-01-01T00:00:00Z' }),
+    const actions = [
+      action(1),
+      action(2, { reminderAt: '2020-01-01T00:00:00Z' }),
+      action(3, { reminderAt: '2020-01-01T00:00:00Z' }),
     ];
-    const baseline = todos.map(todoDraftRow);
+    const baseline = actions.map(actionDraftRow);
     const rows = [
       { ...baseline[0]!, title: ' ' },
       { ...baseline[1]!, title: '제목만 수정' },
@@ -103,7 +103,7 @@ describe('action save plan', () => {
       { ...emptyRow, key: 'missing-date', title: '날짜 없음', time: '09:00' },
       { ...emptyRow, key: 'missing-time', title: '시간 없음', date: '2090-01-01' },
     ];
-    expect(planTodoSave({ baseline, rows }, todos)).toEqual({
+    expect(planActionSave({ baseline, rows }, actions)).toEqual({
       blankKeys: ['new'],
       steps: [],
       errors: [
@@ -117,13 +117,13 @@ describe('action save plan', () => {
   });
 
   it('drops a past reminder on edit using the latest completion value', () => {
-    const original = todo(1, { reminderAt: '2020-01-01T00:00:00Z' });
-    const row = todoDraftRow(original);
+    const original = action(1, { reminderAt: '2020-01-01T00:00:00Z' });
+    const row = actionDraftRow(original);
     const draft = { baseline: [row], rows: [{ ...row, title: '수정한 액션' }] };
-    expect(planTodoSave(draft, [original]).errors).toHaveLength(1);
+    expect(planActionSave(draft, [original]).errors).toHaveLength(1);
     const completed = { ...original, completedAt: '2020-01-02T00:00:00Z' };
-    expect(planTodoSave(draft, [completed]).steps).toEqual([
-      { kind: 'update', todoId: 1, title: '수정한 액션', reminderAt: null },
+    expect(planActionSave(draft, [completed]).steps).toEqual([
+      { kind: 'update', actionId: 1, title: '수정한 액션', reminderAt: null },
     ]);
   });
 });

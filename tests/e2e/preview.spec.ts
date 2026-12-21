@@ -297,7 +297,7 @@ test.describe('standalone development preview', () => {
   }) => {
     const errors = captureErrors(page);
     await page.goto(previewUrl(extensionId));
-    await expect(page.getByRole('heading', { name: 'ALink Mate 미리보기' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ArcaLinki Mate 미리보기' })).toBeVisible();
     await expect(page.getByRole('group', { name: '메이트 상태' }).locator('figure')).toHaveCount(
       13,
     );

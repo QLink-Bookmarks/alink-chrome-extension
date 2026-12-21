@@ -30,7 +30,7 @@ function storedLink(folderId: number | null, id = 1) {
     folderId,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -93,7 +93,7 @@ test('shows one silent preview while saved, hovering and asleep', async ({
       x: x + width / 2,
       y: y + height / 2,
     }),
-  ).toBe('alink-mate');
+  ).toBe('arcalinki-mate');
   await line.hover();
 
   const cdp = await context.newCDPSession(page);

@@ -24,7 +24,7 @@ import { createSaveFolder, createSavedLink, getSaveFolders, getSaveProviders } f
 function isSaveLinkRequest(
   input: Record<string, unknown>,
 ): input is Record<string, unknown> & SaveLinkRequest {
-  const { type, kind, url, title, folderId, memo, actionTitle, provider, generateTodo } = input;
+  const { type, kind, url, title, folderId, memo, actionTitle, provider, generateAction } = input;
   if (
     type !== saveLink ||
     (kind !== 'save' && kind !== 'ai') ||
@@ -38,7 +38,7 @@ function isSaveLinkRequest(
     typeof memo !== 'string' ||
     typeof actionTitle !== 'string' ||
     actionTitle.length > 50 ||
-    (generateTodo !== undefined && typeof generateTodo !== 'boolean')
+    (generateAction !== undefined && typeof generateAction !== 'boolean')
   )
     return false;
   if (provider === undefined) return kind === 'save';
