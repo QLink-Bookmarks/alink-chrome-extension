@@ -29,7 +29,7 @@ export interface SaveDraft {
   title: string;
   folderId: number | null;
   providerKey: string | null;
-  generateTodo: boolean | null;
+  generateAction: boolean | null;
   memo: string;
   actionTitle: string;
   memoOpen: boolean;
@@ -40,7 +40,7 @@ export function createSaveDraft(title: string): SaveDraft {
     title,
     folderId: null,
     providerKey: null,
-    generateTodo: null,
+    generateAction: null,
     memo: '',
     actionTitle: '',
     memoOpen: false,
@@ -250,7 +250,7 @@ export function SaveForm({
   const createFolder = useCreateFolderMutation();
   const [creatingFolder, setCreatingFolder] = useState(false);
   const saveDefaults = useSaveDefaults();
-  const generateTodo = draft.generateTodo ?? saveDefaults.generateTodo;
+  const generateAction = draft.generateAction ?? saveDefaults.generateAction;
   const loading = !data && !isError;
   const folders = isError ? [] : (data?.folders ?? []);
   const providers = isError ? [] : (data?.providers ?? []);
@@ -343,7 +343,7 @@ export function SaveForm({
         ...fields,
         kind,
         provider: { userProviderId, modelId },
-        generateTodo,
+        generateAction,
       });
     }
   }
@@ -485,15 +485,15 @@ export function SaveForm({
                   }}
                 />
                 <Button
-                  className="save-todo-switch"
+                  className="save-action-switch"
                   variant="ghost"
                   role="switch"
-                  aria-checked={generateTodo}
+                  aria-checked={generateAction}
                   disabled={locked || loading}
-                  onClick={() => onDraftChange({ ...draft, generateTodo: !generateTodo })}
+                  onClick={() => onDraftChange({ ...draft, generateAction: !generateAction })}
                 >
                   액션 자동 추가
-                  <span className="save-todo-track" aria-hidden />
+                  <span className="save-action-track" aria-hidden />
                 </Button>
               </div>
             </div>

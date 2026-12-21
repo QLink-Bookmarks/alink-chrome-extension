@@ -41,7 +41,7 @@ export function AccountSection({ status }: { status: AuthStatus }) {
             onClick={handleOpenPage}
           >
             {signedIn && <ExternalLink aria-hidden="true" />}
-            {signedIn ? 'ALink 열기' : 'ALink 로그인'}
+            {signedIn ? 'ArcaLinki 열기' : 'ArcaLinki 로그인'}
           </Button>
         )}
       </div>

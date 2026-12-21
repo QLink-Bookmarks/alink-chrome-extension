@@ -66,7 +66,7 @@ export type SaveLinkRequest = {
   folderId: number | null;
   memo: string;
   actionTitle: string;
-  generateTodo?: boolean;
+  generateAction?: boolean;
 } & ({ kind: 'save'; provider?: SaveProviderIds } | { kind: 'ai'; provider: SaveProviderIds });
 
 export type SaveLinkResult =

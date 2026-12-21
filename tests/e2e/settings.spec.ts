@@ -29,7 +29,7 @@ test('opens the settings tab and navigates the two sections by hash at both layo
   await page.goto(optionsUrl(extensionId));
   await expect(page).toHaveTitle('메이트 설정');
   const sidebar = page.getByRole('complementary');
-  await expect(sidebar.getByText('ALINK', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('ArcaLinki', { exact: true })).toBeVisible();
   const navigation = page.getByRole('navigation', { name: '메이트 설정' });
   await expect(navigation.getByRole('link')).toHaveText(['메이트', '일반']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('메이트');
@@ -75,7 +75,7 @@ test('loads saved values after the skeletons without writing settings or renewin
   await page.goto(options);
   await expect(page.getByRole('status')).toHaveText('로그인되어 있지 않아요');
   const background = await worker(context);
-  const values = { [settingsKeys.theme]: 'dark', [settingsKeys.generateTodo]: true };
+  const values = { [settingsKeys.theme]: 'dark', [settingsKeys.generateAction]: true };
   await background.evaluate(async (values) => {
     await chrome.storage.sync.set(values);
     const now = Date.now.bind(Date);
@@ -93,7 +93,7 @@ test('loads saved values after the skeletons without writing settings or renewin
         return Reflect.apply(target, receiver, args);
       },
     });
-  }, settingsKeys.generateTodo);
+  }, settingsKeys.generateAction);
   const priorRequests = mockApi.requests.length;
   await readPage.goto(options);
   await expect(radio(readPage, '다크')).toBeChecked();
@@ -195,9 +195,9 @@ test('defaults an invalid theme and updates the action default live across open 
   await expect(actionSwitch(other)).toBeChecked();
   await expect
     .poll(() =>
-      background.evaluate((key) => chrome.storage.sync.get(key), settingsKeys.generateTodo),
+      background.evaluate((key) => chrome.storage.sync.get(key), settingsKeys.generateAction),
     )
-    .toEqual({ [settingsKeys.generateTodo]: true });
+    .toEqual({ [settingsKeys.generateAction]: true });
   await actionSwitch(other).click();
   await expect(actionSwitch(page)).not.toBeChecked();
 });
@@ -299,7 +299,7 @@ test('shows the registered keycaps, supports unassigned commands and opens Chrom
   await expect(shortcuts).toHaveURL('chrome://extensions/shortcuts');
 });
 
-test('shows only account status and opens the appropriate ALink tab', async ({
+test('shows only account status and opens the appropriate ArcaLinki tab', async ({
   page,
   context,
   extensionId,
@@ -308,20 +308,20 @@ test('shows only account status and opens the appropriate ALink tab', async ({
   await page.goto(`${optionsUrl(extensionId)}#general`);
   const account = page.getByRole('region', { name: '계정' });
   await expect(account.getByRole('status')).toHaveText('로그인되어 있지 않아요');
-  await expect(account.getByRole('button')).toHaveText('ALink 로그인');
+  await expect(account.getByRole('button')).toHaveText('ArcaLinki 로그인');
   const [loginPage] = await Promise.all([
     context.waitForEvent('page'),
-    account.getByRole('button', { name: 'ALink 로그인' }).click(),
+    account.getByRole('button', { name: 'ArcaLinki 로그인' }).click(),
   ]);
   await expect(loginPage).toHaveURL(`${webOrigin}/login`);
   await loginPage.goto(`${mockOrigin}/fixture/login`);
   await loginPage.goto(`chrome-extension://${extensionId}/dev-auth.html`);
   await loginPage.evaluate(() => chrome.runtime.sendMessage({ type: 'dev/auth-refresh' }));
   await expect(account.getByRole('status')).toHaveText('로그인되어 있어요');
-  await expect(account).toHaveText('계정로그인되어 있어요ALink 열기로그아웃로그아웃');
+  await expect(account).toHaveText('계정로그인되어 있어요ArcaLinki 열기로그아웃로그아웃');
   const [web] = await Promise.all([
     context.waitForEvent('page'),
-    account.getByRole('button', { name: 'ALink 열기' }).click(),
+    account.getByRole('button', { name: 'ArcaLinki 열기' }).click(),
   ]);
   await expect(web).toHaveURL(`${webOrigin}/`);
 });
@@ -373,7 +373,7 @@ test('navigates the general settings by keyboard and draws outline focus only fo
   await expect(shortcutButton).toBeFocused();
   await expect(shortcutButton).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'ALink 로그인' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'ArcaLinki 로그인' })).toBeFocused();
   await page.getByRole('link', { name: '메이트' }).click();
   await general.click();
   await actionSwitch(page).click();

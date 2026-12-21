@@ -1,7 +1,7 @@
 import { assertAuthSession, getAuthView } from '@/features/auth/background/auth-session';
 import { apiRequest } from '@/lib/api/api-client';
 import { ApiHttpError, AuthRequiredError } from '@/lib/api/api-error';
-import type { ManageLink, ManageSaveTodosResult, TodoStep } from '../messages';
+import type { ManageLink, ManageSaveActionsResult, ActionStep } from '../messages';
 
 type LinkWriteFields = Pick<ManageLink, 'url' | 'title' | 'folderId' | 'memo'> & {
   summary: string | null;
@@ -32,7 +32,7 @@ async function getMemberLink(linkId: number): Promise<LinkDetail> {
 }
 
 export async function getManageLink(linkId: number): Promise<ManageLink> {
-  const { id, url, title, memo, folderId, folderName, folderEmoji, createdAt, isOwner, todos } =
+  const { id, url, title, memo, folderId, folderName, folderEmoji, createdAt, isOwner, actions } =
     await getMemberLink(linkId);
   return {
     id,
@@ -44,7 +44,7 @@ export async function getManageLink(linkId: number): Promise<ManageLink> {
     folderEmoji,
     createdAt,
     isOwner,
-    todos: todos.map(
+    actions: actions.map(
       ({ id, title, completedAt, reminderAt, repeatUntil, repeatDays, repeatTime }) => ({
         id,
         title,
@@ -101,26 +101,26 @@ export async function deleteManageLink(linkId: number): Promise<void> {
   await apiRequest(`/api/links/${linkId}`, { method: 'DELETE' });
 }
 
-export async function setTodoCompleted(todoId: number, isCompleted: boolean) {
+export async function setActionCompleted(actionId: number, isCompleted: boolean) {
   const { completeAt } = await apiRequest<{ completeAt: string | null }>(
-    `/api/todos/${todoId}/completed`,
+    `/api/actions/${actionId}/completed`,
     { method: 'PUT', body: { isCompleted } },
   );
   return completeAt;
 }
 
-export async function runTodoSteps(
+export async function runActionSteps(
   linkId: number,
-  steps: TodoStep[],
-): Promise<ManageSaveTodosResult> {
-  const created: ManageSaveTodosResult['created'] = [];
+  steps: ActionStep[],
+): Promise<ManageSaveActionsResult> {
+  const created: ManageSaveActionsResult['created'] = [];
   let done = 0;
   try {
     const { session } = await getAuthView();
     for (const step of steps) {
       assertAuthSession(session);
       if (step.kind === 'delete') {
-        await apiRequest(`/api/todos/${step.todoId}`, { method: 'DELETE' });
+        await apiRequest(`/api/actions/${step.actionId}`, { method: 'DELETE' });
       } else {
         const body = {
           linkId,
@@ -132,9 +132,9 @@ export async function runTodoSteps(
           repeatTimezone: null,
         };
         if (step.kind === 'update') {
-          await apiRequest(`/api/todos/${step.todoId}`, { method: 'PUT', body });
+          await apiRequest(`/api/actions/${step.actionId}`, { method: 'PUT', body });
         } else {
-          const { id } = await apiRequest<{ id: number }>('/api/todos', { method: 'POST', body });
+          const { id } = await apiRequest<{ id: number }>('/api/actions', { method: 'POST', body });
           created.push({ draftId: step.draftId, id });
         }
       }
@@ -142,7 +142,7 @@ export async function runTodoSteps(
     }
   } catch (error) {
     const status =
-      error instanceof ApiHttpError && error.code === 'TODO_400_0009'
+      error instanceof ApiHttpError && /^(?:TODO|ACTION)_400_0009$/.test(error.code ?? '')
         ? 'past-time'
         : getManageErrorStatus(error);
     return { status, done, created, failedStep: done };

@@ -24,7 +24,7 @@ const liner = (page: Page) => page.locator('.saved-liner[data-surface="mate"], .
 const linkLiner = (page: Page) => liner(page).and(page.locator('[data-link]'));
 const status = (page: Page) => page.locator('.saved-liner-description[role="status"]');
 const head = (page: Page) => stage(page).locator('[data-mate-head]');
-const host = (page: Page) => page.locator('alink-mate');
+const host = (page: Page) => page.locator('arcalinki-mate');
 const save = (page: Page, name = '저장') => page.getByRole('button', { name, exact: true });
 const pageTitle = (page: Page) => page.getByRole('textbox', { name: '제목' });
 
@@ -217,7 +217,7 @@ test('plays the shared-sheet stages while closing a page save and updating the p
   await expect(pill(page)).toHaveCSS('pointer-events', 'none');
   await expect(liner(page)).toHaveCSS('pointer-events', 'none');
   const hitPoints = await page.evaluate(() => {
-    const shadow = document.querySelector('alink-mate')!.shadowRoot!;
+    const shadow = document.querySelector('arcalinki-mate')!.shadowRoot!;
     return ['.archived-pill', '.saved-preview'].map((selector, index) => {
       const { x, y } = shadow.querySelector(selector)!.getBoundingClientRect();
       const button = document.createElement('button');
@@ -319,7 +319,7 @@ for (const entry of ['cursor-link', 'menu-link', 'confirmation'] as const) {
             folderId: null,
             folderName: null,
             folderEmoji: null,
-            todoCounts: { open: 0 },
+            actionCounts: { open: 0 },
           },
         ],
       });
@@ -552,7 +552,7 @@ test('keeps the pill absent when a fresh submission check finds a saved page', a
         folderId: null,
         folderName: null,
         folderEmoji: null,
-        todoCounts: { open: 0 },
+        actionCounts: { open: 0 },
       },
     ],
   });

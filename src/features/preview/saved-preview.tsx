@@ -10,18 +10,18 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { requestCompleteTodo } from '@/features/manage/client/manage-client';
+import { requestCompleteAction } from '@/features/manage/client/manage-client';
 import type { ManageEntry } from '@/features/manage/manage-route';
 import type {
-  ManageCompleteTodoRequest,
+  ManageCompleteActionRequest,
   ManageDetailResult,
   ManageLink,
-  ManageTodo,
+  ManageAction,
 } from '@/features/manage/messages';
-import { formatTodoSchedule } from '@/features/manage/todo-drafts';
-import { useCompleteTodoMutation } from '@/features/manage/use-complete-todo-mutation';
+import { formatActionSchedule } from '@/features/manage/action-drafts';
+import { useCompleteActionMutation } from '@/features/manage/use-complete-action-mutation';
 import type { SavedFolder } from '@/features/url-index/messages';
-import { previewTitle, shortenMemo, summarizeTodos } from './preview-content';
+import { previewTitle, shortenMemo, summarizeActions } from './preview-content';
 import { fitPreviewList } from './preview-layout';
 import type { PreviewSettings } from './preview-settings';
 import { previewLinkKey } from './use-preview-link-query';
@@ -216,7 +216,7 @@ function PreviewActions({
   tabIndex?: number;
 }) {
   const queryClient = useQueryClient();
-  const { mutateAsync: complete } = useCompleteTodoMutation();
+  const { mutateAsync: complete } = useCompleteActionMutation();
   const [failures, setFailures] = useState<number[]>([]);
   const timers = useRef(new Map<number, number>());
   const mounted = useRef(false);
@@ -224,10 +224,10 @@ function PreviewActions({
     filters: {
       status: 'pending',
       predicate: ({ options, state }) =>
-        options.mutationFn === requestCompleteTodo &&
-        (state.variables as ManageCompleteTodoRequest).linkId === link.id,
+        options.mutationFn === requestCompleteAction &&
+        (state.variables as ManageCompleteActionRequest).linkId === link.id,
     },
-    select: ({ state }) => state.variables as ManageCompleteTodoRequest,
+    select: ({ state }) => state.variables as ManageCompleteActionRequest,
   });
 
   useEffect(() => {
@@ -240,25 +240,25 @@ function PreviewActions({
     };
   }, []);
 
-  async function handleComplete(event: MouseEvent<HTMLButtonElement>, todo: ManageTodo) {
+  async function handleComplete(event: MouseEvent<HTMLButtonElement>, action: ManageAction) {
     if (
       !event.isTrusted ||
       !link.isOwner ||
       queryClient.isMutating({
         predicate: ({ options, state }) =>
-          options.mutationFn === requestCompleteTodo &&
-          (state.variables as ManageCompleteTodoRequest).todoId === todo.id,
+          options.mutationFn === requestCompleteAction &&
+          (state.variables as ManageCompleteActionRequest).actionId === action.id,
       })
     )
       return;
 
-    window.clearTimeout(timers.current.get(todo.id));
-    timers.current.delete(todo.id);
-    setFailures((current) => current.filter((id) => id !== todo.id));
+    window.clearTimeout(timers.current.get(action.id));
+    timers.current.delete(action.id);
+    setFailures((current) => current.filter((id) => id !== action.id));
     const result = await complete({
       linkId: link.id,
-      todoId: todo.id,
-      isCompleted: !todo.completedAt,
+      actionId: action.id,
+      isCompleted: !action.completedAt,
     }).catch(() => ({ status: 'failed' as const }));
 
     if (result.status === 'saved') {
@@ -270,8 +270,8 @@ function PreviewActions({
                 ...current,
                 link: {
                   ...current.link,
-                  todos: current.link.todos.map((item) =>
-                    item.id === todo.id ? { ...item, completedAt: result.completedAt } : item,
+                  actions: current.link.actions.map((item) =>
+                    item.id === action.id ? { ...item, completedAt: result.completedAt } : item,
                   ),
                 },
               }
@@ -280,50 +280,55 @@ function PreviewActions({
     } else if (result.status === 'not-found') {
       void queryClient.invalidateQueries({ queryKey: previewLinkKey(link.id, authRevision) });
     } else if (result.status !== 'signed-out' && mounted.current) {
-      setFailures((current) => [...current, todo.id]);
+      setFailures((current) => [...current, action.id]);
       timers.current.set(
-        todo.id,
+        action.id,
         window.setTimeout(() => {
-          timers.current.delete(todo.id);
-          setFailures((current) => current.filter((id) => id !== todo.id));
+          timers.current.delete(action.id);
+          setFailures((current) => current.filter((id) => id !== action.id));
         }, 3000),
       );
     }
   }
 
-  return link.todos.map((todo) => {
-    const pending = checks.find(({ todoId }) => todoId === todo.id);
-    const completed = pending?.isCompleted ?? Boolean(todo.completedAt);
+  return link.actions.map((action) => {
+    const pending = checks.find(({ actionId }) => actionId === action.id);
+    const completed = pending?.isCompleted ?? Boolean(action.completedAt);
     const schedule = full
-      ? formatTodoSchedule(
+      ? formatActionSchedule(
           {
-            ...todo,
-            completedAt: completed ? (todo.completedAt ?? new Date(now).toISOString()) : null,
+            ...action,
+            completedAt: completed ? (action.completedAt ?? new Date(now).toISOString()) : null,
           },
           now,
         )
       : undefined;
     return (
-      <div className="saved-preview-todo" role="listitem" data-completed={completed} key={todo.id}>
+      <div
+        className="saved-preview-action"
+        role="listitem"
+        data-completed={completed}
+        key={action.id}
+      >
         <button
           type="button"
           className="saved-preview-check"
           role="checkbox"
-          aria-label={todo.title}
+          aria-label={action.title}
           aria-checked={completed}
           disabled={!link.isOwner}
           tabIndex={tabIndex}
-          onClick={(event) => void handleComplete(event, todo)}
+          onClick={(event) => void handleComplete(event, action)}
         >
           <span className="saved-preview-box" aria-hidden="true">
             {completed && <Check />}
           </span>
         </button>
-        <div className="saved-preview-todo-text">
-          <span className="saved-preview-todo-title" dir="auto">
-            {todo.title}
+        <div className="saved-preview-action-text">
+          <span className="saved-preview-action-title" dir="auto">
+            {action.title}
           </span>
-          {failures.includes(todo.id) ? (
+          {failures.includes(action.id) ? (
             <span className="saved-preview-alert" role="alert">
               완료 표시를 바꾸지 못했어요
             </span>
@@ -364,9 +369,9 @@ export function SavedPreview({
     (settings.folderStyle === 'hover' && shown && (hovered || focused));
   const summary =
     settings.actions && settings.actionsStyle === 'summary' && detail
-      ? summarizeTodos(detail.todos, now)
+      ? summarizeActions(detail.actions, now)
       : null;
-  const showActions = settings.actions && (loading || !!detail?.todos.length);
+  const showActions = settings.actions && (loading || !!detail?.actions.length);
   const memo = settings.memo && detail?.memo?.trim() ? detail.memo : null;
   const showMemo = settings.memo && (loading || memo !== null);
   const shape = showActions || showMemo ? 'card' : settings.title || showFolder ? 'line' : 'dot';

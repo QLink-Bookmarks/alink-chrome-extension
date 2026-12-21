@@ -73,7 +73,7 @@ export function mountMate(
   const body = document.createElement('div');
   body.dataset.mateBody = '';
   body.setAttribute('role', 'button');
-  body.setAttribute('aria-label', '에이링크 메이트');
+  body.setAttribute('aria-label', '아카링키 메이트');
   body.tabIndex = 0;
   const circle = document.createElement('span');
   circle.className = 'mate-circle';

@@ -7,22 +7,22 @@ import { registerMessageHandler } from '@/features/auth/background/router';
 import { getSaveFolders } from '@/features/save/background/save-api';
 import { listSavedLinks, refreshLink } from '@/features/url-index/background/url-index';
 import {
-  manageCompleteTodo,
+  manageCompleteAction,
   manageDeleteLink,
   manageDetail,
   manageFolders,
   manageLinks,
-  manageSaveTodos,
+  manageSaveActions,
   manageUpdateLink,
-  type ManageCompleteTodoResult,
+  type ManageCompleteActionResult,
   type ManageDeleteLinkResult,
   type ManageDetailResult,
   type ManageFoldersResult,
   type ManageLinksResult,
-  type ManageSaveTodosResult,
+  type ManageSaveActionsResult,
   type ManageUpdateLinkRequest,
   type ManageUpdateLinkResult,
-  type TodoStep,
+  type ActionStep,
 } from '../messages';
 import {
   deleteManageLink,
@@ -30,8 +30,8 @@ import {
   getManageLink,
   patchManageLink,
   putManageLinkTitle,
-  runTodoSteps,
-  setTodoCompleted,
+  runActionSteps,
+  setActionCompleted,
 } from './manage-api';
 
 function isId(value: unknown): value is number {
@@ -56,10 +56,10 @@ function isUpdateLinkRequest(
   return isTitle(title, 300) && !/[\r\n\u2028\u2029]/.test(title);
 }
 
-function isTodoStep(input: unknown): input is TodoStep {
+function isActionStep(input: unknown): input is ActionStep {
   if (!input || typeof input !== 'object') return false;
-  const { kind, todoId, draftId, title, reminderAt } = input as Record<string, unknown>;
-  if (kind === 'delete') return isId(todoId);
+  const { kind, actionId, draftId, title, reminderAt } = input as Record<string, unknown>;
+  if (kind === 'delete') return isId(actionId);
   if (!isTitle(title, 50)) return false;
   if (
     reminderAt !== null &&
@@ -68,7 +68,7 @@ function isTodoStep(input: unknown): input is TodoStep {
       !Number.isFinite(Date.parse(reminderAt)))
   )
     return false;
-  if (kind === 'update') return isId(todoId);
+  if (kind === 'update') return isId(actionId);
   return kind === 'create' && typeof draftId === 'string' && draftId.length <= 64;
 }
 
@@ -127,12 +127,12 @@ export function registerManageMessages(): void {
   });
 
   registerMessageHandler(
-    manageCompleteTodo,
-    async ({ linkId, todoId, isCompleted }): Promise<ManageCompleteTodoResult> => {
-      if (!isId(linkId) || !isId(todoId) || typeof isCompleted !== 'boolean')
+    manageCompleteAction,
+    async ({ linkId, actionId, isCompleted }): Promise<ManageCompleteActionResult> => {
+      if (!isId(linkId) || !isId(actionId) || typeof isCompleted !== 'boolean')
         return { status: 'failed' };
       try {
-        const completedAt = await setTodoCompleted(todoId, isCompleted);
+        const completedAt = await setActionCompleted(actionId, isCompleted);
         refreshIndex(linkId);
         return { status: 'saved', completedAt };
       } catch (error) {
@@ -144,17 +144,17 @@ export function registerManageMessages(): void {
   );
 
   registerMessageHandler(
-    manageSaveTodos,
-    async ({ linkId, steps }): Promise<ManageSaveTodosResult> => {
+    manageSaveActions,
+    async ({ linkId, steps }): Promise<ManageSaveActionsResult> => {
       if (
         !isId(linkId) ||
         !Array.isArray(steps) ||
         !steps.length ||
         steps.length > 100 ||
-        !steps.every(isTodoStep)
+        !steps.every(isActionStep)
       )
         return { status: 'failed', done: 0, created: [] };
-      const result = await runTodoSteps(linkId, steps);
+      const result = await runActionSteps(linkId, steps);
       if (result.done > 0 || result.status === 'not-found') refreshIndex(linkId);
       return result;
     },

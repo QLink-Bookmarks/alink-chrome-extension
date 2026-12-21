@@ -26,7 +26,7 @@
 
 ## Brand Commitments
 
-- ALink 이름과 “링크 메이트”를 유지한다.
+- ArcaLinki 이름과 “링크 메이트”를 유지한다.
 - 회색·핑크·블루 강조색을 유지한다. 기본 메이트는 분홍 에이다.
 
 ## Product Principles

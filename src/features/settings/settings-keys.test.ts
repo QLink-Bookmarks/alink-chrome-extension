@@ -49,11 +49,11 @@ it('defaults invalid settings and keeps only valid hosts in a list', () => {
     [settingsKeys.display]: 'other',
     [settingsKeys.hiddenSites]: 'example.test',
     [settingsKeys.theme]: 'sepia',
-    [settingsKeys.generateTodo]: 'true',
+    [settingsKeys.generateAction]: 'true',
   };
   expect(readDisplaySettings(values)).toEqual({ display: 'always', hiddenSites: [] });
   expect(readThemeSetting(values)).toBe('system');
-  expect(readSaveDefaults(values)).toEqual({ generateTodo: false });
+  expect(readSaveDefaults(values)).toEqual({ generateAction: false });
   expect(
     readDisplaySettings({
       [settingsKeys.display]: 'summoned',

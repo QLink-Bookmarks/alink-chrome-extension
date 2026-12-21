@@ -62,7 +62,7 @@ test.describe('store content script', () => {
       }),
     );
 
-    const host = page.locator('html > alink-mate');
+    const host = page.locator('html > arcalinki-mate');
     for (const navigate of [
       () => page.goto(`${fixture}/one`),
       () => page.reload(),
@@ -75,7 +75,7 @@ test.describe('store content script', () => {
       await expect(host).toHaveCSS('position', 'fixed');
       expect(await host.evaluate((element) => element.shadowRoot)).toBeNull();
       await expect(page.frameLocator('iframe').locator('p')).toHaveText('Frame');
-      await expect(page.frameLocator('iframe').locator('alink-mate')).toHaveCount(0);
+      await expect(page.frameLocator('iframe').locator('arcalinki-mate')).toHaveCount(0);
       const target = page.locator('#target');
       await expect(target).toHaveCSS('width', '120px');
       await expect(target).toHaveCSS('height', '80px');

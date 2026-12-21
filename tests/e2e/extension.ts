@@ -17,7 +17,7 @@ export const test = base.extend<{ build: Build; extensionId: string; extensionLo
       await mkdir(dirname(executablePath), { recursive: true });
       await writeFile(
         executablePath,
-        '#!/bin/sh\nexec "$ALINK_TEST_CHROMIUM" -AppleLanguages "($LANGUAGE)" "$@"\n',
+        '#!/bin/sh\nexec "$ARCALINKI_TEST_CHROMIUM" -AppleLanguages "($LANGUAGE)" "$@"\n',
         { mode: 0o700 },
       );
     }
@@ -30,7 +30,7 @@ export const test = base.extend<{ build: Build; extensionId: string; extensionLo
         ? {
             ...process.env,
             LANGUAGE: extensionLocale,
-            ALINK_TEST_CHROMIUM: chromium.executablePath(),
+            ARCALINKI_TEST_CHROMIUM: chromium.executablePath(),
           }
         : undefined,
       args: [

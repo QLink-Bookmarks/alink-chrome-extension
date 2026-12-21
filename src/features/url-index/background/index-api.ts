@@ -15,11 +15,11 @@ interface Page<T> {
   nextCursor?: string | null;
 }
 
-export type ListedLink = LinkFields & { todoCounts: { open: number } };
+export type ListedLink = LinkFields & { actionCounts: { open: number } };
 export type ListedFolder = Folder & { id: number };
 export type LinkDetail = LinkFields & {
   isOwner?: boolean;
-  todos: { completedAt?: string | null }[];
+  actions: { completedAt?: string | null }[];
 };
 
 export async function getIndexVersion(signal: AbortSignal): Promise<string | null> {
@@ -73,7 +73,7 @@ export async function buildIndex(
     { orderKey: 'created_at', order: 'desc' },
     signal,
     (links) => {
-      for (const link of links) addLink(index, link, link.todoCounts.open);
+      for (const link of links) addLink(index, link, link.actionCounts.open);
     },
     recordPage,
   );
@@ -137,7 +137,7 @@ export async function updateLink(
     index.folders[folderId] = { name, emoji, isShared: isShared === true };
   }
   index.entries[key] = [...(index.entries[key] ?? [])];
-  addLink(index, link, link.todos.filter(({ completedAt }) => completedAt == null).length);
+  addLink(index, link, link.actions.filter(({ completedAt }) => completedAt == null).length);
   sortLinks(index.entries[key]);
   return index;
 }

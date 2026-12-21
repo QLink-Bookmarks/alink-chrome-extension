@@ -59,7 +59,7 @@ test('uses the confirmed mate names in every bundled variant and when resyncing 
 });
 
 test('syncs source manifests and character folders into the bundle names', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'alink-sync-mates-test-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'arcalinki-sync-mates-test-'));
   const source = join(workspace, 'source');
   const assets = join(workspace, 'assets');
   const references = join(workspace, 'references');
@@ -87,7 +87,7 @@ test('syncs source manifests and character folders into the bundle names', async
     'icons/for-32/check.png': '32px icon',
     'icons/for-64/check.png': '64px icon',
     'README.md': '# Source package',
-    'ALINK_Mate_Sprite_Spec.md': '# Sprite specification',
+    'ARCALINKI_Mate_Sprite_Spec.md': '# Sprite specification',
     'animation_contract.json': '{}',
   };
   try {

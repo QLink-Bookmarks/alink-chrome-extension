@@ -32,7 +32,7 @@ vi.mock('@/features/mate/assets', () => ({
 }));
 
 vi.mock('@/lib/shadow-root', () => ({
-  createAlinkShadowRoot: async () => ({
+  createArcalinkiShadowRoot: async () => ({
     mounted: { value: { setAssets: vi.fn(), bubble: { handleArchived: mocks.handleArchived } } },
   }),
 }));

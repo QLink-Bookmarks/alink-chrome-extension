@@ -188,7 +188,7 @@ it.each([
   { memo: null },
   { kind: 'ai' },
   { kind: 'ai', provider: { userProviderId: 4, modelId: '5' } },
-  { kind: 'ai', provider: { userProviderId: 4, modelId: 5 }, generateTodo: 'false' },
+  { kind: 'ai', provider: { userProviderId: 4, modelId: 5 }, generateAction: 'false' },
 ])('rejects invalid save input before reaching the API (%j)', async (invalid) => {
   expect(await handler(saveLink)({ ...draft, ...invalid })).toEqual({ status: 'failed' });
   expect(mocks.save).not.toHaveBeenCalled();

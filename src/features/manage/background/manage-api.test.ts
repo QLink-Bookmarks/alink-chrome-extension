@@ -5,8 +5,8 @@ import {
   getManageLink,
   patchManageLink,
   putManageLinkTitle,
-  runTodoSteps,
-  setTodoCompleted,
+  runActionSteps,
+  setActionCompleted,
 } from './manage-api';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), assertSession: vi.fn() }));
@@ -32,7 +32,7 @@ const detail = {
   folderEmoji: '📂',
   createdAt: '2026-01-01T00:00:00Z',
   isOwner: true,
-  todos: [],
+  actions: [],
   isPublic: true,
 };
 
@@ -97,7 +97,7 @@ it('makes no write when the detail request fails or the session changes before P
 });
 
 it('projects member detail and its actions to the management fields', async () => {
-  const todo = {
+  const action = {
     id: 1,
     title: 'Action',
     completedAt: null,
@@ -106,7 +106,11 @@ it('projects member detail and its actions to the management fields', async () =
     repeatDays: ['MONDAY'],
     repeatTime: '08:00',
   };
-  mocks.request.mockResolvedValue({ ...detail, isOwner: false, todos: [{ ...todo, ownerId: 42 }] });
+  mocks.request.mockResolvedValue({
+    ...detail,
+    isOwner: false,
+    actions: [{ ...action, ownerId: 42 }],
+  });
   expect(await getManageLink(7)).toEqual({
     id: 7,
     url: detail.url,
@@ -117,7 +121,7 @@ it('projects member detail and its actions to the management fields', async () =
     folderEmoji: detail.folderEmoji,
     createdAt: detail.createdAt,
     isOwner: false,
-    todos: [todo],
+    actions: [action],
   });
 });
 
@@ -134,12 +138,24 @@ it('patches only the memo or folder and never includes a title in the result', a
 it('maps completion without sending the link id or repeating fields', async () => {
   const completeAt = '2026-01-01T12:00:00Z';
   mocks.request.mockResolvedValue({ completeAt });
-  expect(await setTodoCompleted(5, true)).toBe(completeAt);
-  expect(mocks.request).toHaveBeenCalledExactlyOnceWith('/api/todos/5/completed', {
+  expect(await setActionCompleted(5, true)).toBe(completeAt);
+  expect(mocks.request).toHaveBeenCalledExactlyOnceWith('/api/actions/5/completed', {
     method: 'PUT',
     body: { isCompleted: true },
   });
 });
+
+it.each(['TODO_400_0009', 'ACTION_400_0009'])(
+  'reports past-time for the %s error code',
+  async (code) => {
+    mocks.request.mockRejectedValueOnce(new ApiHttpError(400, code));
+    expect(
+      await runActionSteps(7, [
+        { kind: 'create', draftId: 'late', title: 'Late', reminderAt: '2026-01-01T12:00:00Z' },
+      ]),
+    ).toEqual({ status: 'past-time', done: 0, created: [], failedStep: 0 });
+  },
+);
 
 it('sends action steps in order and reports only the steps before the first failure', async () => {
   const reminderAt = '2026-01-01T12:00:00Z';
@@ -149,9 +165,9 @@ it('sends action steps in order and reports only the steps before the first fail
     .mockResolvedValueOnce({ id: 3 })
     .mockRejectedValueOnce(new ApiHttpError(400, 'TODO_400_0009'));
   expect(
-    await runTodoSteps(7, [
-      { kind: 'delete', todoId: 1 },
-      { kind: 'update', todoId: 2, title: ' Update ', reminderAt: null },
+    await runActionSteps(7, [
+      { kind: 'delete', actionId: 1 },
+      { kind: 'update', actionId: 2, title: ' Update ', reminderAt: null },
       { kind: 'create', draftId: 'new', title: 'Create', reminderAt: null },
       { kind: 'create', draftId: 'late', title: 'Late', reminderAt },
       { kind: 'create', draftId: 'next', title: 'Next', reminderAt: null },
@@ -166,9 +182,9 @@ it('sends action steps in order and reports only the steps before the first fail
     repeatTimezone: null,
   };
   expect(mocks.request.mock.calls).toEqual([
-    ['/api/todos/1', { method: 'DELETE' }],
-    ['/api/todos/2', { method: 'PUT', body: { ...body, title: 'Update' } }],
-    ['/api/todos', { method: 'POST', body: { ...body, title: 'Create' } }],
-    ['/api/todos', { method: 'POST', body: { ...body, title: 'Late', reminderAt } }],
+    ['/api/actions/1', { method: 'DELETE' }],
+    ['/api/actions/2', { method: 'PUT', body: { ...body, title: 'Update' } }],
+    ['/api/actions', { method: 'POST', body: { ...body, title: 'Create' } }],
+    ['/api/actions', { method: 'POST', body: { ...body, title: 'Late', reminderAt } }],
   ]);
 });

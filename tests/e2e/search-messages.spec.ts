@@ -135,7 +135,7 @@ test('opens only the member detail URL in the tab next to the sender', async ({
     folderName: null,
     folderEmoji: null,
     createdAt: '2026-01-01T00:00:00Z',
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
   mockApi.indexDatasets.set('A', {
     folders: [],

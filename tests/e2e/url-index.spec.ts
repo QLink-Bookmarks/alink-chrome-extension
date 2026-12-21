@@ -35,7 +35,7 @@ const link = (id: number, folderId: number | null = null, open = 0) => ({
   folderId,
   folderName: null,
   folderEmoji: null,
-  todoCounts: { open },
+  actionCounts: { open },
 });
 const folder = (id: number, isShared = false) => ({
   id,
@@ -444,7 +444,7 @@ test('coalesces concurrent lookups and updates open tabs after the changed index
     .toMatchObject({ status: 'saved', openActions: 1 });
   const existing = await tabLookup(context, await context.newPage(), linkUrl(2));
   expect(await existing.lookup()).toEqual({ status: 'not-saved' });
-  dataset.links[0]!.todoCounts.open = 0;
+  dataset.links[0]!.actionCounts.open = 0;
   dataset.links.push(link(2));
 
   const check = gate();
@@ -768,7 +768,7 @@ test('refreshes only the saved link, handles moves and URL changes, and removes 
   await signIn(page, context);
   await expect.poll(() => lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
   const saved = link(2, 1);
-  const savedDetail = { ...saved, isOwner: false, todos: [{}, { completedAt: createdAt }] };
+  const savedDetail = { ...saved, isOwner: false, actions: [{}, { completedAt: createdAt }] };
   dataset.links.push(saved);
   Object.assign(saved, { detail: savedDetail });
   mockApi.indexRequests.length = 0;
@@ -918,7 +918,7 @@ test('keeps ten open tabs responsive while building and refreshing 20,000 links'
     };
     if (round === 1) await signIn(page, context);
     else {
-      mockApi.indexDatasets.get('A')!.links[0]!.todoCounts.open += 1;
+      mockApi.indexDatasets.get('A')!.links[0]!.actionCounts.open += 1;
       await advance(context, interval);
       expect(await lookup(page, linkUrl(1))).toMatchObject({ status: 'saved' });
     }

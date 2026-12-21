@@ -39,7 +39,7 @@ function storedLink(id: number, url: string, folderId: number | null = null) {
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
     createdAt: '2026-12-01T00:00:00Z',
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -205,14 +205,14 @@ test('opens search on manage roots, preserves picker scroll, and returns to mana
   await visit(page, single);
   await expect(page.locator('.saved-liner, .saved-preview')).toBeVisible();
   await mate(page).click();
-  const launchAlink = dialog(page).getByRole('button', { name: 'ALink에서 열기' });
-  await expect(launchAlink).toBeVisible();
+  const launchArcalinki = dialog(page).getByRole('button', { name: 'ArcaLinki에서 열기' });
+  await expect(launchArcalinki).toBeVisible();
   const header = dialog(page).locator('.manage-header');
   await expect(header.getByRole('button', { name: '링크 검색' })).toHaveCount(0);
-  await expect(header.getByRole('button', { name: 'ALink에서 열기' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'ArcaLinki에서 열기' })).toBeVisible();
   await opener(page).click();
   await back(page).click();
-  await expect(launchAlink).toBeVisible();
+  await expect(launchArcalinki).toBeVisible();
   await expect(opener(page)).toBeFocused();
   for (const name of ['저장된 링크 정보', '액션', '메모', '링크 삭제']) {
     const row = dialog(page).getByRole('button', { name: new RegExp(`^${name}(?: |$)`) });

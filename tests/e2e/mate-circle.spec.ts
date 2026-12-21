@@ -49,7 +49,7 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   for (const tab of [page, another]) {
     await expect(circle(tab)).toHaveAttribute('data-dot', 'idle');
     await expect(circle(tab)).toHaveCSS('width', '16px');
-    await expect(mate(tab)).toHaveAccessibleName('에이링크 메이트');
+    await expect(mate(tab)).toHaveAccessibleName('아카링키 메이트');
     await expect(mate(tab)).toHaveCSS('width', '24px');
     await expect(mate(tab)).toHaveCSS('height', '24px');
     await expect(mate(tab)).toHaveCSS('background-image', 'none');
@@ -74,7 +74,7 @@ test('updates open tabs and the popup, and uses the full 24px area for hover, pr
   await expect(dialog(page)).toBeVisible();
   await expect(
     page
-      .locator('[data-alink-root]')
+      .locator('[data-arcalinki-root]')
       .filter({ has: dialog(page) })
       .last(),
   ).toHaveAttribute('data-accent', 'gray');
@@ -179,10 +179,9 @@ for (const theme of ['light', 'dark'] as const) {
     await service.evaluate(() => chrome.storage.sync.set({ 'settings.mate.character': 'circle' }));
     await page.emulateMedia({ colorScheme: theme });
     await page.goto(fixture);
-    await expect(page.locator('[data-alink-root]').filter({ has: stage(page) })).toHaveAttribute(
-      'data-theme',
-      theme,
-    );
+    await expect(
+      page.locator('[data-arcalinki-root]').filter({ has: stage(page) }),
+    ).toHaveAttribute('data-theme', theme);
     const ratios = await circle(page).evaluate(async (element) => {
       const sphere = getComputedStyle(element);
       const canvas = document.createElement('canvas');

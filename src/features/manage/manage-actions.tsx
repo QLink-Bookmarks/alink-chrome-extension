@@ -13,34 +13,34 @@ import {
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { requestCompleteTodo, requestSaveTodos } from './client/manage-client';
+import { requestCompleteAction, requestSaveActions } from './client/manage-client';
 import {
   clearDraft,
   hasDraft,
-  rebaseTodoDraft,
-  todoDraftRow,
-  type TodoDraftRow,
+  rebaseActionDraft,
+  actionDraftRow,
+  type ActionDraftRow,
 } from './manage-drafts';
 import type { ManageLeafProps } from './manage-panel';
 import type {
-  ManageCompleteTodoRequest,
+  ManageCompleteActionRequest,
   ManageDetailResult,
-  ManageSaveTodosRequest,
-  ManageSaveTodosResult,
-  ManageTodo,
-  TodoStep,
+  ManageSaveActionsRequest,
+  ManageSaveActionsResult,
+  ManageAction,
+  ActionStep,
 } from './messages';
 import {
-  defaultTodoTime,
-  formatTodoSchedule,
+  defaultActionTime,
+  formatActionSchedule,
   pastReminderError,
-  planTodoSave,
-  todoReminderAt,
-  type TodoDraftError,
-  type TodoDraftField,
-} from './todo-drafts';
-import { useCompleteTodoMutation } from './use-complete-todo-mutation';
-import { useSaveTodosMutation } from './use-save-todos-mutation';
+  planActionSave,
+  actionReminderAt,
+  type ActionDraftError,
+  type ActionDraftField,
+} from './action-drafts';
+import { useCompleteActionMutation } from './use-complete-action-mutation';
+import { useSaveActionsMutation } from './use-save-actions-mutation';
 
 export interface ManageActionsHandle {
   handleEscape: () => boolean;
@@ -59,22 +59,24 @@ const scrollOptions: ScrollIntoViewOptions & { container: 'nearest' } = {
 type SaveFeedback =
   { kind: 'saved' | 'failed' } | { kind: 'partial'; savedKeys: string[]; failedKey: string };
 
-type FocusTarget = { key: string; field: TodoDraftField | 'expand'; showAdd?: boolean };
+type FocusTarget = { key: string; field: ActionDraftField | 'expand'; showAdd?: boolean };
 
 function applySavedStep(
-  todos: ManageTodo[],
-  step: TodoStep,
-  created: ManageSaveTodosResult['created'],
-): ManageTodo[] {
-  if (step.kind === 'delete') return todos.filter(({ id }) => id !== step.todoId);
+  actions: ManageAction[],
+  step: ActionStep,
+  created: ManageSaveActionsResult['created'],
+): ManageAction[] {
+  if (step.kind === 'delete') return actions.filter(({ id }) => id !== step.actionId);
   const { title, reminderAt } = step;
   if (step.kind === 'update') {
-    return todos.map((todo) => (todo.id === step.todoId ? { ...todo, title, reminderAt } : todo));
+    return actions.map((action) =>
+      action.id === step.actionId ? { ...action, title, reminderAt } : action,
+    );
   }
   const id = created.find(({ draftId }) => draftId === step.draftId)?.id;
-  if (id === undefined || todos.some((todo) => todo.id === id)) return todos;
+  if (id === undefined || actions.some((action) => action.id === id)) return actions;
   return [
-    ...todos,
+    ...actions,
     {
       id,
       title,
@@ -107,27 +109,30 @@ export function ManageActions({
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   const [focusTarget, setFocusTarget] = useState<FocusTarget>();
   const [checkFailures, setCheckFailures] = useState<number[]>([]);
-  const [errors, setErrors] = useState<TodoDraftError[]>([]);
+  const [errors, setErrors] = useState<ActionDraftError[]>([]);
   const [feedback, setFeedback] = useState<SaveFeedback>();
   const queryClient = useQueryClient();
-  const { mutateAsync: complete } = useCompleteTodoMutation();
-  const { mutateAsync: save } = useSaveTodosMutation();
+  const { mutateAsync: complete } = useCompleteActionMutation();
+  const { mutateAsync: save } = useSaveActionsMutation();
   const pending = useMutationState({
     filters: {
       status: 'pending',
       predicate: ({ options, state }) =>
-        (options.mutationFn === requestCompleteTodo || options.mutationFn === requestSaveTodos) &&
-        (state.variables as ManageCompleteTodoRequest | ManageSaveTodosRequest).linkId === linkId,
+        (options.mutationFn === requestCompleteAction ||
+          options.mutationFn === requestSaveActions) &&
+        (state.variables as ManageCompleteActionRequest | ManageSaveActionsRequest).linkId ===
+          linkId,
     },
-    select: ({ state }) => state.variables as ManageCompleteTodoRequest | ManageSaveTodosRequest,
+    select: ({ state }) =>
+      state.variables as ManageCompleteActionRequest | ManageSaveActionsRequest,
   });
   const saving = pending.some((request) => 'steps' in request);
-  const checks = pending.filter((request) => 'todoId' in request);
-  const draft = readOnly ? undefined : drafts.links[linkId]?.todos;
-  const baseline = draft?.baseline ?? link.todos.map(todoDraftRow);
+  const checks = pending.filter((request) => 'actionId' in request);
+  const draft = readOnly ? undefined : drafts.links[linkId]?.actions;
+  const baseline = draft?.baseline ?? link.actions.map(actionDraftRow);
   const rows = draft?.rows ?? baseline;
   const dirty = hasDraft(drafts, linkId, 'actions');
-  const todos = new Map(link.todos.map((todo) => [todo.id, todo]));
+  const actions = new Map(link.actions.map((action) => [action.id, action]));
   const today = new Date(now).toLocaleDateString('en-CA');
   const failedKey = feedback?.kind === 'partial' ? feedback.failedKey : undefined;
   const failedDelete = !rows.some(({ key }) => key === failedKey)
@@ -165,21 +170,21 @@ export function ManageActions({
     },
   }));
 
-  function handleRowsChange(nextRows: TodoDraftRow[], key?: string) {
+  function handleRowsChange(nextRows: ActionDraftRow[], key?: string) {
     onDraftsChange((current) => ({
       ...current,
       links: {
         ...current.links,
-        [linkId]: { ...current.links[linkId], todos: { baseline, rows: nextRows } },
+        [linkId]: { ...current.links[linkId], actions: { baseline, rows: nextRows } },
       },
     }));
     setFeedback(undefined);
     setErrors((current) => current.filter((error) => error.key !== key));
   }
 
-  function handleChange(row: TodoDraftRow, field: TodoDraftField, value: string) {
+  function handleChange(row: ActionDraftRow, field: ActionDraftField, value: string) {
     const next = { ...row, [field]: value };
-    if (field === 'date' && value && !row.time) next.time = defaultTodoTime;
+    if (field === 'date' && value && !row.time) next.time = defaultActionTime;
     if (field === 'time' && value && !row.date) next.date = today;
     handleRowsChange(
       rows.map((item) => (item.key === row.key ? next : item)),
@@ -201,35 +206,35 @@ export function ManageActions({
     setFeedback(undefined);
   }
 
-  function updateTodos(update: (items: ManageTodo[]) => ManageTodo[]) {
+  function updateActions(update: (items: ManageAction[]) => ManageAction[]) {
     queryClient.setQueriesData<ManageDetailResult>(
       { queryKey: ['manage', 'link', linkId, drafts.authRevision] },
       (current) =>
         current?.status === 'ready'
-          ? { status: 'ready', link: { ...current.link, todos: update(current.link.todos) } }
+          ? { status: 'ready', link: { ...current.link, actions: update(current.link.actions) } }
           : current,
     );
   }
 
-  async function handleComplete(todo: ManageTodo) {
+  async function handleComplete(action: ManageAction) {
     if (
       queryClient.isMutating({
         predicate: ({ options, state }) =>
-          options.mutationFn === requestCompleteTodo &&
-          (state.variables as ManageCompleteTodoRequest).todoId === todo.id,
+          options.mutationFn === requestCompleteAction &&
+          (state.variables as ManageCompleteActionRequest).actionId === action.id,
       })
     )
       return;
-    setCheckFailures((current) => current.filter((id) => id !== todo.id));
+    setCheckFailures((current) => current.filter((id) => id !== action.id));
     const result = await complete({
       linkId,
-      todoId: todo.id,
-      isCompleted: !todo.completedAt,
+      actionId: action.id,
+      isCompleted: !action.completedAt,
     }).catch(() => ({ status: 'failed' as const }));
     if (result.status === 'saved') {
-      updateTodos((items) =>
+      updateActions((items) =>
         items.map((item) =>
-          item.id === todo.id ? { ...item, completedAt: result.completedAt } : item,
+          item.id === action.id ? { ...item, completedAt: result.completedAt } : item,
         ),
       );
     } else if (result.status === 'not-found') {
@@ -237,7 +242,7 @@ export function ManageActions({
     } else if (result.status === 'signed-out') {
       onSignedOut();
     } else {
-      setCheckFailures((current) => [...current, todo.id]);
+      setCheckFailures((current) => [...current, action.id]);
     }
   }
 
@@ -247,12 +252,12 @@ export function ManageActions({
       !dirty ||
       queryClient.isMutating({
         predicate: ({ options, state }) =>
-          options.mutationFn === requestSaveTodos &&
-          (state.variables as ManageSaveTodosRequest).linkId === linkId,
+          options.mutationFn === requestSaveActions &&
+          (state.variables as ManageSaveActionsRequest).linkId === linkId,
       })
     )
       return;
-    const { steps, errors, blankKeys } = planTodoSave(draft, link.todos);
+    const { steps, errors, blankKeys } = planActionSave(draft, link.actions);
     const keptRows = rows.filter(({ key }) => !blankKeys.includes(key));
     if (blankKeys.length) {
       handleRowsChange(keptRows);
@@ -272,7 +277,7 @@ export function ManageActions({
     }
 
     onActivity('saving');
-    const result: ManageSaveTodosResult = await save({ linkId, steps }).catch(() => ({
+    const result: ManageSaveActionsResult = await save({ linkId, steps }).catch(() => ({
       status: 'failed',
       done: 0,
       created: [],
@@ -290,22 +295,22 @@ export function ManageActions({
     if (applied.length) {
       onDraftsChange((current) => {
         if (result.status === 'saved') return clearDraft(current, linkId, 'actions');
-        const currentDraft = current.links[linkId]?.todos;
+        const currentDraft = current.links[linkId]?.actions;
         if (!currentDraft) return current;
         const rebased = applied.reduce(
-          (draft, step) => rebaseTodoDraft(draft, step, result),
+          (draft, step) => rebaseActionDraft(draft, step, result),
           currentDraft,
         );
         return {
           ...current,
           links: {
             ...current.links,
-            [linkId]: { ...current.links[linkId], todos: rebased },
+            [linkId]: { ...current.links[linkId], actions: rebased },
           },
         };
       });
-      updateTodos((items) =>
-        applied.reduce((todos, step) => applySavedStep(todos, step, result.created), items),
+      updateActions((items) =>
+        applied.reduce((actions, step) => applySavedStep(actions, step, result.created), items),
       );
     }
     if (result.status === 'saved') {
@@ -322,7 +327,8 @@ export function ManageActions({
       setFeedback({ kind: 'failed' });
       return;
     }
-    const keyOf = (step: TodoStep) => (step.kind === 'create' ? step.draftId : String(step.todoId));
+    const keyOf = (step: ActionStep) =>
+      step.kind === 'create' ? step.draftId : String(step.actionId);
     const failedKey = keyOf(failed);
     const pastTime = result.status === 'past-time' && failed.kind !== 'delete';
     if (applied.length) {
@@ -366,33 +372,33 @@ export function ManageActions({
         {(rows.length > 0 || failedDelete) && (
           <ul className="manage-actions-list">
             {(failedDelete ? [...rows, failedDelete] : rows).map((row, index) => {
-              const todo = row.todoId === undefined ? undefined : todos.get(row.todoId);
-              const check = checks.find(({ todoId }) => row.todoId === todoId);
-              const completed = check?.isCompleted ?? Boolean(todo?.completedAt);
-              const repeating = !!todo?.repeatDays?.length;
+              const action = row.actionId === undefined ? undefined : actions.get(row.actionId);
+              const check = checks.find(({ actionId }) => row.actionId === actionId);
+              const completed = check?.isCompleted ?? Boolean(action?.completedAt);
+              const repeating = !!action?.repeatDays?.length;
               const expanded = openKeys.includes(row.key) || row === failedDelete;
               const failed = row.key === failedKey;
               const settled = feedback?.kind === 'partial' && feedback.savedKeys.includes(row.key);
               const error = errors.find(({ key }) => key === row.key);
               const failedNotice = failed && error?.message !== pastReminderError;
-              const reminderAt = todoReminderAt(row);
+              const reminderAt = actionReminderAt(row);
               const overdue =
                 expanded && !completed && !!reminderAt && Date.parse(reminderAt) <= now;
-              const schedule = formatTodoSchedule(
+              const schedule = formatActionSchedule(
                 {
-                  id: todo?.id ?? 0,
+                  id: action?.id ?? 0,
                   title: row.title,
                   reminderAt,
-                  repeatDays: todo?.repeatDays ?? null,
-                  repeatTime: todo?.repeatTime ?? null,
-                  repeatUntil: todo?.repeatUntil ?? null,
+                  repeatDays: action?.repeatDays ?? null,
+                  repeatTime: action?.repeatTime ?? null,
+                  repeatUntil: action?.repeatUntil ?? null,
                   completedAt: completed
-                    ? (todo?.completedAt ?? reminderAt ?? new Date(now).toISOString())
+                    ? (action?.completedAt ?? reminderAt ?? new Date(now).toISOString())
                     : null,
                 },
                 now,
               );
-              const checkLocked = expanded || !todo || !!check || saving;
+              const checkLocked = expanded || !action || !!check || saving;
               const checkbox = (
                 <button
                   type="button"
@@ -406,7 +412,7 @@ export function ManageActions({
                   disabled={readOnly}
                   data-manage-focus={index === 0 && !readOnly ? '' : undefined}
                   onClick={() => {
-                    if (todo && !checkLocked) void handleComplete(todo);
+                    if (action && !checkLocked) void handleComplete(action);
                   }}
                 >
                   {completed && <Check size={12} aria-hidden="true" />}
@@ -421,7 +427,7 @@ export function ManageActions({
                   data-action-key={row.key}
                   data-completed={completed}
                   data-expanded={expanded || undefined}
-                  data-failed={failed || checkFailures.includes(todo?.id ?? 0) || undefined}
+                  data-failed={failed || checkFailures.includes(action?.id ?? 0) || undefined}
                   data-settled={settled || undefined}
                 >
                   {expanded ? (
