@@ -417,7 +417,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
           folderName: null,
           folderEmoji: null,
           createdAt: '2026-12-01T00:00:00Z',
-          todoCounts: { open: 0 },
+          actionCounts: { open: 0 },
         },
       ],
     });

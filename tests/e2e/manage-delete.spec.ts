@@ -21,7 +21,7 @@ function savedLink(id: number, inFolder = true) {
     folderId: inFolder ? folder.id : null,
     folderName: inFolder ? folder.name : null,
     folderEmoji: inFolder ? folder.emoji : null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 

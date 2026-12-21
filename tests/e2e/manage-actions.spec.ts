@@ -63,9 +63,9 @@ async function start(
     folderId: null,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: actions.filter(({ completedAt }) => !completedAt).length },
+    actionCounts: { open: actions.filter(({ completedAt }) => !completedAt).length },
   };
-  const link = { ...saved, detail: { ...saved, isOwner, todos: actions } };
+  const link = { ...saved, detail: { ...saved, isOwner, actions: actions } };
   mockApi.indexDatasets.set('A', { links: [link], folders: [] });
   const auth = await context.newPage();
   await auth.goto(`${mockOrigin}/fixture/login?account=A`);
@@ -540,7 +540,7 @@ for (const status of [200, 500] as const) {
       gate.resolve(status === 200 ? undefined : status);
     }
     if (status === 200) {
-      await expect.poll(() => link.detail.todos[0]?.title).toBe('남길 제목');
+      await expect.poll(() => link.detail.actions[0]?.title).toBe('남길 제목');
     }
     await mate(page).click();
     if (status === 500) await expect(menuActions(page)).toContainText('저장 전');
@@ -709,7 +709,7 @@ test('replaces an action draft with an external change on reopening', async ({
   await titleInput(page).fill('초안');
   await mate(page).click();
   await expect(dialog(page)).toHaveCount(0);
-  link.detail.todos[0]!.title = '앱에서 바꾼 제목';
+  link.detail.actions[0]!.title = '앱에서 바꾼 제목';
   await mate(page).click();
   await expect(menuActions(page)).not.toContainText('저장 전');
   await openActions(page);

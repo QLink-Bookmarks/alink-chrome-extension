@@ -57,7 +57,7 @@ function savedLink(id: number, folderId: number | null = folder.id, createdAt = 
     folderId,
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -109,7 +109,7 @@ test('opens a single link menu on demand, shows summaries and resets navigation 
           isOwner: true,
           title: '파스타 레시피',
           memo: '가나다라마바사아자차카타파하하하\n둘째 줄',
-          todos: [
+          actions: [
             { id: 1, title: '재료 사기' },
             { id: 2, title: '완료', completedAt: link.createdAt },
           ],
@@ -387,7 +387,7 @@ test('shows read-only values and accessible disabled checkboxes without mutation
           title: '공유 링크',
           isOwner: false,
           memo: '읽기 전용 메모',
-          todos: [
+          actions: [
             { id: 1, title: '장보기', reminderAt: new Date('2020-12-07T10:30:00').toISOString() },
             { id: 2, title: '완료된 액션', completedAt: link.createdAt },
             {
@@ -492,7 +492,7 @@ test('keeps long action content inside the bubble across mate sizes, edges and t
         detail: {
           ...link,
           isOwner: false,
-          todos: Array.from({ length: 20 }, (_, index) => ({
+          actions: Array.from({ length: 20 }, (_, index) => ({
             id: index + 1,
             title: `액션 ${index + 1}`,
           })),

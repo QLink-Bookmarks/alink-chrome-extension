@@ -17,7 +17,7 @@ function indexedLink(id: number, folderId: number | null = null) {
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
     createdAt,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -100,7 +100,7 @@ test('patches only changed fields and reads current server detail for a title PU
     faviconUrl: null,
     isVideo: true,
     sourceType: 'INPUT',
-    todos: [],
+    actions: [],
   };
   mockApi.indexDatasets.set('A', { links: [{ ...link, detail }], folders: [folder] });
   const auth = await signIn(context, extensionId);

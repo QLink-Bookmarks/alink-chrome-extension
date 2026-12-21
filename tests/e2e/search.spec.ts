@@ -39,7 +39,7 @@ function storedLink(id: number, url: string, folderId: number | null = null) {
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
     createdAt: '2026-12-01T00:00:00Z',
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 

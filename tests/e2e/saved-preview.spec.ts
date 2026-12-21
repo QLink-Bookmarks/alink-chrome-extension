@@ -65,11 +65,17 @@ function withDetail(
 ) {
   const base = {
     ...savedLink(id, id === 1 ? null : folder.id),
-    todoCounts: { open: actions.filter((action) => !action.completedAt).length },
+    actionCounts: { open: actions.filter((action) => !action.completedAt).length },
   };
   return {
     ...base,
-    detail: { ...base, title: id === 1 ? savedTitle : `Link ${id}`, todos: actions, memo, isOwner },
+    detail: {
+      ...base,
+      title: id === 1 ? savedTitle : `Link ${id}`,
+      actions: actions,
+      memo,
+      isOwner,
+    },
   };
 }
 
@@ -318,7 +324,7 @@ test('shows all completed actions and the two memo styles, then hides empty sect
   await expect(memo).toHaveText('짧은 메모');
 
   link.detail.memo = null;
-  link.detail.todos = [];
+  link.detail.actions = [];
   await page.reload();
   await expect.poll(() => details(mockApi).length).toBe(3);
   await expect(preview(page)).toHaveAttribute('data-shape', 'line');
@@ -466,7 +472,7 @@ test('restores a failed check, holds the schedule height, and removes a remotely
 
   mockApi.manageBehavior.beforeResponse = undefined;
   const removed = preview(page).getByRole('checkbox', { name: '남은 액션' });
-  link.detail.todos = link.detail.todos.filter(({ id }) => id !== 2);
+  link.detail.actions = link.detail.actions.filter(({ id }) => id !== 2);
   await removed.click();
   await expect(removed).toHaveCount(0);
   await expect(checks(page)).toHaveCount(1);
@@ -999,9 +1005,9 @@ function savedLink(id: number, folderId: number | null = null, title?: string) {
     folderId,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
-  return title ? { ...link, detail: { ...link, title, todos: [] } } : link;
+  return title ? { ...link, detail: { ...link, title, actions: [] } } : link;
 }
 
 test('updates the one-line options and accessible name in both open tabs without a detail request', async ({

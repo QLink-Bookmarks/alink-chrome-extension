@@ -32,7 +32,7 @@ const detail = {
   folderEmoji: '📂',
   createdAt: '2026-01-01T00:00:00Z',
   isOwner: true,
-  todos: [],
+  actions: [],
   isPublic: true,
 };
 
@@ -109,7 +109,7 @@ it('projects member detail and its actions to the management fields', async () =
   mocks.request.mockResolvedValue({
     ...detail,
     isOwner: false,
-    todos: [{ ...action, ownerId: 42 }],
+    actions: [{ ...action, ownerId: 42 }],
   });
   expect(await getManageLink(7)).toEqual({
     id: 7,

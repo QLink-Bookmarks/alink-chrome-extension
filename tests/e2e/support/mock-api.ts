@@ -39,7 +39,7 @@ function cookie(res: ServerResponse, value: string, maxAge = 1_200) {
 }
 
 type MockAction = Partial<ManageAction>;
-type MockLinkDetail = Omit<LinkDetail, 'todos' | 'title'> &
+type MockLinkDetail = Omit<LinkDetail, 'actions' | 'title'> &
   Partial<Pick<ManageLink, 'title' | 'memo'>> & {
     summary?: string | null;
     tags?: string[];
@@ -47,7 +47,7 @@ type MockLinkDetail = Omit<LinkDetail, 'todos' | 'title'> &
     faviconUrl?: string | null;
     isVideo?: boolean;
     sourceType?: string;
-    todos: MockAction[];
+    actions: MockAction[];
   };
 type MockLink = Omit<ListedLink, 'title'> & { detail?: MockLinkDetail; publicOnly?: boolean };
 
@@ -67,7 +67,7 @@ function mockLinkDetail(link: MockLink): MockLinkDetail & { title: string } {
     isVideo: false,
     sourceType: 'INPUT',
     isOwner: true,
-    todos: [],
+    actions: [],
     ...link.detail,
     title: link.detail?.title ?? `Link ${link.id}`,
   };
@@ -146,7 +146,7 @@ interface MockSaveBody extends Record<string, unknown> {
   title: string;
   folderId: number | null;
   memo: string | null;
-  todos: { title: string }[] | null;
+  actions: { title: string }[] | null;
 }
 
 export async function startMockApi() {
@@ -197,7 +197,7 @@ export async function startMockApi() {
 
   function nextActionId(dataset: IndexDataset) {
     for (const { detail } of dataset.links) {
-      for (const { id } of detail?.todos ?? []) lastActionId = Math.max(lastActionId, id ?? 0);
+      for (const { id } of detail?.actions ?? []) lastActionId = Math.max(lastActionId, id ?? 0);
     }
     return ++lastActionId;
   }
@@ -519,7 +519,7 @@ export async function startMockApi() {
       if (!body) return succeed(providerModels.get(viewer) ?? []);
 
       const dataset = indexDatasets.get(viewer) ?? { links: [], folders: [] };
-      const { url: savedUrl, folderId, todos: actions } = body;
+      const { url: savedUrl, folderId, actions: actions } = body;
       const folder = dataset.folders.find(({ id }) => id === folderId);
       const id = dataset.links.reduce((latest, { id }) => Math.max(latest, id), 0) + 1;
       const link = {
@@ -529,7 +529,7 @@ export async function startMockApi() {
         folderName: folder?.name ?? null,
         folderEmoji: folder?.emoji ?? null,
         createdAt: new Date().toISOString(),
-        todoCounts: { open: actions?.length ?? 0 },
+        actionCounts: { open: actions?.length ?? 0 },
       };
       dataset.links.unshift({
         ...link,
@@ -537,7 +537,7 @@ export async function startMockApi() {
           ...mockLinkDetail(link),
           title: body.title,
           memo: body.memo,
-          todos:
+          actions:
             actions?.map(({ title }) => ({
               id: nextActionId(dataset),
               title,
@@ -607,7 +607,7 @@ export async function startMockApi() {
       const link =
         req.method === 'POST'
           ? dataset.links.find(({ id }) => id === manageBody?.linkId)
-          : dataset.links.find(({ detail }) => detail?.todos.some(({ id }) => id === actionId));
+          : dataset.links.find(({ detail }) => detail?.actions.some(({ id }) => id === actionId));
       if (!link) {
         if (req.method === 'DELETE') return succeed(null);
         return fail(404, req.method === 'POST' ? 'TODO_404_0002' : 'TODO_404_0003');
@@ -618,9 +618,9 @@ export async function startMockApi() {
       }
       let data: object | null = null;
       if (req.method === 'DELETE') {
-        detail.todos = detail.todos.filter(({ id }) => id !== actionId);
+        detail.actions = detail.actions.filter(({ id }) => id !== actionId);
       } else if (actionPath?.[2]) {
-        const action = detail.todos.find(({ id }) => id === actionId)!;
+        const action = detail.actions.find(({ id }) => id === actionId)!;
         action.completedAt = manageBody?.isCompleted ? new Date().toISOString() : null;
         data = { completeAt: action.completedAt };
       } else {
@@ -633,18 +633,20 @@ export async function startMockApi() {
         };
         if (req.method === 'POST') {
           const id = nextActionId(dataset);
-          detail.todos.push({ id, completedAt: null, ...action });
+          detail.actions.push({ id, completedAt: null, ...action });
           data = { id };
         } else {
           Object.assign(
-            detail.todos.find(({ id }) => id === actionId)!,
+            detail.actions.find(({ id }) => id === actionId)!,
             action,
           );
           data = action;
         }
       }
       link.detail = detail;
-      link.todoCounts.open = detail.todos.filter(({ completedAt }) => completedAt == null).length;
+      link.actionCounts.open = detail.actions.filter(
+        ({ completedAt }) => completedAt == null,
+      ).length;
       return succeed(data, req.method === 'POST' ? 201 : 200);
     }
 
@@ -711,7 +713,7 @@ export async function startMockApi() {
         if (path === '/api/links')
           return scroll(
             dataset.links.map((link) => {
-              const { id, url, folderId, folderName, folderEmoji, createdAt, todoCounts } = link;
+              const { id, url, folderId, folderName, folderEmoji, createdAt, actionCounts } = link;
               return {
                 id,
                 url,
@@ -720,7 +722,7 @@ export async function startMockApi() {
                 folderName,
                 folderEmoji,
                 createdAt,
-                todoCounts,
+                actionCounts,
               };
             }),
           );

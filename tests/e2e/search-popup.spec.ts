@@ -134,14 +134,14 @@ test('shows the search opener in the capsule and returns to the same management 
     folderId: null,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
   const indexReady = Promise.withResolvers<void>();
   mockApi.indexBehavior.beforeResponse = (url) =>
     url.pathname === '/api/links' ? indexReady.promise : Promise.resolve();
   mockApi.indexDatasets.set('A', {
     folders: [],
-    links: [{ ...link, detail: { ...link, isOwner: true, title: '저장한 링크', todos: [] } }],
+    links: [{ ...link, detail: { ...link, isOwner: true, title: '저장한 링크', actions: [] } }],
   });
   await signIn(context, extensionId);
   await page.goto(fixture);

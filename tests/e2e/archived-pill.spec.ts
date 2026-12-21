@@ -319,7 +319,7 @@ for (const entry of ['cursor-link', 'menu-link', 'confirmation'] as const) {
             folderId: null,
             folderName: null,
             folderEmoji: null,
-            todoCounts: { open: 0 },
+            actionCounts: { open: 0 },
           },
         ],
       });
@@ -552,7 +552,7 @@ test('keeps the pill absent when a fresh submission check finds a saved page', a
         folderId: null,
         folderName: null,
         folderEmoji: null,
-        todoCounts: { open: 0 },
+        actionCounts: { open: 0 },
       },
     ],
   });

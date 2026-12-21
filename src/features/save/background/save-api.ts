@@ -173,13 +173,13 @@ export async function createSavedLink(request: SaveLinkRequest): Promise<{ id: n
         ...body,
         userProviderId,
         modelId,
-        generateTodo: request.generateAction ?? false,
-        todos: actions.length ? actions : null,
+        generateAction: request.generateAction ?? false,
+        actions: actions.length ? actions : null,
       },
     });
   }
   return apiRequest('/api/links', {
     method: 'POST',
-    body: { ...body, todos: actions, tags: [], sourceType: 'INPUT' },
+    body: { ...body, actions, tags: [], sourceType: 'INPUT' },
   });
 }

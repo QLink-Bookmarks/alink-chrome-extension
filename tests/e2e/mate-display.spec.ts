@@ -114,7 +114,7 @@ function savedLink(url: string, id: number) {
     folderId: null,
     folderName: null,
     folderEmoji: null,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 

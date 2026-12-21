@@ -12,7 +12,7 @@ type LinkWriteFields = Pick<ManageLink, 'url' | 'title' | 'folderId' | 'memo'> &
   sourceType: string;
 };
 
-type LinkDetail = Omit<ManageLink, 'actions'> & LinkWriteFields & { todos: ManageLink['actions'] };
+type LinkDetail = ManageLink & LinkWriteFields;
 type LinkPatch = { folderId: number | null } | { memo: string };
 type LinkChanges = { title: string; folderId?: number | null };
 
@@ -32,18 +32,8 @@ async function getMemberLink(linkId: number): Promise<LinkDetail> {
 }
 
 export async function getManageLink(linkId: number): Promise<ManageLink> {
-  const {
-    id,
-    url,
-    title,
-    memo,
-    folderId,
-    folderName,
-    folderEmoji,
-    createdAt,
-    isOwner,
-    todos: actions,
-  } = await getMemberLink(linkId);
+  const { id, url, title, memo, folderId, folderName, folderEmoji, createdAt, isOwner, actions } =
+    await getMemberLink(linkId);
   return {
     id,
     url,

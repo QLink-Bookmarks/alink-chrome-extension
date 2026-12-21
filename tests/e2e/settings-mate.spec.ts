@@ -341,14 +341,14 @@ test('updates saved previews in every tab and honors folder modes and legacy val
     folderEmoji: '🍳',
     createdAt: date,
     title: '저장한 링크',
-    todoCounts: { open: 1 },
+    actionCounts: { open: 1 },
   };
   mockApi.indexDatasets.set('A', {
     folders: [{ id: 2, name: '레시피', emoji: '🍳', isShared: false }],
     links: [
       {
         ...link,
-        detail: { ...link, memo: '저장한 메모', todos: [{ id: 1, title: '저장한 액션' }] },
+        detail: { ...link, memo: '저장한 메모', actions: [{ id: 1, title: '저장한 액션' }] },
       },
     ],
   });

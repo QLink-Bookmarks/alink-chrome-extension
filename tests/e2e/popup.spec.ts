@@ -42,7 +42,7 @@ function savedLink(id: number, folderId: number | null = folder.id) {
     folderId,
     folderName: folderId === null ? null : folder.name,
     folderEmoji: folderId === null ? null : folder.emoji,
-    todoCounts: { open: 0 },
+    actionCounts: { open: 0 },
   };
 }
 
@@ -549,7 +549,7 @@ test('shares a newly created folder across the same bubble, a second tab and the
   const link = { ...savedLink(1), url: pageUrl };
   mockApi.indexDatasets.set('A', {
     folders: [folder],
-    links: [{ ...link, detail: { ...link, title: '저장한 링크', isOwner: true, todos: [] } }],
+    links: [{ ...link, detail: { ...link, title: '저장한 링크', isOwner: true, actions: [] } }],
   });
   await signIn(context, extensionId);
   await page.goto(pageUrl);
@@ -687,10 +687,10 @@ test('applies the live action default to both save forms and submits a form over
   await expect(dialog(other)).toHaveCount(0);
   expect(mockApi.saveRequests.filter(({ path }) => path === '/api/links/ai')).toEqual([
     expect.objectContaining({
-      body: expect.objectContaining({ url: fixture, generateTodo: false }),
+      body: expect.objectContaining({ url: fixture, generateAction: false }),
     }),
     expect.objectContaining({
-      body: expect.objectContaining({ url: otherUrl, generateTodo: true }),
+      body: expect.objectContaining({ url: otherUrl, generateAction: true }),
     }),
   ]);
 });
@@ -716,7 +716,7 @@ test('opens the saved link picker and shared management screens in the popup', a
           isOwner: true,
           title: '파스타 레시피',
           memo: '다음에 만들어 보기',
-          todos: Array.from({ length: 20 }, (_, index) => ({
+          actions: Array.from({ length: 20 }, (_, index) => ({
             id: index + 1,
             title: `액션 ${index + 1}`,
           })),
@@ -872,7 +872,7 @@ test('retains management drafts within a popup and discards them on reopen', asy
   const link = savedLink(1);
   const originalMemo = '저장된 메모';
   mockApi.indexDatasets.set('A', {
-    links: [{ ...link, detail: { ...link, isOwner: true, memo: originalMemo, todos: [] } }],
+    links: [{ ...link, detail: { ...link, isOwner: true, memo: originalMemo, actions: [] } }],
     folders: [folder],
   });
   await signIn(context, extensionId);

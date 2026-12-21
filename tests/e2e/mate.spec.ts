@@ -128,7 +128,7 @@ savedLookTest(
         folderId,
         folderName: null,
         folderEmoji: null,
-        todoCounts: { open: 0 },
+        actionCounts: { open: 0 },
       })),
     });
     try {
