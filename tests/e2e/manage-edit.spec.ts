@@ -343,7 +343,7 @@ test('saves only a trimmed title with GET then PUT using the latest complete det
   await expect(saveButton(page)).toBeDisabled();
   expect(
     mockApi.manageRequests.filter(({ path }) => path === linkPath).map(({ method }) => method),
-  ).toEqual(['GET', 'GET', 'PUT']);
+  ).toEqual(['GET', 'GET', 'PUT', 'GET']);
   expect(linkWrites(mockApi).map(({ body }) => body)).toEqual([
     {
       url,

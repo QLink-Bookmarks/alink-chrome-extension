@@ -77,9 +77,9 @@ function refreshIndex(linkId: number): void {
 }
 
 export function registerManageMessages(): void {
-  registerMessageHandler(manageLinks, async ({ url }): Promise<ManageLinksResult> => {
+  registerMessageHandler(manageLinks, async ({ url }, sender): Promise<ManageLinksResult> => {
     if (typeof url !== 'string') return { status: 'unknown' };
-    return listSavedLinks(url);
+    return listSavedLinks(url, sender?.documentId);
   });
 
   registerMessageHandler(manageDetail, async ({ linkId }): Promise<ManageDetailResult> => {
@@ -106,34 +106,37 @@ export function registerManageMessages(): void {
     }
   });
 
-  registerMessageHandler(manageUpdateLink, async (input): Promise<ManageUpdateLinkResult> => {
-    if (!isUpdateLinkRequest(input)) return { status: 'failed' };
-    const { linkId, folderId, title, memo } = input;
-    try {
-      const saved =
-        title !== undefined
-          ? await putManageLinkTitle(linkId, title, folderId)
-          : await patchManageLink(
-              linkId,
-              memo !== undefined ? { memo } : { folderId: folderId ?? null },
-            );
-      if (folderId !== undefined) refreshIndex(linkId);
-      return { status: 'saved', ...saved };
-    } catch (error) {
-      const status = getManageErrorStatus(error);
-      if (status === 'not-found') refreshIndex(linkId);
-      return { status };
-    }
-  });
+  registerMessageHandler(
+    manageUpdateLink,
+    async (input, sender): Promise<ManageUpdateLinkResult> => {
+      if (!isUpdateLinkRequest(input)) return { status: 'failed' };
+      const { linkId, folderId, title, memo } = input;
+      try {
+        const saved =
+          title !== undefined
+            ? await putManageLinkTitle(linkId, title, folderId)
+            : await patchManageLink(
+                linkId,
+                memo !== undefined ? { memo } : { folderId: folderId ?? null },
+              );
+        await refreshLink(linkId, memo === undefined ? 'both' : 'detail', sender?.documentId);
+        return { status: 'saved', ...saved };
+      } catch (error) {
+        const status = getManageErrorStatus(error);
+        if (status === 'not-found') refreshIndex(linkId);
+        return { status };
+      }
+    },
+  );
 
   registerMessageHandler(
     manageCompleteAction,
-    async ({ linkId, actionId, isCompleted }): Promise<ManageCompleteActionResult> => {
+    async ({ linkId, actionId, isCompleted }, sender): Promise<ManageCompleteActionResult> => {
       if (!isId(linkId) || !isId(actionId) || typeof isCompleted !== 'boolean')
         return { status: 'failed' };
       try {
         const completedAt = await setActionCompleted(actionId, isCompleted);
-        refreshIndex(linkId);
+        await refreshLink(linkId, 'both', sender?.documentId);
         return { status: 'saved', completedAt };
       } catch (error) {
         const status = getManageErrorStatus(error);
@@ -145,7 +148,7 @@ export function registerManageMessages(): void {
 
   registerMessageHandler(
     manageSaveActions,
-    async ({ linkId, steps }): Promise<ManageSaveActionsResult> => {
+    async ({ linkId, steps }, sender): Promise<ManageSaveActionsResult> => {
       if (
         !isId(linkId) ||
         !Array.isArray(steps) ||
@@ -155,7 +158,8 @@ export function registerManageMessages(): void {
       )
         return { status: 'failed', done: 0, created: [] };
       const result = await runActionSteps(linkId, steps);
-      if (result.done > 0 || result.status === 'not-found') refreshIndex(linkId);
+      if (result.done > 0) await refreshLink(linkId, 'both', sender?.documentId);
+      else if (result.status === 'not-found') refreshIndex(linkId);
       return result;
     },
   );
@@ -164,7 +168,7 @@ export function registerManageMessages(): void {
     if (!isId(linkId)) return { status: 'failed' };
     try {
       await deleteManageLink(linkId);
-      refreshIndex(linkId);
+      await refreshLink(linkId);
       return { status: 'deleted' };
     } catch (error) {
       const status = getManageErrorStatus(error);

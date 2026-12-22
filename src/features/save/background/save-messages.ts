@@ -5,7 +5,7 @@ import {
   getAuthView,
 } from '@/features/auth/background/auth-session';
 import { registerMessageHandler } from '@/features/auth/background/router';
-import { refreshLink } from '@/features/url-index/background/url-index';
+import { refreshSavedLink } from '@/features/url-index/background/url-index';
 import { ApiHttpError, AuthRequiredError } from '@/lib/api/api-error';
 import { isHttpUrl } from '@/lib/url/normalize-url';
 import { linkDetailUrl } from '@/lib/web-origin';
@@ -112,7 +112,7 @@ export function registerSaveMessages(): void {
     if (!isSaveLinkRequest(input)) return { status: 'failed' };
     try {
       const { id } = await createSavedLink(input);
-      void refreshLink(id).catch(() => undefined);
+      await refreshSavedLink(id, input.url).catch(() => undefined);
       return { status: 'saved', folderId: input.folderId, linkId: id };
     } catch (error) {
       return { status: error instanceof AuthRequiredError ? 'signed-out' : 'failed' };

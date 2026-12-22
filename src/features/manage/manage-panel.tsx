@@ -117,11 +117,11 @@ export function ManagePanel({
   const leaf = screen && screen !== 'picker' && screen !== 'menu';
   const linkId = route && 'linkId' in route ? route.linkId : null;
   const indexed = links?.find((entry) => entry.linkId === linkId);
-  const detail = useManageLinkQuery(linkId, linkId !== null, authRevision, openCount);
+  const detail = useManageLinkQuery(linkId, linkId !== null, authRevision, openCount, indexed);
   const link = detail.data?.status === 'ready' ? detail.data.link : undefined;
   const missing = detail.data?.status === 'not-found';
   const signedOut = detail.data?.status === 'signed-out';
-  const loading = linkId !== null && (detail.isPending || detail.isFetching);
+  const loading = linkId !== null && (detail.isPending || (detail.isFetching && !link));
   const failed = !loading && (detail.isError || detail.data?.status === 'failed');
   const readOnly = link?.isOwner === false;
   const leafReady = !!(leaf && link);

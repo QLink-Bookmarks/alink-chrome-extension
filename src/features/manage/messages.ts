@@ -1,4 +1,5 @@
 import type { SaveFolder } from '@/features/save/messages';
+import type { LinkDetailChange } from '@/features/url-index/messages';
 
 export const manageLinks = 'manage/links';
 export const manageDetail = 'manage/detail';
@@ -15,6 +16,7 @@ export interface ManageLinkEntry {
   emoji: string | null;
   isShared: boolean;
   savedAt: string;
+  detailChange?: LinkDetailChange;
 }
 
 export interface ManageAction {
