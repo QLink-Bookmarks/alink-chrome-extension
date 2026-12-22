@@ -88,9 +88,14 @@ for (const source of ['bubble', 'popup'] as const) {
     await background.evaluate((values) => chrome.storage.sync.set(values), settings);
     await signIn(context, extensionId);
     const other = await context.newPage();
-    for (const tab of [page, other]) {
+    const previewOnly = await context.newPage();
+    for (const [tab, suffix] of [
+      [page, ''],
+      [other, '#other'],
+      [previewOnly, '#preview'],
+    ] as const) {
       await tab.emulateMedia({ reducedMotion: 'reduce' });
-      await tab.goto(tab === page ? url : `${url}#other`);
+      await tab.goto(`${url}${suffix}`);
       await expectPreviewText(tab, '처음 제목', '처음 메모', '처음 액션');
     }
     await openBubble(other);
@@ -128,6 +133,7 @@ for (const source of ['bubble', 'popup'] as const) {
     await reopened.close();
     await expect(heading(other)).toHaveText('바꾼 제목');
     await expect(heading(observerPopup)).toHaveText('바꾼 제목');
+    await expectPreviewText(previewOnly, '바꾼 제목', '처음 메모', '처음 액션');
 
     await panel(actor)
       .getByRole('button', { name: /^폴더,/ })
@@ -138,6 +144,7 @@ for (const source of ['bubble', 'popup'] as const) {
     await expect(info(other)).toContainText('새 폴더');
     await expect(info(observerPopup)).toContainText('새 폴더');
     await expect(title).toHaveValue('바꾼 제목');
+    await expect(preview(previewOnly).locator('.saved-preview-name')).toHaveText('새 폴더');
     await exact(actor, '뒤로').click();
 
     await memo(actor).click();
@@ -145,6 +152,7 @@ for (const source of ['bubble', 'popup'] as const) {
     await exact(actor, '저장').click();
     await expect(memo(other)).toContainText('바꾼 메모');
     await expect(memo(observerPopup)).toContainText('바꾼 메모');
+    await expectPreviewText(previewOnly, '바꾼 제목', '바꾼 메모', '처음 액션');
     await exact(actor, '뒤로').click();
 
     for (const tab of [other, observerPopup, actor]) await actions(tab).click();
@@ -156,6 +164,8 @@ for (const source of ['bubble', 'popup'] as const) {
       await expect(action).toBeVisible();
       await expect(action).not.toBeChecked();
     }
+    await expectPreviewText(previewOnly, '바꾼 제목', '바꾼 메모', '바꾼 액션');
+    await expect(dialog(previewOnly)).toHaveCount(0);
     await observerPopup.close();
     await openBubble(other);
     await expect(dialog(other)).toHaveCount(0);
