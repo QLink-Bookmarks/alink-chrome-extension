@@ -123,9 +123,7 @@ test('patches only changed fields and reads current server detail for a title PU
     folderId: null,
     memo: null,
   });
-  expect(
-    mockApi.manageRequests.slice(0, 4).map(({ method, path, body }) => [method, path, body]),
-  ).toEqual([
+  expect(mockApi.manageRequests.map(({ method, path, body }) => [method, path, body])).toEqual([
     ['GET', '/api/links/1', undefined],
     [
       'PUT',
@@ -143,8 +141,10 @@ test('patches only changed fields and reads current server detail for a title PU
         sourceType: 'INPUT',
       },
     ],
+    ['GET', '/api/links/1', undefined],
     ['PATCH', '/api/links/1', { memo: '' }],
     ['PATCH', '/api/links/1', { folderId: 0 }],
+    ['GET', '/api/links/1', undefined],
   ]);
   await expect
     .poll(() => send(auth, { type: 'manage/links', url: savedUrl }))

@@ -33,7 +33,7 @@ vi.mock('@/features/url-index/background/url-index', () => ({
 
 function send(type: string, body: Record<string, unknown> = {}): Promise<unknown> {
   const handler = mocks.register.mock.calls.find(([registered]) => registered === type)?.[1];
-  return handler({ type, ...body });
+  return handler({ type, ...body }, { documentId: 'editor' });
 }
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ it('forwards the local link list without sending a server request', async () => 
   mocks.list.mockResolvedValueOnce({ status: 'unknown' });
   const url = 'https://example.com/story';
   expect(await send(manageLinks, { url })).toEqual({ status: 'unknown' });
-  expect(mocks.list).toHaveBeenCalledExactlyOnceWith(url);
+  expect(mocks.list).toHaveBeenCalledExactlyOnceWith(url, 'editor');
   expect(mocks.api).not.toHaveBeenCalled();
 });
 
@@ -146,14 +146,14 @@ it('fetches own folders through the save folder reader', async () => {
   expect(mocks.folders).toHaveBeenCalledExactlyOnceWith('viewer');
 });
 
-it('refreshes after a folder change, completion, any saved action step, or deletion', async () => {
+it('refreshes after link edits, completion, any saved action step, or deletion', async () => {
   mocks.api.mockResolvedValue({ folderId: null, memo: null, completeAt: null });
   expect(await send(manageUpdateLink, { linkId: 7, memo: '' })).toEqual({
     status: 'saved',
     folderId: null,
     memo: null,
   });
-  expect(mocks.refresh).not.toHaveBeenCalled();
+  expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(7, 'detail', 'editor');
   expect(await send(manageUpdateLink, { linkId: 7, folderId: null })).toEqual({
     status: 'saved',
     folderId: null,
@@ -171,5 +171,11 @@ it('refreshes after a folder change, completion, any saved action step, or delet
     failedStep: 1,
   });
   expect(await send(manageDeleteLink, { linkId: 10 })).toEqual({ status: 'deleted' });
-  expect(mocks.refresh.mock.calls).toEqual([[7], [8], [9], [10]]);
+  expect(mocks.refresh.mock.calls).toEqual([
+    [7, 'detail', 'editor'],
+    [7, 'both', 'editor'],
+    [8, 'both', 'editor'],
+    [9, 'both', 'editor'],
+    [10],
+  ]);
 });

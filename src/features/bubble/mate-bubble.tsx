@@ -509,7 +509,9 @@ function MateBubble({ root, mate, connect, getPage, subscribeToPage }: MateBubbl
       before.status === 'saved' &&
       after.status === 'saved' &&
       before.primary.linkId === after.primary.linkId &&
-      (before.primary.title !== after.primary.title ||
+      ((!after.detailChange?.local &&
+        before.detailChange?.revision !== after.detailChange?.revision) ||
+        before.primary.title !== after.primary.title ||
         before.primary.folderId !== after.primary.folderId ||
         before.openActions !== after.openActions);
     if (previewLinkId !== null && (changed || (wasEnabled === false && previewSections))) {

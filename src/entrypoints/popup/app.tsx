@@ -145,7 +145,7 @@ async function checkMate(
 
 async function lookupPage(url: string): Promise<UrlIndexResult> {
   const result: UrlIndexResult | undefined = await browser.runtime
-    .sendMessage({ type: urlIndexLookup, url })
+    .sendMessage({ type: urlIndexLookup, url, waitForSave: true })
     .catch(() => undefined);
   return result ?? { status: 'unknown' };
 }

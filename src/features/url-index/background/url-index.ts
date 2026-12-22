@@ -8,7 +8,12 @@ import { broadcast } from '@/features/auth/background/broadcast';
 import { registerMessageHandler } from '@/features/auth/background/router';
 import { registerUserDataCleaner } from '@/features/auth/background/user-data-cleaners';
 import type { ManageLinksResult } from '@/features/manage/messages';
-import { urlIndexChanged, urlIndexLookup, type UrlIndexResult } from '../messages';
+import {
+  urlIndexChanged,
+  urlIndexLookup,
+  type LinkDetailChange,
+  type UrlIndexResult,
+} from '../messages';
 import { buildIndex, getIndexVersion, updateLink } from './index-api';
 import { indexKey, listLinks, lookupKey, type UrlIndex } from './index-data';
 
@@ -37,6 +42,8 @@ interface AccountIndex {
   controller: AbortController;
   loaded: Promise<void>;
   queue: Promise<void>;
+  detailRevisions: Map<number, { revision: string; documentId?: string }>;
+  pendingSaves: Map<string, Promise<void>>;
   syncing?: Promise<void>;
   index?: UrlIndex;
   record?: BuildRecord;
@@ -95,6 +102,8 @@ async function getAccount(readAuthState = getAuthState): Promise<AccountIndex | 
       controller: new AbortController(),
       loaded: Promise.resolve(),
       queue: Promise.resolve(),
+      detailRevisions: new Map(),
+      pendingSaves: new Map(),
     };
     active = account;
     account.loaded = loadAccount(account);
@@ -201,40 +210,96 @@ async function checkForRefresh(): Promise<void> {
   if (account) syncIfDue(account);
 }
 
-async function lookup(url: string): Promise<UrlIndexResult> {
-  const account = await getAccount();
-  if (!account || account.controller.signal.aborted) return { status: 'unknown' };
-  syncIfDue(account);
-  return lookupKey(account.index, indexKey(url));
+function getDetailChange(
+  account: AccountIndex,
+  linkId: number,
+  documentId: string | undefined,
+): LinkDetailChange | undefined {
+  const change = account.detailRevisions.get(linkId);
+  if (!change) return;
+  return change.documentId && change.documentId === documentId
+    ? { revision: change.revision, local: true }
+    : { revision: change.revision };
 }
 
-export async function listSavedLinks(url: string): Promise<ManageLinksResult> {
+async function lookup(
+  url: string,
+  waitForSave: boolean,
+  documentId?: string,
+): Promise<UrlIndexResult> {
+  const account = await getAccount();
+  if (!account) return { status: 'unknown' };
+  const key = indexKey(url);
+  const pendingSave = waitForSave && key ? account.pendingSaves.get(key) : undefined;
+  if (pendingSave) await pendingSave;
+  if (account.controller.signal.aborted) return { status: 'unknown' };
+  syncIfDue(account);
+  const result = lookupKey(account.index, key);
+  if (result.status !== 'saved') return result;
+  const detailChange = getDetailChange(account, result.primary.linkId, documentId);
+  return detailChange ? { ...result, detailChange } : result;
+}
+
+export async function listSavedLinks(url: string, documentId?: string): Promise<ManageLinksResult> {
   const account = await getAccount(whenAuthSettled);
   if (!account?.index || account.controller.signal.aborted) return { status: 'unknown' };
-  return { status: 'ready', links: listLinks(account.index, indexKey(url)) };
+  const links = listLinks(account.index, indexKey(url)).map((link) => {
+    const detailChange = getDetailChange(account, link.linkId, documentId);
+    return detailChange ? { ...link, detailChange } : link;
+  });
+  return { status: 'ready', links };
 }
 
-export async function refreshLink(linkId: number): Promise<void> {
-  const account = await getAccount();
-  if (!account) return;
+function queueLinkRefresh(
+  account: AccountIndex,
+  linkId: number,
+  refresh: 'index' | 'detail' | 'both',
+  documentId?: string,
+): Promise<void> {
   if (!account.index) syncIfDue(account);
   const { signal } = account.controller;
   const pending = account.queue.then(async () => {
     if (signal.aborted || !account.index) return;
-    const index = await updateLink(account.index, linkId, signal);
-    await writeIndexData(account, { [indexKeyName]: index });
-    signal.throwIfAborted();
-    account.index = index;
+    if (refresh !== 'detail') {
+      const index = await updateLink(account.index, linkId, signal);
+      await writeIndexData(account, { [indexKeyName]: index });
+      signal.throwIfAborted();
+      account.index = index;
+    }
+    if (refresh !== 'index') {
+      account.detailRevisions.set(linkId, { revision: crypto.randomUUID(), documentId });
+    }
     void broadcast({ type: urlIndexChanged });
   });
   account.queue = pending.catch(() => undefined);
-  await account.queue;
+  return account.queue;
+}
+
+export async function refreshLink(
+  linkId: number,
+  refresh: 'index' | 'detail' | 'both' = 'index',
+  documentId?: string,
+): Promise<void> {
+  const account = await getAccount();
+  if (account) await queueLinkRefresh(account, linkId, refresh, documentId);
+}
+
+export async function refreshSavedLink(linkId: number, url: string): Promise<void> {
+  const account = await getAccount();
+  if (!account) return;
+  const pending = queueLinkRefresh(account, linkId, 'index');
+  const key = indexKey(url);
+  if (!key) return;
+  account.pendingSaves.set(key, pending);
+  void pending.then(() => {
+    if (account.pendingSaves.get(key) === pending) account.pendingSaves.delete(key);
+  });
 }
 
 export function registerUrlIndex(): void {
   registerUserDataCleaner(indexKeyName, clearIndex);
-  registerMessageHandler(urlIndexLookup, ({ url }) => {
-    if (typeof url === 'string') return lookup(url);
+  registerMessageHandler(urlIndexLookup, ({ url, waitForSave }, sender) => {
+    if (typeof url === 'string') return lookup(url, waitForSave === true, sender?.documentId);
     return Promise.resolve({ status: 'not-saved' } satisfies UrlIndexResult);
   });
   onAuthChange((next) => {

@@ -23,7 +23,7 @@ vi.mock('@/features/auth/background/auth-session', () => ({
   assertAuthSession: mocks.assertSession,
 }));
 vi.mock('@/features/auth/background/router', () => ({ registerMessageHandler: mocks.register }));
-vi.mock('@/features/url-index/background/url-index', () => ({ refreshLink: mocks.refresh }));
+vi.mock('@/features/url-index/background/url-index', () => ({ refreshSavedLink: mocks.refresh }));
 vi.mock('./save-api', () => ({
   getSaveFolders: mocks.folders,
   getSaveProviders: mocks.providers,
@@ -195,8 +195,7 @@ it.each([
   expect(mocks.refresh).not.toHaveBeenCalled();
 });
 
-it('returns the selected folder and link ID without waiting for indexing', async () => {
-  mocks.refresh.mockReturnValue(new Promise(() => undefined));
+it('queues indexing and returns the selected folder and link ID', async () => {
   const input = {
     ...draft,
     kind: 'ai',
@@ -208,7 +207,7 @@ it('returns the selected folder and link ID without waiting for indexing', async
 
   expect(await handler(saveLink)(input)).toEqual({ status: 'saved', folderId: 6, linkId: 24 });
   expect(mocks.save).toHaveBeenCalledExactlyOnceWith(input);
-  expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(24);
+  expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(24, input.url);
 });
 
 it('returns the link ID for an ordinary save', async () => {
